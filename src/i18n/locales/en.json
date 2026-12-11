@@ -1,0 +1,124 @@
+{
+  "app": {
+    "title": "Docker Backup Manager",
+    "refresh": "Refresh"
+  },
+  "tabs": {
+    "images": "Docker Images",
+    "backups": "Backup Files"
+  },
+  "toolbar": {
+    "saveAll": "Save All",
+    "saving": "Saving...",
+    "saveSelected": "Save Selected",
+    "loadAll": "Load All",
+    "loading": "Loading...",
+    "forceLoadAll": "Force Load All",
+    "loadSelected": "Load Selected",
+    "openFolder": "Open Folder"
+  },
+  "search": {
+    "images": "Search images...",
+    "backups": "Search files...",
+    "clear": "Clear"
+  },
+  "theme": {
+    "dark": "🌙 Dark",
+    "light": "☀ Light"
+  },
+  "lang": {
+    "label": "Language"
+  },
+  "table": {
+    "repository": "Repository",
+    "tag": "Tag",
+    "id": "ID",
+    "size": "Size",
+    "file": "File",
+    "sizeMB": "Size (MB)",
+    "modified": "Modified",
+    "actions": "Actions",
+    "load": "Load",
+    "delete": "Delete"
+  },
+  "empty": {
+    "noImages": "No images found",
+    "noImagesLoading": "Loading images...",
+    "noBackups": "No backup files yet — go to Images tab and click Save All",
+    "noSearchResults": "No results for this search",
+    "noActivity": "No activity yet"
+  },
+  "log": {
+    "title": "Activity Log",
+    "saving": "Saving {{image}}...",
+    "saved": "✓ Saved {{image}}",
+    "skippedExists": "⊘ Skipped {{image}} (already exists)",
+    "saveFailed": "✗ Failed {{image}}: {{error}}",
+    "loading": "Loading {{file}}...",
+    "loaded": "✓ Loaded {{file}}",
+    "skippedLoaded": "⊘ Skipped {{file}} (images exist)",
+    "loadFailed": "✗ Failed {{file}}: {{error}}",
+    "saveAllStart": "=== Save All started ===",
+    "saveSelectedStart": "=== Save {{count}} selected started ===",
+    "loadAllStart": "=== Load All started ===",
+    "forceLoadAllStart": "=== Force Load All started ===",
+    "loadSelectedStart": "=== Load {{count}} selected started ===",
+    "loadSingleStart": "=== Load single file started ===",
+    "saveAllDone": "Done → saved={{saved}}  skipped={{skipped}}  failed={{failed}}",
+    "loadAllDone": "Done → loaded={{loaded}}  skipped={{skipped}}  failed={{failed}}",
+    "deleted": "🗑 Deleted {{name}}"
+  },
+  "status": {
+    "showing": "Showing {{current}} of {{total}}",
+    "items": "{{count}} items",
+    "images": "📦 {{count}} images",
+    "files": "📁 {{count}} files ({{size}} MB)",
+    "selected": "Selected: {{count}}"
+  },
+  "confirm": {
+    "deleteFile": "Delete this file?\n\n{{name}}"
+  },
+  "errors": {
+    "dockerNotRunning": "Docker is not running.\n\nPlease start Docker Desktop, wait until it fully loads (the whale icon stops animating), then click Refresh.",
+    "dockerNotFound": "Docker CLI not found.\n\nPlease install Docker and make sure 'docker' is in your PATH.",
+    "permissionDenied": "Permission denied.\n\nTry running Docker Desktop as Administrator, or check your user's docker group membership."
+  },
+  "tray": {
+    "show": "Show Window",
+    "saveNow": "Save All Now",
+    "quit": "Quit"
+  },
+  "settings": {
+    "title": "Settings",
+    "backupDir": "Backup Folder",
+    "changeDir": "Change...",
+    "autoBackup": "Automatic Backup",
+    "autoBackupEnabled": "Enable automatic backup",
+    "interval": "Interval (minutes)",
+    "compress": "Compress backups (.tar.gz)",
+    "compareIds": "Compare image IDs on load",
+    "export": "Export Settings",
+    "import": "Import Settings",
+    "saved": "Settings saved"
+  },
+  "volumes": {
+    "title": "Volumes",
+    "backup": "Backup Volume",
+    "restore": "Restore",
+    "noVolumes": "No volumes found"
+  },
+  "registry": {
+    "pull": "Pull from Registry",
+    "prompt": "Enter image name (e.g. nginx:latest)"
+  },
+  "compare": {
+    "title": "Compare with another system",
+    "selectManifest": "Select manifest file",
+    "missing": "Missing images",
+    "none": "No differences found"
+  },
+  "notifications": {
+    "saveComplete": "Save Complete",
+    "loadComplete": "Load Complete"
+  }
+}

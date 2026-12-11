@@ -1,0 +1,1085 @@
+import {useCallback, useEffect, useMemo, useRef, useState} from "react";
+import {invoke} from "@tauri-apps/api/core";
+import {listen, UnlistenFn} from "@tauri-apps/api/event";
+import {useTranslation} from "react-i18next";
+import {isRTL} from "./i18n";
+import {open, save} from "@tauri-apps/plugin-dialog";
+import {getCurrentWebview} from "@tauri-apps/api/webview";
+import "./App.css";
+
+interface ImageInfo {
+    repository: string;
+    tag: string;
+    id: string;
+    size: string;
+}
+
+interface BackupFile {
+    name: string;
+    path: string;
+    size_mb: number;
+    modified: number;
+}
+
+interface Settings {
+    backup_dir: string;
+    auto_backup_enabled: boolean;
+    auto_backup_interval_minutes: number;
+    compress_backups: boolean;
+    compare_image_ids: boolean;
+}
+
+interface SaveProgress {
+    current: number;
+    total: number;
+    image: string;
+    status: string;
+}
+
+interface LoadProgress {
+    current: number;
+    total: number;
+    file: string;
+    status: string;
+}
+
+interface SaveResult {
+    saved: number;
+    skipped: number;
+    failed: number;
+    dir: string;
+}
+
+interface LoadResult {
+    loaded: number;
+    skipped: number;
+    failed: number;
+}
+
+type LogKind = "info" | "success" | "warn" | "error";
+
+interface LogEntry {
+    time: string;
+    kind: LogKind;
+    text: string;
+}
+
+type Tab = "images" | "backups" | "volumes";
+type BusyOp = "save" | "load" | "volume" | "pull" | "compare" | null;
+
+interface Toast {
+    id: number;
+    kind: "success" | "error" | "warn" | "info";
+    message: string;
+}
+
+interface ConfirmState {
+    title: string;
+    message: string;
+    onConfirm: () => void;
+}
+
+function App() {
+    const {t, i18n} = useTranslation();
+    const [tab, setTab] = useState<Tab>("images");
+    const [images, setImages] = useState<ImageInfo[]>([]);
+    const [backups, setBackups] = useState<BackupFile[]>([]);
+    const [volumes, setVolumes] = useState<string[]>([]);
+    const [selectedImages, setSelectedImages] = useState<Set<string>>(new Set());
+    const [selectedBackups, setSelectedBackups] = useState<Set<string>>(new Set());
+    const [loading, setLoading] = useState(false);
+    const [busyOp, setBusyOp] = useState<BusyOp>(null);
+    const [error, setError] = useState<string | null>(null);
+    const [progress, setProgress] = useState({current: 0, total: 0});
+    const [logs, setLogs] = useState<LogEntry[]>([]);
+    const [searchQuery, setSearchQuery] = useState("");
+    const [darkMode, setDarkMode] = useState<boolean>(
+        () => localStorage.getItem("dbm-theme") === "dark"
+    );
+    const [settings, setSettings] = useState<Settings | null>(null);
+    const [showSettings, setShowSettings] = useState(false);
+    const [settingsDraft, setSettingsDraft] = useState<Settings | null>(null);
+    const [toasts, setToasts] = useState<Toast[]>([]);
+    const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
+    const toastIdRef = useRef(0);
+
+    // ---------- Toast system ----------
+    const showToast = useCallback(
+        (kind: Toast["kind"], message: string, duration = 3500) => {
+            const id = ++toastIdRef.current;
+            setToasts((prev) => [...prev, {id, kind, message}]);
+            setTimeout(() => {
+                setToasts((prev) => prev.filter((t) => t.id !== id));
+            }, duration);
+        },
+        []
+    );
+
+    // ---------- i18n direction ----------
+    useEffect(() => {
+        const dir = isRTL(i18n.language) ? "rtl" : "ltr";
+        document.documentElement.setAttribute("dir", dir);
+        document.documentElement.setAttribute("lang", i18n.language);
+    }, [i18n.language]);
+
+    // ---------- Dark mode ----------
+    useEffect(() => {
+        document.documentElement.setAttribute("data-theme", darkMode ? "dark" : "light");
+        localStorage.setItem("dbm-theme", darkMode ? "dark" : "light");
+    }, [darkMode]);
+
+    const addLog = useCallback((kind: LogKind, text: string) => {
+        const time = new Date().toLocaleTimeString("en-GB", {hour12: false});
+        setLogs((prev) => [...prev, {time, kind, text}].slice(-400));
+    }, []);
+
+    const translateError = useCallback(
+        (msg: string): string => {
+            if (msg.includes("Docker is not running")) return t("errors.dockerNotRunning");
+            if (msg.includes("Docker CLI not found")) return t("errors.dockerNotFound");
+            if (msg.includes("Permission denied") || msg.includes("access is denied"))
+                return t("errors.permissionDenied");
+            return msg;
+        },
+        [t]
+    );
+
+    // ---------- Data loading ----------
+    const loadImages = async () => {
+        setLoading(true);
+        setError(null);
+        try {
+            setImages(await invoke<ImageInfo[]>("list_images"));
+            setSelectedImages(new Set());
+        } catch (e) {
+            const msg = translateError(String(e));
+            setError(msg);
+            addLog("error", msg.split("\n")[0]);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const loadBackups = async () => {
+        try {
+            setBackups(await invoke<BackupFile[]>("list_backup_files"));
+        } catch (e) {
+            console.error(e);
+        }
+    };
+
+    const loadVolumes = async () => {
+        try {
+            setVolumes(await invoke<string[]>("list_volumes"));
+        } catch (e) {
+            console.error(e);
+        }
+    };
+
+    const loadSettings = async () => {
+        try {
+            const s = await invoke<Settings>("get_settings");
+            setSettings(s);
+            setSettingsDraft(s);
+        } catch (e) {
+            console.error(e);
+        }
+    };
+
+    const refreshAll = async () => {
+        await Promise.all([loadImages(), loadBackups(), loadVolumes()]);
+    };
+
+    useEffect(() => {
+        refreshAll();
+        loadSettings();
+    }, []);
+
+    // ---------- Event listeners ----------
+    useEffect(() => {
+        let un: UnlistenFn | undefined;
+        (async () => {
+            un = await listen<SaveProgress>("save-progress", (evt) => {
+                const p = evt.payload;
+                setProgress({current: p.current, total: p.total});
+                if (p.status === "saving") addLog("info", t("log.saving", {image: p.image}));
+                else if (p.status === "saved") addLog("success", t("log.saved", {image: p.image}));
+                else if (p.status === "skipped")
+                    addLog("warn", t("log.skippedExists", {image: p.image}));
+                else if (p.status.startsWith("failed|"))
+                    addLog(
+                        "error",
+                        t("log.saveFailed", {
+                            image: p.image,
+                            error: translateError(p.status.slice(7)).split("\n")[0],
+                        })
+                    );
+            });
+        })();
+        return () => {
+            un?.();
+        };
+    }, [addLog, t, translateError]);
+
+    useEffect(() => {
+        let un: UnlistenFn | undefined;
+        (async () => {
+            un = await listen<LoadProgress>("load-progress", (evt) => {
+                const p = evt.payload;
+                setProgress({current: p.current, total: p.total});
+                if (p.status === "loading") addLog("info", t("log.loading", {file: p.file}));
+                else if (p.status === "loaded") addLog("success", t("log.loaded", {file: p.file}));
+                else if (p.status === "skipped")
+                    addLog("warn", t("log.skippedLoaded", {file: p.file}));
+                else if (p.status.startsWith("failed|"))
+                    addLog(
+                        "error",
+                        t("log.loadFailed", {
+                            file: p.file,
+                            error: translateError(p.status.slice(7)).split("\n")[0],
+                        })
+                    );
+            });
+        })();
+        return () => {
+            un?.();
+        };
+    }, [addLog, t, translateError]);
+
+    useEffect(() => {
+        let un: UnlistenFn | undefined;
+        (async () => {
+            un = await listen("auto-backup-finished", () => {
+                addLog("success", "Auto backup finished");
+                showToast("success", "Auto backup finished");
+                refreshAll();
+            });
+        })();
+        return () => {
+            un?.();
+        };
+    }, [addLog, showToast]);
+
+    // Drag & Drop
+    useEffect(() => {
+        let unlisten: UnlistenFn | undefined;
+        (async () => {
+            const webview = getCurrentWebview();
+            unlisten = await webview.onDragDropEvent((event) => {
+                if (event.payload.type === "drop") {
+                    const paths = event.payload.paths.filter(
+                        (p) => p.endsWith(".tar") || p.endsWith(".tar.gz")
+                    );
+                    if (paths.length === 0) return;
+                    addLog("info", `Dropped ${paths.length} file(s)`);
+                    (async () => {
+                        let ok = 0;
+                        for (const p of paths) {
+                            try {
+                                await invoke("load_single_file", {path: p});
+                                addLog("success", `✓ Loaded ${p.split(/[\\/]/).pop()}`);
+                                ok++;
+                            } catch (e) {
+                                addLog("error", String(e).split("\n")[0]);
+                            }
+                        }
+                        if (ok > 0) showToast("success", `Loaded ${ok} file(s)`);
+                        await loadImages();
+                    })();
+                }
+            });
+        })();
+        return () => {
+            unlisten?.();
+        };
+    }, [addLog, showToast]);
+
+    // ---------- Actions ----------
+    const saveAll = async () => {
+        if (busyOp) return;
+        setBusyOp("save");
+        setProgress({current: 0, total: images.length});
+        addLog("info", t("log.saveAllStart"));
+        try {
+            const r = await invoke<SaveResult>("save_all_images");
+            addLog("info", t("log.saveAllDone", {saved: r.saved, skipped: r.skipped, failed: r.failed}));
+            if (r.saved > 0)
+                showToast("success", `Saved ${r.saved} images (skipped ${r.skipped}, failed ${r.failed})`);
+            else if (r.skipped > 0)
+                showToast("warn", `All ${r.skipped} images already saved`);
+        } catch (e) {
+            const msg = translateError(String(e)).split("\n")[0];
+            addLog("error", msg);
+            showToast("error", msg);
+        } finally {
+            setBusyOp(null);
+            setProgress({current: 0, total: 0});
+            await loadBackups();
+        }
+    };
+
+    const saveSelected = async () => {
+        if (busyOp || selectedImages.size === 0) return;
+        setBusyOp("save");
+        setProgress({current: 0, total: selectedImages.size});
+        addLog("info", t("log.saveSelectedStart", {count: selectedImages.size}));
+        try {
+            const r = await invoke<SaveResult>("save_selected_images", {
+                images: Array.from(selectedImages),
+            });
+            addLog("info", t("log.saveAllDone", {saved: r.saved, skipped: r.skipped, failed: r.failed}));
+            if (r.saved > 0) showToast("success", `Saved ${r.saved} images`);
+            else if (r.skipped > 0) showToast("warn", `All already saved`);
+        } catch (e) {
+            const msg = translateError(String(e)).split("\n")[0];
+            addLog("error", msg);
+            showToast("error", msg);
+        } finally {
+            setBusyOp(null);
+            setProgress({current: 0, total: 0});
+            await loadBackups();
+        }
+    };
+
+    const loadAll = async (force: boolean) => {
+        if (busyOp) return;
+        setBusyOp("load");
+        setProgress({current: 0, total: backups.length});
+        addLog("info", t(force ? "log.forceLoadAllStart" : "log.loadAllStart"));
+        try {
+            const r = await invoke<LoadResult>("load_all_files", {force});
+            addLog("info", t("log.loadAllDone", {loaded: r.loaded, skipped: r.skipped, failed: r.failed}));
+            if (r.loaded > 0) showToast("success", `Loaded ${r.loaded} files`);
+            else if (r.skipped > 0) showToast("warn", `All ${r.skipped} files already loaded`);
+        } catch (e) {
+            const msg = translateError(String(e)).split("\n")[0];
+            addLog("error", msg);
+            showToast("error", msg);
+        } finally {
+            setBusyOp(null);
+            setProgress({current: 0, total: 0});
+            await loadImages();
+        }
+    };
+
+    const loadSelected = async () => {
+        if (busyOp || selectedBackups.size === 0) return;
+        setBusyOp("load");
+        setProgress({current: 0, total: selectedBackups.size});
+        addLog("info", t("log.loadSelectedStart", {count: selectedBackups.size}));
+        try {
+            const r = await invoke<LoadResult>("load_selected_files", {
+                files: Array.from(selectedBackups),
+            });
+            addLog("info", t("log.loadAllDone", {loaded: r.loaded, skipped: r.skipped, failed: r.failed}));
+            if (r.loaded > 0) showToast("success", `Loaded ${r.loaded} files`);
+        } catch (e) {
+            const msg = translateError(String(e)).split("\n")[0];
+            addLog("error", msg);
+            showToast("error", msg);
+        } finally {
+            setBusyOp(null);
+            setProgress({current: 0, total: 0});
+            await loadImages();
+        }
+    };
+
+    const deleteSingleBackup = (path: string, name: string) => {
+        setConfirmState({
+            title: "Delete Backup File",
+            message: `Are you sure you want to delete this file?\n\n${name}`,
+            onConfirm: async () => {
+                try {
+                    await invoke("delete_backup_file", {path});
+                    addLog("warn", `🗑 Deleted ${name}`);
+                    showToast("success", `Deleted ${name}`);
+                    await loadBackups();
+                } catch (e) {
+                    const msg = String(e).split("\n")[0];
+                    addLog("error", msg);
+                    showToast("error", msg);
+                }
+            },
+        });
+    };
+
+    const deleteSelectedBackups = () => {
+        if (selectedBackups.size === 0) return;
+        setConfirmState({
+            title: "Delete Backup Files",
+            message: `Are you sure you want to delete ${selectedBackups.size} file(s)?`,
+            onConfirm: async () => {
+                try {
+                    const n = await invoke<number>("delete_backup_files", {
+                        paths: Array.from(selectedBackups),
+                    });
+                    addLog("warn", `🗑 Deleted ${n} file(s)`);
+                    showToast("success", `Deleted ${n} file(s)`);
+                    setSelectedBackups(new Set());
+                    await loadBackups();
+                } catch (e) {
+                    const msg = String(e).split("\n")[0];
+                    addLog("error", msg);
+                    showToast("error", msg);
+                }
+            },
+        });
+    };
+
+    const openFolder = async () => {
+        try {
+            await invoke("open_backup_folder");
+        } catch (e) {
+            addLog("error", String(e).split("\n")[0]);
+        }
+    };
+
+    // ---------- Settings ----------
+    const saveSettingsFn = async () => {
+        if (!settingsDraft) return;
+        try {
+            await invoke("update_settings", {settings: settingsDraft});
+            setSettings(settingsDraft);
+            addLog("success", t("settings.saved"));
+            showToast("success", t("settings.saved"));
+            setShowSettings(false);
+        } catch (e) {
+            const msg = String(e).split("\n")[0];
+            addLog("error", msg);
+            showToast("error", msg);
+        }
+    };
+
+    const pickBackupDir = async () => {
+        const selected = await open({directory: true});
+        if (selected && typeof selected === "string") {
+            setSettingsDraft((d) => (d ? {...d, backup_dir: selected} : d));
+        }
+    };
+
+    const exportSettingsFn = async () => {
+        // استفاده از save() به جای open() برای دیالوگ ذخیره
+        const path = await save({
+            defaultPath: "dbm-settings.json",
+            filters: [{name: "JSON", extensions: ["json"]}],
+        });
+        if (path && typeof path === "string") {
+            try {
+                await invoke("export_settings", {path});
+                addLog("success", "Settings exported");
+                showToast("success", "Settings exported");
+            } catch (e) {
+                const msg = String(e).split("\n")[0];
+                addLog("error", msg);
+                showToast("error", msg);
+            }
+        }
+    };
+
+    const importSettingsFn = async () => {
+        const path = await open({
+            multiple: false,
+            filters: [{name: "JSON", extensions: ["json"]}],
+        });
+        if (path && typeof path === "string") {
+            try {
+                const s = await invoke<Settings>("import_settings", {path});
+                setSettings(s);
+                setSettingsDraft(s);
+                addLog("success", "Settings imported");
+                showToast("success", "Settings imported");
+            } catch (e) {
+                const msg = String(e).split("\n")[0];
+                addLog("error", msg);
+                showToast("error", msg);
+            }
+        }
+    };
+
+    const pullImage = async () => {
+        if (busyOp) return;
+        const name = window.prompt(t("registry.prompt"));
+        if (!name) return;
+        setBusyOp("pull");
+        addLog("info", `Pulling ${name}...`);
+        try {
+            await invoke("pull_from_registry", {image: name});
+            addLog("success", `✓ Pulled ${name}`);
+            showToast("success", `Pulled ${name}. Refresh and save to backup if needed.`, 5000);
+            await loadImages();
+        } catch (e) {
+            const msg = String(e).split("\n")[0];
+            addLog("error", msg);
+            showToast("error", msg);
+        } finally {
+            setBusyOp(null);
+        }
+    };
+
+    const compareSystem = async () => {
+        const path = await open({
+            multiple: false,
+            filters: [{name: "JSON", extensions: ["json"]}],
+        });
+        if (!path || typeof path !== "string") return;
+        setBusyOp("compare");
+        try {
+            const diff = await invoke<string[]>("compare_with_manifest", {manifestPath: path});
+            if (diff.length === 0) {
+                addLog("success", t("compare.none"));
+                showToast("success", t("compare.none"));
+            } else {
+                addLog("warn", `${t("compare.missing")}: ${diff.length}`);
+                diff.forEach((d) => addLog("warn", `  • ${d}`));
+                showToast("warn", `${t("compare.missing")}: ${diff.length}`);
+            }
+        } catch (e) {
+            const msg = String(e).split("\n")[0];
+            addLog("error", msg);
+            showToast("error", msg);
+        } finally {
+            setBusyOp(null);
+        }
+    };
+
+    const backupVolume = async (vol: string) => {
+        if (busyOp) return;
+        setBusyOp("volume");
+        addLog("info", `Backing up volume ${vol}...`);
+        try {
+            const r = await invoke<SaveResult>("backup_volume", {volume: vol});
+            if (r.saved > 0) {
+                addLog("success", `✓ Volume ${vol} backed up`);
+                showToast("success", `Volume ${vol} backed up`);
+            } else if (r.skipped > 0) {
+                addLog("warn", `⊘ Volume ${vol} already backed up`);
+                showToast("warn", `Volume ${vol} already backed up`);
+            } else {
+                addLog("error", `✗ Volume ${vol} failed`);
+                showToast("error", `Volume ${vol} failed`);
+            }
+            await loadBackups();
+        } catch (e) {
+            const msg = String(e).split("\n")[0];
+            addLog("error", msg);
+            showToast("error", msg);
+        } finally {
+            setBusyOp(null);
+        }
+    };
+
+    // ---------- Selection ----------
+    const toggleImage = (key: string) =>
+        setSelectedImages((p) => {
+            const n = new Set(p);
+            n.has(key) ? n.delete(key) : n.add(key);
+            return n;
+        });
+    const toggleBackup = (path: string) =>
+        setSelectedBackups((p) => {
+            const n = new Set(p);
+            n.has(path) ? n.delete(path) : n.add(path);
+            return n;
+        });
+
+    // ---------- Filtering ----------
+    const q = searchQuery.trim().toLowerCase();
+    const filteredImages = useMemo(
+        () =>
+            !q
+                ? images
+                : images.filter(
+                    (i) =>
+                        i.repository.toLowerCase().includes(q) ||
+                        i.tag.toLowerCase().includes(q) ||
+                        i.id.toLowerCase().includes(q)
+                ),
+        [images, q]
+    );
+    const filteredBackups = useMemo(
+        () => (!q ? backups : backups.filter((b) => b.name.toLowerCase().includes(q))),
+        [backups, q]
+    );
+    const totalBackupMB = useMemo(
+        () => backups.reduce((s, b) => s + b.size_mb, 0),
+        [backups]
+    );
+
+    const pct = progress.total > 0 ? (progress.current / progress.total) * 100 : 0;
+    const isBusy = busyOp !== null;
+    const totalInTab =
+        tab === "images" ? images.length : tab === "backups" ? backups.length : volumes.length;
+
+    return (
+        <div className="app">
+            <header className="app-header">
+                <h1>🐳 {t("app.title")}</h1>
+                <div className="header-actions">
+                    <select
+                        className="lang-select"
+                        value={i18n.language.startsWith("fa") ? "fa" : "en"}
+                        onChange={(e) => i18n.changeLanguage(e.target.value)}
+                    >
+                        <option value="en">🌐 EN</option>
+                        <option value="fa">🌐 FA</option>
+                    </select>
+                    <button className="theme-btn" onClick={() => setDarkMode((d) => !d)}>
+                        {darkMode ? t("theme.light") : t("theme.dark")}
+                    </button>
+                    <button
+                        onClick={() => {
+                            setShowSettings(true);
+                            setSettingsDraft(settings);
+                        }}
+                    >
+                        ⚙ {t("settings.title")}
+                    </button>
+                    <button onClick={refreshAll} disabled={loading || isBusy}>
+                        {loading ? t("toolbar.loading") : `🔄 ${t("app.refresh")}`}
+                    </button>
+                </div>
+            </header>
+
+            <div className="tabs">
+                <button
+                    className={tab === "images" ? "tab active" : "tab"}
+                    onClick={() => {
+                        setTab("images");
+                        setSearchQuery("");
+                    }}
+                >
+                    🐳 {t("tabs.images")} ({images.length})
+                </button>
+                <button
+                    className={tab === "backups" ? "tab active" : "tab"}
+                    onClick={() => {
+                        setTab("backups");
+                        setSearchQuery("");
+                    }}
+                >
+                    📁 {t("tabs.backups")} ({backups.length})
+                </button>
+                <button
+                    className={tab === "volumes" ? "tab active" : "tab"}
+                    onClick={() => {
+                        setTab("volumes");
+                        setSearchQuery("");
+                    }}
+                >
+                    💾 {t("volumes.title")} ({volumes.length})
+                </button>
+                <div className="backup-dir" dir="ltr" title={settings?.backup_dir}>
+                    📂 <span className="dir-text">{settings?.backup_dir || "..."}</span>
+                </div>
+            </div>
+
+            <div className="toolbar">
+                {tab === "images" && (
+                    <>
+                        <button className="btn-primary" onClick={saveAll} disabled={isBusy || images.length === 0}>
+                            {busyOp === "save" ? t("toolbar.saving") : `💾 ${t("toolbar.saveAll")}`}
+                        </button>
+                        <button onClick={saveSelected} disabled={isBusy || selectedImages.size === 0}>
+                            💾 {t("toolbar.saveSelected")} ({selectedImages.size})
+                        </button>
+                        <button onClick={pullImage} disabled={isBusy}>
+                            📦 {t("registry.pull")}
+                        </button>
+                        <button onClick={compareSystem} disabled={isBusy}>
+                            🔍 {t("compare.title")}
+                        </button>
+                    </>
+                )}
+                {tab === "backups" && (
+                    <>
+                        <button
+                            className="btn-primary"
+                            onClick={() => loadAll(false)}
+                            disabled={isBusy || backups.length === 0}
+                        >
+                            {busyOp === "load" ? t("toolbar.loading") : `📥 ${t("toolbar.loadAll")}`}
+                        </button>
+                        <button onClick={() => loadAll(true)} disabled={isBusy || backups.length === 0}>
+                            ⚠ {t("toolbar.forceLoadAll")}
+                        </button>
+                        <button onClick={loadSelected} disabled={isBusy || selectedBackups.size === 0}>
+                            📥 {t("toolbar.loadSelected")} ({selectedBackups.size})
+                        </button>
+                        <button onClick={deleteSelectedBackups} disabled={isBusy || selectedBackups.size === 0}>
+                            🗑 Delete ({selectedBackups.size})
+                        </button>
+                        <button onClick={openFolder}>📂 {t("toolbar.openFolder")}</button>
+                    </>
+                )}
+                {tab === "volumes" && (
+                    <button onClick={loadVolumes} disabled={isBusy}>🔄 Refresh Volumes</button>
+                )}
+                <div className="search-wrap">
+                    <span className="search-icon">🔍</span>
+                    <input
+                        className="search-input"
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder={t("search.images")}
+                    />
+                    {searchQuery && (
+                        <button className="search-clear" onClick={() => setSearchQuery("")}>✕</button>
+                    )}
+                </div>
+            </div>
+
+            {isBusy && progress.total > 0 && (
+                <div className="progress-wrap">
+                    <div className="progress-bar">
+                        <div className="progress-fill" style={{width: `${pct}%`}}/>
+                    </div>
+                    <div className="progress-text">
+                        {progress.current} / {progress.total} ({Math.round(pct)}%)
+                    </div>
+                </div>
+            )}
+
+            {error && <div className="error">❌ {error}</div>}
+
+            <div className="content">
+                <div className="table-container">
+                    {tab === "images" && (
+                        <table className="images-table">
+                            <thead>
+                            <tr>
+                                <th className="checkbox-col">
+                                    <input
+                                        type="checkbox"
+                                        checked={
+                                            filteredImages.length > 0 &&
+                                            filteredImages.every((i) => selectedImages.has(`${i.repository}:${i.tag}`))
+                                        }
+                                        onChange={() => {
+                                            const keys = filteredImages.map((i) => `${i.repository}:${i.tag}`);
+                                            const all = keys.every((k) => selectedImages.has(k));
+                                            setSelectedImages((p) => {
+                                                const n = new Set(p);
+                                                keys.forEach((k) => (all ? n.delete(k) : n.add(k)));
+                                                return n;
+                                            });
+                                        }}
+                                    />
+                                </th>
+                                <th>{t("table.repository")}</th>
+                                <th>{t("table.tag")}</th>
+                                <th>{t("table.id")}</th>
+                                <th>{t("table.size")}</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            {filteredImages.length === 0 ? (
+                                <tr>
+                                    <td colSpan={5} className="empty-cell">
+                                        {loading ? t("empty.noImagesLoading") : q ? t("empty.noSearchResults") : t("empty.noImages")}
+                                    </td>
+                                </tr>
+                            ) : (
+                                filteredImages.map((img) => {
+                                    const key = `${img.repository}:${img.tag}`;
+                                    return (
+                                        <tr key={img.id} className={selectedImages.has(key) ? "row-selected" : ""}>
+                                            <td className="checkbox-col">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={selectedImages.has(key)}
+                                                    onChange={() => toggleImage(key)}
+                                                />
+                                            </td>
+                                            <td className="ltr-cell">{img.repository}</td>
+                                            <td>
+                          <span className={`tag ${img.tag === "<none>" ? "tag-none" : ""}`}>
+                            {img.tag}
+                          </span>
+                                            </td>
+                                            <td className="ltr-cell"><code>{img.id}</code></td>
+                                            <td className="ltr-cell">{img.size}</td>
+                                        </tr>
+                                    );
+                                })
+                            )}
+                            </tbody>
+                        </table>
+                    )}
+                    {tab === "backups" && (
+                        <table className="images-table">
+                            <thead>
+                            <tr>
+                                <th className="checkbox-col">
+                                    <input
+                                        type="checkbox"
+                                        checked={
+                                            filteredBackups.length > 0 &&
+                                            filteredBackups.every((b) => selectedBackups.has(b.path))
+                                        }
+                                        onChange={() => {
+                                            const paths = filteredBackups.map((b) => b.path);
+                                            const all = paths.every((p) => selectedBackups.has(p));
+                                            setSelectedBackups((p) => {
+                                                const n = new Set(p);
+                                                paths.forEach((path) => (all ? n.delete(path) : n.add(path)));
+                                                return n;
+                                            });
+                                        }}
+                                    />
+                                </th>
+                                <th>{t("table.file")}</th>
+                                <th>{t("table.sizeMB")}</th>
+                                <th>{t("table.modified")}</th>
+                                <th className="actions-col">{t("table.actions")}</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            {filteredBackups.length === 0 ? (
+                                <tr>
+                                    <td colSpan={5} className="empty-cell">
+                                        {q ? t("empty.noSearchResults") : t("empty.noBackups")}
+                                    </td>
+                                </tr>
+                            ) : (
+                                filteredBackups.map((b) => (
+                                    <tr key={b.path} className={selectedBackups.has(b.path) ? "row-selected" : ""}>
+                                        <td className="checkbox-col">
+                                            <input
+                                                type="checkbox"
+                                                checked={selectedBackups.has(b.path)}
+                                                onChange={() => toggleBackup(b.path)}
+                                            />
+                                        </td>
+                                        <td className="ltr-cell">{b.name}</td>
+                                        <td className="ltr-cell">{b.size_mb.toFixed(1)}</td>
+                                        <td className="ltr-cell">
+                                            {new Date(b.modified * 1000).toLocaleString(i18n.language)}
+                                        </td>
+                                        <td className="actions-col">
+                                            <button
+                                                className="mini-btn"
+                                                onClick={() => {
+                                                    setBusyOp("load");
+                                                    invoke<LoadResult>("load_single_file", {path: b.path})
+                                                        .then((r) => {
+                                                            if (r.loaded > 0) showToast("success", `Loaded ${b.name}`);
+                                                        })
+                                                        .then(() => loadImages())
+                                                        .finally(() => setBusyOp(null));
+                                                }}
+                                                disabled={isBusy}
+                                                title="Load"
+                                            >
+                                                📥
+                                            </button>
+                                            <button
+                                                className="mini-btn danger"
+                                                onClick={() => deleteSingleBackup(b.path, b.name)}
+                                                disabled={isBusy}
+                                                title="Delete"
+                                            >
+                                                🗑
+                                            </button>
+                                        </td>
+                                    </tr>
+                                ))
+                            )}
+                            </tbody>
+                        </table>
+                    )}
+                    {tab === "volumes" && (
+                        <table className="images-table">
+                            <thead>
+                            <tr>
+                                <th>{t("volumes.title")}</th>
+                                <th className="actions-col">{t("table.actions")}</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            {volumes.length === 0 ? (
+                                <tr>
+                                    <td colSpan={2} className="empty-cell">{t("volumes.noVolumes")}</td>
+                                </tr>
+                            ) : (
+                                volumes.map((v) => (
+                                    <tr key={v}>
+                                        <td className="ltr-cell">{v}</td>
+                                        <td className="actions-col">
+                                            <button className="mini-btn" onClick={() => backupVolume(v)}
+                                                    disabled={isBusy}>
+                                                💾 {t("volumes.backup")}
+                                            </button>
+                                        </td>
+                                    </tr>
+                                ))
+                            )}
+                            </tbody>
+                        </table>
+                    )}
+                </div>
+
+                <div className="log-panel">
+                    <div className="log-header">{t("log.title")}</div>
+                    <div className="log-body">
+                        {logs.length === 0 ? (
+                            <div className="log-empty">{t("empty.noActivity")}</div>
+                        ) : (
+                            logs.map((l, i) => (
+                                <div key={i} className={`log-entry log-${l.kind}`}>
+                                    <span className="log-time">[{l.time}]</span> {l.text}
+                                </div>
+                            ))
+                        )}
+                    </div>
+                </div>
+            </div>
+
+            <footer className="status-bar">
+        <span>
+          {q
+              ? t("status.showing", {current: filteredImages.length, total: totalInTab})
+              : t("status.items", {count: totalInTab})}
+        </span>
+                <span className="sep">•</span>
+                <span>{t("status.images", {count: images.length})}</span>
+                <span className="sep">•</span>
+                <span>{t("status.files", {count: backups.length, size: totalBackupMB.toFixed(1)})}</span>
+                <span className="spacer"/>
+                {tab === "images" && selectedImages.size > 0 && (
+                    <span className="sel-info">{t("status.selected", {count: selectedImages.size})}</span>
+                )}
+                {tab === "backups" && selectedBackups.size > 0 && (
+                    <span className="sel-info">{t("status.selected", {count: selectedBackups.size})}</span>
+                )}
+            </footer>
+
+            {/* ---------- Settings Modal ---------- */}
+            {showSettings && settingsDraft && (
+                <div className="modal-overlay" onClick={() => setShowSettings(false)}>
+                    <div className="modal modal-settings" onClick={(e) => e.stopPropagation()}>
+                        <h2>⚙ {t("settings.title")}</h2>
+                        <div className="form-group">
+                            <label>{t("settings.backupDir")}</label>
+                            <div style={{display: "flex", gap: 8}}>
+                                <input
+                                    className="text-input"
+                                    value={settingsDraft.backup_dir}
+                                    readOnly
+                                    style={{flex: 1}}
+                                    dir="ltr"
+                                />
+                                <button className="mini-btn" onClick={pickBackupDir}>
+                                    {t("settings.changeDir")}
+                                </button>
+                            </div>
+                        </div>
+                        <div className="form-group">
+                            <label>
+                                <input
+                                    type="checkbox"
+                                    checked={settingsDraft.auto_backup_enabled}
+                                    onChange={(e) =>
+                                        setSettingsDraft({...settingsDraft, auto_backup_enabled: e.target.checked})
+                                    }
+                                />{" "}
+                                {t("settings.autoBackupEnabled")}
+                            </label>
+                        </div>
+                        {settingsDraft.auto_backup_enabled && (
+                            <div className="form-group">
+                                <label>{t("settings.interval")}</label>
+                                <input
+                                    className="text-input"
+                                    type="number"
+                                    min={1}
+                                    value={settingsDraft.auto_backup_interval_minutes}
+                                    onChange={(e) =>
+                                        setSettingsDraft({
+                                            ...settingsDraft,
+                                            auto_backup_interval_minutes: Math.max(1, Number(e.target.value)),
+                                        })
+                                    }
+                                    dir="ltr"
+                                />
+                            </div>
+                        )}
+                        <div className="form-group">
+                            <label>
+                                <input
+                                    type="checkbox"
+                                    checked={settingsDraft.compress_backups}
+                                    onChange={(e) =>
+                                        setSettingsDraft({...settingsDraft, compress_backups: e.target.checked})
+                                    }
+                                />{" "}
+                                {t("settings.compress")}
+                            </label>
+                        </div>
+                        <div className="form-group">
+                            <label>
+                                <input
+                                    type="checkbox"
+                                    checked={settingsDraft.compare_image_ids}
+                                    onChange={(e) =>
+                                        setSettingsDraft({...settingsDraft, compare_image_ids: e.target.checked})
+                                    }
+                                />{" "}
+                                {t("settings.compareIds")}
+                            </label>
+                        </div>
+                        <div className="modal-actions">
+                            <button onClick={exportSettingsFn}>📤 {t("settings.export")}</button>
+                            <button onClick={importSettingsFn}>📥 {t("settings.import")}</button>
+                            <span style={{flex: 1}}/>
+                            <button onClick={() => setShowSettings(false)}>Cancel</button>
+                            <button className="btn-primary" onClick={saveSettingsFn}>
+                                {t("settings.saved")}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* ---------- Confirm Modal ---------- */}
+            {confirmState && (
+                <div className="modal-overlay" onClick={() => setConfirmState(null)}>
+                    <div className="modal modal-confirm" onClick={(e) => e.stopPropagation()}>
+                        <h2>⚠ {confirmState.title}</h2>
+                        <p className="confirm-message">{confirmState.message}</p>
+                        <div className="modal-actions">
+                            <span style={{flex: 1}}/>
+                            <button onClick={() => setConfirmState(null)}>Cancel</button>
+                            <button
+                                className="btn-danger"
+                                onClick={() => {
+                                    confirmState.onConfirm();
+                                    setConfirmState(null);
+                                }}
+                            >
+                                Delete
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* ---------- Toasts ---------- */}
+            <div className="toast-container">
+                {toasts.map((t) => (
+                    <div key={t.id} className={`toast toast-${t.kind}`}>
+            <span className="toast-icon">
+              {t.kind === "success" && "✓"}
+                {t.kind === "error" && "✗"}
+                {t.kind === "warn" && "⚠"}
+                {t.kind === "info" && "ℹ"}
+            </span>
+                        <span className="toast-message">{t.message}</span>
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+}
+
+export default App;

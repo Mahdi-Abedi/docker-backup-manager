@@ -1,0 +1,124 @@
+{
+  "app": {
+    "title": "مدیریت بک‌آپ داکر",
+    "refresh": "بروزرسانی"
+  },
+  "tabs": {
+    "images": "ایمیج‌های داکر",
+    "backups": "فایل‌های بک‌آپ"
+  },
+  "toolbar": {
+    "saveAll": "ذخیره همه",
+    "saving": "در حال ذخیره...",
+    "saveSelected": "ذخیره انتخاب‌شده‌ها",
+    "loadAll": "بارگذاری همه",
+    "loading": "در حال بارگذاری...",
+    "forceLoadAll": "بارگذاری اجباری",
+    "loadSelected": "بارگذاری انتخاب‌شده‌ها",
+    "openFolder": "باز کردن پوشه"
+  },
+  "search": {
+    "images": "جستجو در ایمیج‌ها...",
+    "backups": "جستجو در فایل‌ها...",
+    "clear": "پاک کردن"
+  },
+  "theme": {
+    "dark": "🌙 تاریک",
+    "light": "☀ روشن"
+  },
+  "lang": {
+    "label": "زبان"
+  },
+  "table": {
+    "repository": "مخزن",
+    "tag": "تگ",
+    "id": "شناسه",
+    "size": "حجم",
+    "file": "فایل",
+    "sizeMB": "حجم (MB)",
+    "modified": "تاریخ تغییر",
+    "actions": "عملیات",
+    "load": "بارگذاری",
+    "delete": "حذف"
+  },
+  "empty": {
+    "noImages": "ایمیجی یافت نشد",
+    "noImagesLoading": "در حال بارگذاری ایمیج‌ها...",
+    "noBackups": "هنوز فایل بک‌آپی وجود ندارد — از تب ایمیج‌ها Save All بزنید",
+    "noSearchResults": "نتیجه‌ای برای جستجو یافت نشد",
+    "noActivity": "هنوز فعالیتی ثبت نشده"
+  },
+  "log": {
+    "title": "گزارش فعالیت",
+    "saving": "در حال ذخیره {{image}}...",
+    "saved": "✓ ذخیره شد {{image}}",
+    "skippedExists": "⊘ رد شد {{image}} (موجود است)",
+    "saveFailed": "✗ خطا در {{image}}: {{error}}",
+    "loading": "در حال بارگذاری {{file}}...",
+    "loaded": "✓ بارگذاری شد {{file}}",
+    "skippedLoaded": "⊘ رد شد {{file}} (ایمیج موجود است)",
+    "loadFailed": "✗ خطا در {{file}}: {{error}}",
+    "saveAllStart": "=== ذخیره‌ی همه شروع شد ===",
+    "saveSelectedStart": "=== ذخیره‌ی {{count}} ایمیج انتخاب‌شده شروع شد ===",
+    "loadAllStart": "=== بارگذاری همه شروع شد ===",
+    "forceLoadAllStart": "=== بارگذاری اجباری همه شروع شد ===",
+    "loadSelectedStart": "=== بارگذاری {{count}} فایل انتخاب‌شده شروع شد ===",
+    "loadSingleStart": "=== بارگذاری تکی شروع شد ===",
+    "saveAllDone": "پایان → ذخیره={{saved}}  رد={{skipped}}  خطا={{failed}}",
+    "loadAllDone": "پایان → بارگذاری={{loaded}}  رد={{skipped}}  خطا={{failed}}",
+    "deleted": "🗑 حذف شد {{name}}"
+  },
+  "status": {
+    "showing": "نمایش {{current}} از {{total}}",
+    "items": "{{count}} مورد",
+    "images": "📦 {{count}} ایمیج",
+    "files": "📁 {{count}} فایل ({{size}} MB)",
+    "selected": "انتخاب‌شده: {{count}}"
+  },
+  "confirm": {
+    "deleteFile": "این فایل حذف شود؟\n\n{{name}}"
+  },
+  "errors": {
+    "dockerNotRunning": "داکر در حال اجرا نیست.\n\nDocker Desktop را باز کنید و تا کامل بالا بیاید (آیکون نهنگ از انیمیشن بیفتد) صبر کنید، سپس بروزرسانی را بزنید.",
+    "dockerNotFound": "Docker CLI پیدا نشد.\n\nDocker را نصب کنید و مطمئن شوید 'docker' در PATH سیستم است.",
+    "permissionDenied": "دسترسی رد شد.\n\nDocker Desktop را با دسترسی Administrator اجرا کنید، یا عضویت کاربر در گروه docker را بررسی کنید."
+  },
+  "tray": {
+    "show": "نمایش پنجره",
+    "saveNow": "ذخیره فوری همه",
+    "quit": "خروج"
+  },
+  "settings": {
+    "title": "تنظیمات",
+    "backupDir": "پوشه بک‌آپ",
+    "changeDir": "تغییر...",
+    "autoBackup": "بک‌آپ خودکار",
+    "autoBackupEnabled": "فعال‌سازی بک‌آپ خودکار",
+    "interval": "فاصله (دقیقه)",
+    "compress": "فشرده‌سازی بک‌آپ‌ها (.tar.gz)",
+    "compareIds": "مقایسه شناسه ایمیج‌ها هنگام بارگذاری",
+    "export": "خروجی تنظیمات",
+    "import": "ورود تنظیمات",
+    "saved": "تنظیمات ذخیره شد"
+  },
+  "volumes": {
+    "title": "والیوم‌ها",
+    "backup": "بک‌آپ والیوم",
+    "restore": "بازیابی",
+    "noVolumes": "والیومی یافت نشد"
+  },
+  "registry": {
+    "pull": "دریافت از رجیستری",
+    "prompt": "نام ایمیج را وارد کنید (مثلاً nginx:latest)"
+  },
+  "compare": {
+    "title": "مقایسه با سیستم دیگر",
+    "selectManifest": "انتخاب فایل manifest",
+    "missing": "ایمیج‌های موجود نبوده",
+    "none": "تفاوتی یافت نشد"
+  },
+  "notifications": {
+    "saveComplete": "ذخیره کامل شد",
+    "loadComplete": "بارگذاری کامل شد"
+  }
+}
