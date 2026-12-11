@@ -1,4 +1,9 @@
+use flate2::read::GzDecoder;
+use flate2::write::GzEncoder;
+use flate2::Compression as GzCompression;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::Mutex;
@@ -11,19 +16,13 @@ use tauri::{
 use tauri_plugin_autostart::MacosLauncher;
 use tauri_plugin_notification::NotificationExt;
 
-use flate2::read::GzDecoder;
-use flate2::write::GzEncoder;
-use flate2::Compression as GzCompression;
-use std::io::Read;
-use std::io::Write;
-
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
 
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x08000000;
 
-// ==================== DATA TYPES ====================
+// ==================== TYPES ====================
 #[derive(Serialize, Deserialize, Clone)]
 pub struct ImageInfo {
     pub repository: String,
@@ -38,6 +37,8 @@ pub struct BackupFile {
     pub path: String,
     pub size_mb: f64,
     pub modified: i64,
+    pub image_name: Option<String>,
+    pub image_id: Option<String>,
 }
 
 #[derive(Serialize, Clone)]
@@ -69,6 +70,19 @@ struct LoadResult {
     loaded: usize,
     skipped: usize,
     failed: usize,
+}
+
+#[derive(Serialize, Deserialize, Clone, Default)]
+pub struct BackupManifest {
+    pub entries: HashMap<String, ManifestEntry>,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+pub struct ManifestEntry {
+    pub image_name: String,
+    pub image_id: String,
+    pub size_mb: f64,
+    pub created_at: String,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -129,24 +143,18 @@ fn run_docker(args: &[&str]) -> Result<String, String> {
 }
 
 fn settings_path(app: &AppHandle) -> Result<PathBuf, String> {
-    let dir = app
-        .path()
-        .app_config_dir()
-        .map_err(|e| format!("Cannot find config dir: {}", e))?;
-    std::fs::create_dir_all(&dir).map_err(|e| format!("Cannot create config dir: {}", e))?;
+    let dir = app.path().app_config_dir().map_err(|e| format!("{}", e))?;
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}", e))?;
     Ok(dir.join("settings.json"))
 }
 
 fn load_settings(app: &AppHandle) -> Settings {
-    let path = match settings_path(app) {
-        Ok(p) => p,
-        Err(_) => return Settings::default(),
-    };
-    if !path.exists() {
-        return Settings::default();
-    }
-    let content = std::fs::read_to_string(&path).unwrap_or_default();
-    serde_json::from_str(&content).unwrap_or_default()
+    settings_path(app)
+        .ok()
+        .filter(|p| p.exists())
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
 }
 
 fn save_settings(app: &AppHandle, settings: &Settings) -> Result<(), String> {
@@ -158,14 +166,11 @@ fn save_settings(app: &AppHandle, settings: &Settings) -> Result<(), String> {
 fn backup_dir(app: &AppHandle) -> Result<PathBuf, String> {
     let settings = load_settings(app);
     let dir = if settings.backup_dir.is_empty() {
-        app.path()
-            .home_dir()
-            .map_err(|e| format!("Cannot find home directory: {}", e))?
-            .join("DockerBackupManager")
+        app.path().home_dir().map_err(|e| format!("{}", e))?.join("DockerBackupManager")
     } else {
         PathBuf::from(&settings.backup_dir)
     };
-    std::fs::create_dir_all(&dir).map_err(|e| format!("Cannot create backup dir: {}", e))?;
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}", e))?;
     Ok(dir)
 }
 
@@ -180,6 +185,12 @@ fn sanitize_filename(name: &str) -> String {
 
 fn check_image_exists(tag: &str) -> bool {
     run_docker(&["image", "inspect", tag]).is_ok()
+}
+
+fn get_image_id(image: &str) -> Option<String> {
+    run_docker(&["inspect", "--format", "{{.Id}}", image])
+        .ok()
+        .map(|s| s.trim().to_string())
 }
 
 fn get_tar_tags(path: &str) -> Vec<String> {
@@ -217,8 +228,7 @@ fn get_tar_image_ids(path: &str) -> Vec<String> {
 }
 
 fn parse_tags(json_str: &str) -> Vec<String> {
-    let parsed: Result<Vec<serde_json::Value>, _> = serde_json::from_str(json_str);
-    match parsed {
+    match serde_json::from_str::<Vec<serde_json::Value>>(json_str) {
         Ok(arr) => {
             let mut tags = Vec::new();
             for item in arr {
@@ -240,6 +250,26 @@ fn parse_tags(json_str: &str) -> Vec<String> {
 
 fn send_notification(app: &AppHandle, title: &str, body: &str) {
     let _ = app.notification().builder().title(title).body(body).show();
+}
+
+// ==================== MANIFEST ====================
+fn manifest_path(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(backup_dir(app)?.join(".manifest.json"))
+}
+
+fn load_manifest(app: &AppHandle) -> BackupManifest {
+    manifest_path(app)
+        .ok()
+        .filter(|p| p.exists())
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
+}
+
+fn save_manifest_disk(app: &AppHandle, m: &BackupManifest) -> Result<(), String> {
+    let path = manifest_path(app)?;
+    let json = serde_json::to_string_pretty(m).map_err(|e| e.to_string())?;
+    std::fs::write(&path, json).map_err(|e| e.to_string())
 }
 
 // ==================== AUTO BACKUP ====================
@@ -277,10 +307,7 @@ fn spawn_auto_backup(app: AppHandle) {
                 send_notification(
                     &app,
                     "Auto Backup Complete",
-                    &format!(
-                        "Saved {} images, skipped {}, failed {}",
-                        r.saved, r.skipped, r.failed
-                    ),
+                    &format!("Saved {}, skipped {}, failed {}", r.saved, r.skipped, r.failed),
                 );
                 let _ = app.emit("auto-backup-finished", &r);
             }
@@ -342,6 +369,11 @@ async fn update_settings(app: AppHandle, settings: Settings) -> Result<(), Strin
 }
 
 #[tauri::command]
+async fn get_backup_manifest(app: AppHandle) -> Result<BackupManifest, String> {
+    Ok(load_manifest(&app))
+}
+
+#[tauri::command]
 async fn save_all_images(app: AppHandle) -> Result<SaveResult, String> {
     save_images_impl(&app, None).await
 }
@@ -376,6 +408,8 @@ async fn save_images_impl(
         return Ok(SaveResult { saved, skipped, failed, dir: dir_str });
     }
     let compress = load_settings(app).compress_backups;
+    let mut manifest = load_manifest(app);
+
     for (i, img) in to_save.iter().enumerate() {
         let full = format!("{}:{}", img.repository, img.tag);
         let ext = if compress { ".tar.gz" } else { ".tar" };
@@ -406,6 +440,18 @@ async fn save_images_impl(
         match result {
             Ok(_) => {
                 saved += 1;
+                if let Ok(meta) = std::fs::metadata(&fpath) {
+                    let image_id = get_image_id(&full).unwrap_or_default();
+                    manifest.entries.insert(
+                        fname.clone(),
+                        ManifestEntry {
+                            image_name: full.clone(),
+                            image_id,
+                            size_mb: (meta.len() as f64) / 1024.0 / 1024.0,
+                            created_at: chrono_now(),
+                        },
+                    );
+                }
                 let _ = app.emit("save-progress", SaveProgress {
                     current: i + 1, total, image: full.clone(), status: "saved".into(),
                 });
@@ -418,6 +464,7 @@ async fn save_images_impl(
             }
         }
     }
+    let _ = save_manifest_disk(app, &manifest);
     if total > 0 {
         send_notification(
             app,
@@ -426,6 +473,11 @@ async fn save_images_impl(
         );
     }
     Ok(SaveResult { saved, skipped, failed, dir: dir_str })
+}
+
+fn chrono_now() -> String {
+    let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default();
+    format!("{}", now.as_secs())
 }
 
 fn run_docker_pipe(path: &str, image: &str) -> Result<(), String> {
@@ -441,11 +493,9 @@ fn run_docker_pipe(path: &str, image: &str) -> Result<(), String> {
 
     let file = std::fs::File::create(path).map_err(|e| format!("Cannot create file: {}", e))?;
     let mut encoder = GzEncoder::new(file, GzCompression::default());
-
     let mut stdout = child.stdout.take().unwrap();
     std::io::copy(&mut stdout, &mut encoder).map_err(|e| format!("Copy failed: {}", e))?;
     encoder.finish().map_err(|e| format!("Gzip finish failed: {}", e))?;
-
     let status = child.wait().map_err(|e| e.to_string())?;
     if !status.success() {
         let mut err = String::new();
@@ -457,27 +507,53 @@ fn run_docker_pipe(path: &str, image: &str) -> Result<(), String> {
     Ok(())
 }
 
+fn load_gzip_tar(path: &str) -> Result<(), String> {
+    let file = std::fs::File::open(path).map_err(|e| format!("Cannot open file: {}", e))?;
+    let mut decoder = GzDecoder::new(file);
+    let mut docker = Command::new("docker");
+    docker.args(["load"]);
+    #[cfg(windows)]
+    docker.creation_flags(CREATE_NO_WINDOW);
+    docker.stdin(std::process::Stdio::piped());
+    docker.stdout(std::process::Stdio::null());
+    docker.stderr(std::process::Stdio::piped());
+    let mut child = docker
+        .spawn()
+        .map_err(|e| format!("Failed to start docker load: {}", e))?;
+    let mut stdin = child.stdin.take().unwrap();
+    std::io::copy(&mut decoder, &mut stdin).map_err(|e| format!("Copy failed: {}", e))?;
+    drop(stdin);
+    let output = child.wait_with_output().map_err(|e| e.to_string())?;
+    if !output.status.success() {
+        return Err(String::from_utf8_lossy(&output.stderr).to_string());
+    }
+    Ok(())
+}
+
 #[tauri::command]
 async fn list_backup_files(app: AppHandle) -> Result<Vec<BackupFile>, String> {
     let dir = backup_dir(&app)?;
+    let manifest = load_manifest(&app);
     let mut files = Vec::new();
     let entries = std::fs::read_dir(&dir).map_err(|e| format!("Cannot read backup dir: {}", e))?;
     for entry in entries.flatten() {
         let path = entry.path();
+        let name = path.file_name().unwrap_or_default().to_string_lossy().to_string();
+        if name.starts_with('.') {
+            continue;
+        }
         let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
         if ext == "gz" {
-            let is_tar_gz = path
-                .file_stem()
-                .and_then(|s| s.to_str())
-                .map(|s| s.ends_with(".tar"))
-                .unwrap_or(false);
-            if !is_tar_gz {
+            if !name.ends_with(".tar.gz") {
                 continue;
             }
         } else if ext != "tar" {
             continue;
         }
-        let meta = match std::fs::metadata(&path) { Ok(m) => m, Err(_) => continue };
+        let meta = match std::fs::metadata(&path) {
+            Ok(m) => m,
+            Err(_) => continue,
+        };
         let size_mb = meta.len() as f64 / 1024.0 / 1024.0;
         let modified = meta
             .modified()
@@ -485,12 +561,14 @@ async fn list_backup_files(app: AppHandle) -> Result<Vec<BackupFile>, String> {
             .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
             .map(|d| d.as_secs() as i64)
             .unwrap_or(0);
-        let name = path.file_name().unwrap_or_default().to_string_lossy().to_string();
+        let entry = manifest.entries.get(&name);
         files.push(BackupFile {
-            name,
+            name: name.clone(),
             path: path.to_string_lossy().to_string(),
             size_mb,
             modified,
+            image_name: entry.map(|e| e.image_name.clone()),
+            image_id: entry.map(|e| e.image_id.clone()),
         });
     }
     files.sort_by(|a, b| a.name.cmp(&b.name));
@@ -530,20 +608,17 @@ async fn load_files_impl(
         Some(list) => list.into_iter().map(PathBuf::from).collect(),
         None => {
             let mut v: Vec<PathBuf> = std::fs::read_dir(&dir)
-                .map_err(|e| format!("Cannot read backup dir: {}", e))?
+                .map_err(|e| format!("{}", e))?
                 .flatten()
                 .filter_map(|e| {
                     let p = e.path();
+                    let name = p.file_name()?.to_string_lossy().to_string();
+                    if name.starts_with('.') {
+                        return None;
+                    }
                     let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("");
-                    if ext == "tar" {
+                    if ext == "tar" || (ext == "gz" && name.ends_with(".tar.gz")) {
                         Some(p)
-                    } else if ext == "gz" {
-                        let is_tar_gz = p
-                            .file_stem()
-                            .and_then(|s| s.to_str())
-                            .map(|s| s.ends_with(".tar"))
-                            .unwrap_or(false);
-                        if is_tar_gz { Some(p) } else { None }
                     } else {
                         None
                     }
@@ -568,26 +643,25 @@ async fn load_files_impl(
         if !force {
             let tags = get_tar_tags(&file_str);
             let all_exist = !tags.is_empty() && tags.iter().all(|t| check_image_exists(t));
-            if all_exist && compare_ids {
-                let tar_ids = get_tar_image_ids(&file_str);
-                let all_ids_match = if tar_ids.is_empty() {
-                    false
+            if all_exist {
+                if compare_ids {
+                    let tar_ids = get_tar_image_ids(&file_str);
+                    let all_ids_match = !tar_ids.is_empty()
+                        && tar_ids.iter().all(|id| check_image_exists(id));
+                    if all_ids_match {
+                        skipped += 1;
+                        let _ = app.emit("load-progress", LoadProgress {
+                            current: i + 1, total, file: name.clone(), status: "skipped".into(),
+                        });
+                        continue;
+                    }
                 } else {
-                    tar_ids.iter().all(|id| check_image_exists(id))
-                };
-                if all_ids_match {
                     skipped += 1;
                     let _ = app.emit("load-progress", LoadProgress {
                         current: i + 1, total, file: name.clone(), status: "skipped".into(),
                     });
                     continue;
                 }
-            } else if all_exist {
-                skipped += 1;
-                let _ = app.emit("load-progress", LoadProgress {
-                    current: i + 1, total, file: name.clone(), status: "skipped".into(),
-                });
-                continue;
             }
         }
         let _ = app.emit("load-progress", LoadProgress {
@@ -617,50 +691,38 @@ async fn load_files_impl(
         send_notification(
             app,
             "Load Complete",
-            &format!("Loaded {} files, skipped {}, failed {}", loaded, skipped, failed),
+            &format!("Loaded {}, skipped {}, failed {}", loaded, skipped, failed),
         );
     }
     Ok(LoadResult { loaded, skipped, failed })
 }
 
-fn load_gzip_tar(path: &str) -> Result<(), String> {
-    let file = std::fs::File::open(path).map_err(|e| format!("Cannot open file: {}", e))?;
-    let mut decoder = GzDecoder::new(file);
-
-    let mut docker = Command::new("docker");
-    docker.args(["load"]);
-    #[cfg(windows)]
-    docker.creation_flags(CREATE_NO_WINDOW);
-    docker.stdin(std::process::Stdio::piped());
-    docker.stdout(std::process::Stdio::null());
-    docker.stderr(std::process::Stdio::piped());
-
-    let mut child = docker
-        .spawn()
-        .map_err(|e| format!("Failed to start docker load: {}", e))?;
-    let mut stdin = child.stdin.take().unwrap();
-    std::io::copy(&mut decoder, &mut stdin).map_err(|e| format!("Copy failed: {}", e))?;
-    drop(stdin);
-    let output = child.wait_with_output().map_err(|e| e.to_string())?;
-    if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr).to_string());
-    }
-    Ok(())
-}
-
 #[tauri::command]
-async fn delete_backup_file(path: String) -> Result<(), String> {
-    std::fs::remove_file(Path::new(&path)).map_err(|e| format!("Cannot delete file: {}", e))
+async fn delete_backup_file(app: AppHandle, path: String) -> Result<(), String> {
+    let name = Path::new(&path)
+        .file_name()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_default();
+    std::fs::remove_file(&path).map_err(|e| format!("Cannot delete: {}", e))?;
+    let mut manifest = load_manifest(&app);
+    manifest.entries.remove(&name);
+    let _ = save_manifest_disk(&app, &manifest);
+    Ok(())
 }
 
 #[tauri::command]
 async fn delete_backup_files(app: AppHandle, paths: Vec<String>) -> Result<usize, String> {
     let mut count = 0;
+    let mut manifest = load_manifest(&app);
     for p in paths {
         if std::fs::remove_file(Path::new(&p)).is_ok() {
             count += 1;
+            if let Some(name) = Path::new(&p).file_name() {
+                manifest.entries.remove(&name.to_string_lossy().to_string());
+            }
         }
     }
+    let _ = save_manifest_disk(&app, &manifest);
     let _ = app.emit("files-deleted", count);
     Ok(count)
 }
@@ -675,7 +737,20 @@ async fn open_backup_folder(app: AppHandle) -> Result<(), String> {
     let r = Command::new("open").arg(&path).spawn();
     #[cfg(target_os = "linux")]
     let r = Command::new("xdg-open").arg(&path).spawn();
-    r.map(|_| ()).map_err(|e| format!("Cannot open folder: {}", e))
+    r.map(|_| ()).map_err(|e| format!("{}", e))
+}
+
+#[tauri::command]
+async fn open_file_location(path: String) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    let r = Command::new("explorer").arg(format!("/select,{}", path)).spawn();
+    #[cfg(target_os = "macos")]
+    let r = Command::new("open").args(["-R", &path]).spawn();
+    #[cfg(target_os = "linux")]
+    let r = Command::new("xdg-open")
+        .arg(Path::new(&path).parent().unwrap_or(Path::new("/")))
+        .spawn();
+    r.map(|_| ()).map_err(|e| format!("{}", e))
 }
 
 #[tauri::command]
@@ -734,12 +809,7 @@ async fn backup_volume(app: AppHandle, volume: String) -> Result<SaveResult, Str
     let fname = format!("volume_{}.tar.gz", sanitize_filename(&volume));
     let fpath = dir.join(&fname);
     if fpath.exists() {
-        return Ok(SaveResult {
-            saved: 0,
-            skipped: 1,
-            failed: 0,
-            dir: dir.to_string_lossy().to_string(),
-        });
+        return Ok(SaveResult { saved: 0, skipped: 1, failed: 0, dir: dir.to_string_lossy().to_string() });
     }
     let dir_mount = format!("{}:/backup", dir.to_string_lossy());
     let vol_mount = format!("{}:/volume", volume);
@@ -753,12 +823,7 @@ async fn backup_volume(app: AppHandle, volume: String) -> Result<SaveResult, Str
     match out {
         Ok(_) => {
             send_notification(&app, "Volume Backup", &format!("Volume {} backed up", volume));
-            Ok(SaveResult {
-                saved: 1,
-                skipped: 0,
-                failed: 0,
-                dir: dir.to_string_lossy().to_string(),
-            })
+            Ok(SaveResult { saved: 1, skipped: 0, failed: 0, dir: dir.to_string_lossy().to_string() })
         }
         Err(e) => Ok(SaveResult { saved: 0, skipped: 0, failed: 1, dir: e }),
     }
@@ -766,24 +831,13 @@ async fn backup_volume(app: AppHandle, volume: String) -> Result<SaveResult, Str
 
 #[tauri::command]
 async fn restore_volume(volume: String, path: String) -> Result<(), String> {
-    let dir = Path::new(&path)
-        .parent()
-        .unwrap()
-        .to_string_lossy()
-        .to_string();
-    let fname = Path::new(&path)
-        .file_name()
-        .unwrap()
-        .to_string_lossy()
-        .to_string();
-    let dir_mount = format!("{}:/backup", dir);
-    let vol_mount = format!("{}:/volume", volume);
-    let target = format!("/backup/{}", fname);
+    let dir = Path::new(&path).parent().unwrap().to_string_lossy().to_string();
+    let fname = Path::new(&path).file_name().unwrap().to_string_lossy().to_string();
     run_docker(&[
         "run", "--rm",
-        "-v", &vol_mount,
-        "-v", &dir_mount,
-        "alpine", "tar", "xzf", &target, "-C", "/volume",
+        "-v", &format!("{}:/volume", volume),
+        "-v", &format!("{}:/backup", dir),
+        "alpine", "tar", "xzf", &format!("/backup/{}", fname), "-C", "/volume",
     ])?;
     Ok(())
 }
@@ -846,6 +900,7 @@ pub fn run() {
             MacosLauncher::LaunchAgent,
             Some(vec!["--autostart"]),
         ))
+        .plugin(tauri_plugin_window_state::Builder::default().build())
         .manage(AutoBackupState { last_run: Mutex::new(None) })
         .setup(|app| {
             create_tray(&app.handle())?;
@@ -858,6 +913,7 @@ pub fn run() {
             set_backup_dir,
             get_settings,
             update_settings,
+            get_backup_manifest,
             save_all_images,
             save_selected_images,
             list_backup_files,
@@ -867,6 +923,7 @@ pub fn run() {
             delete_backup_file,
             delete_backup_files,
             open_backup_folder,
+            open_file_location,
             export_settings,
             import_settings,
             pull_from_registry,
