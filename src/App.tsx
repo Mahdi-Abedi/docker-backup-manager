@@ -13,6 +13,7 @@ interface ImageInfo {
     id: string;
     size: string;
 }
+
 interface BackupFile {
     name: string;
     path: string;
@@ -27,6 +28,10 @@ interface Settings {
     auto_backup_interval_minutes: number;
     compress_backups: boolean;
     compare_image_ids: boolean;
+    confirm_load: boolean;
+    keep_last_backups: number;
+    stale_hours: number;
+    close_to_tray: boolean;
 }
 
 interface SaveProgress {
@@ -48,12 +53,25 @@ interface SaveResult {
     skipped: number;
     failed: number;
     dir: string;
+    rotated: number;
 }
 
 interface LoadResult {
     loaded: number;
     skipped: number;
     failed: number;
+}
+
+interface PreviewItem {
+    name: string;
+    action: string;
+    reason: string | null;
+}
+
+interface LogLine {
+    time: string;
+    kind: string;
+    message: string;
 }
 
 type LogKind = "info" | "success" | "warn" | "error";
@@ -75,6 +93,12 @@ interface Toast {
 interface ConfirmState {
     title: string;
     message: string;
+    onConfirm: () => void;
+}
+
+interface PreviewState {
+    title: string;
+    items: PreviewItem[];
     onConfirm: () => void;
 }
 
@@ -102,21 +126,17 @@ function App() {
     const [progress, setProgress] = useState({current: 0, total: 0});
     const [logs, setLogs] = useState<LogEntry[]>([]);
     const [searchQuery, setSearchQuery] = useState("");
-    const [darkMode, setDarkMode] = useState<boolean>(
-        () => localStorage.getItem("dbm-theme") === "dark"
-    );
+    const [darkMode, setDarkMode] = useState<boolean>(() => localStorage.getItem("dbm-theme") === "dark");
     const [settings, setSettings] = useState<Settings | null>(null);
     const [showSettings, setShowSettings] = useState(false);
     const [settingsDraft, setSettingsDraft] = useState<Settings | null>(null);
     const [toasts, setToasts] = useState<Toast[]>([]);
     const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
+    const [previewState, setPreviewState] = useState<PreviewState | null>(null);
     const [ctxMenu, setCtxMenu] = useState<ContextMenuState | null>(null);
-    const [imageSort, setImageSort] = useState<SortState<ImageSortField>>({
-        field: "repository", dir: "asc",
-    });
-    const [backupSort, setBackupSort] = useState<SortState<BackupSortField>>({
-        field: "name", dir: "asc",
-    });
+    const [lastBackupTs, setLastBackupTs] = useState<number>(0);
+    const [imageSort, setImageSort] = useState<SortState<ImageSortField>>({field: "repository", dir: "asc"});
+    const [backupSort, setBackupSort] = useState<SortState<BackupSortField>>({field: "name", dir: "asc"});
     const toastIdRef = useRef(0);
     const searchRef = useRef<HTMLInputElement>(null);
 
@@ -137,21 +157,22 @@ function App() {
         localStorage.setItem("dbm-theme", darkMode ? "dark" : "light");
     }, [darkMode]);
 
+    // addLog: فقط یک بار در فایل می‌نویسد (از طریق append_user_log)
+    // بک‌اند دیگر خودش append_log_file نمی‌کند — جلوگیری از تکرار
     const addLog = useCallback((kind: LogKind, text: string) => {
         const time = new Date().toLocaleTimeString("en-GB", {hour12: false});
-        setLogs((prev) => [...prev, {time, kind, text}].slice(-400));
+        setLogs((prev) => [...prev, {time, kind, text}].slice(-500));
+        const fileKind = kind === "success" ? "info" : kind;
+        invoke("append_user_log", {kind: fileKind, message: text}).catch(() => {
+        });
     }, []);
 
-    const translateError = useCallback(
-        (msg: string): string => {
-            if (msg.includes("Docker is not running")) return t("errors.dockerNotRunning");
-            if (msg.includes("Docker CLI not found")) return t("errors.dockerNotFound");
-            if (msg.includes("Permission denied") || msg.includes("access is denied"))
-                return t("errors.permissionDenied");
-            return msg;
-        },
-        [t]
-    );
+    const translateError = useCallback((msg: string): string => {
+        if (msg.includes("Docker is not running")) return t("errors.dockerNotRunning");
+        if (msg.includes("Docker CLI not found")) return t("errors.dockerNotFound");
+        if (msg.includes("Permission denied") || msg.includes("access is denied")) return t("errors.permissionDenied");
+        return msg;
+    }, [t]);
 
     const loadImages = async () => {
         setLoading(true);
@@ -170,7 +191,12 @@ function App() {
 
     const loadBackups = async () => {
         try {
-            setBackups(await invoke<BackupFile[]>("list_backup_files"));
+            const b = await invoke<BackupFile[]>("list_backup_files");
+            setBackups(b);
+            try {
+                setLastBackupTs((await invoke<number | null>("get_last_backup_info")) ?? 0);
+            } catch {
+            }
         } catch (e) {
             console.error(e);
         }
@@ -194,6 +220,20 @@ function App() {
         }
     };
 
+    const loadRecentLogs = async () => {
+        try {
+            const lines = await invoke<LogLine[]>("read_recent_logs", {limit: 200});
+            const entries: LogEntry[] = lines.map((l) => ({
+                time: l.time.split(" ")[1] || l.time,
+                kind: (["info", "warn", "error"].includes(l.kind) ? l.kind : "info") as LogKind,
+                text: l.message,
+            }));
+            if (entries.length > 0) setLogs(entries);
+        } catch (e) {
+            console.error(e);
+        }
+    };
+
     const refreshAll = async () => {
         await Promise.all([loadImages(), loadBackups(), loadVolumes()]);
     };
@@ -201,10 +241,23 @@ function App() {
     useEffect(() => {
         refreshAll();
         loadSettingsFn();
+        loadRecentLogs();
     }, []);
 
     useEffect(() => {
+        const id = setInterval(async () => {
+            try {
+                setLastBackupTs((await invoke<number | null>("get_last_backup_info")) ?? 0);
+            } catch {
+            }
+        }, 60000);
+        return () => clearInterval(id);
+    }, []);
+
+    // ---------- save-progress listener (StrictMode-safe) ----------
+    useEffect(() => {
         let un: UnlistenFn | undefined;
+        let cancelled = false;
         (async () => {
             un = await listen<SaveProgress>("save-progress", (evt) => {
                 const p = evt.payload;
@@ -215,17 +268,24 @@ function App() {
                 else if (p.status.startsWith("failed|"))
                     addLog("error", t("log.saveFailed", {
                         image: p.image,
-                        error: translateError(p.status.slice(7)).split("\n")[0],
+                        error: translateError(p.status.slice(7)).split("\n")[0]
                     }));
             });
+            if (cancelled) {
+                un();
+                un = undefined;
+            }
         })();
         return () => {
+            cancelled = true;
             un?.();
         };
     }, [addLog, t, translateError]);
 
+    // ---------- load-progress listener (StrictMode-safe) ----------
     useEffect(() => {
         let un: UnlistenFn | undefined;
+        let cancelled = false;
         (async () => {
             un = await listen<LoadProgress>("load-progress", (evt) => {
                 const p = evt.payload;
@@ -236,39 +296,50 @@ function App() {
                 else if (p.status.startsWith("failed|"))
                     addLog("error", t("log.loadFailed", {
                         file: p.file,
-                        error: translateError(p.status.slice(7)).split("\n")[0],
+                        error: translateError(p.status.slice(7)).split("\n")[0]
                     }));
             });
+            if (cancelled) {
+                un();
+                un = undefined;
+            }
         })();
         return () => {
+            cancelled = true;
             un?.();
         };
     }, [addLog, t, translateError]);
 
+    // ---------- auto-backup listener (StrictMode-safe) ----------
     useEffect(() => {
         let un: UnlistenFn | undefined;
+        let cancelled = false;
         (async () => {
             un = await listen("auto-backup-finished", () => {
                 addLog("success", "Auto backup finished");
                 showToast("success", "Auto backup finished");
                 refreshAll();
             });
+            if (cancelled) {
+                un();
+                un = undefined;
+            }
         })();
         return () => {
+            cancelled = true;
             un?.();
         };
     }, [addLog, showToast]);
 
-    // Drag & Drop
+    // ---------- Drag & Drop (StrictMode-safe) ----------
     useEffect(() => {
         let unlisten: UnlistenFn | undefined;
+        let cancelled = false;
         (async () => {
             const webview = getCurrentWebview();
             unlisten = await webview.onDragDropEvent((event) => {
                 if (event.payload.type === "drop") {
-                    const paths = event.payload.paths.filter(
-                        (p) => p.endsWith(".tar") || p.endsWith(".tar.gz")
-                    );
+                    const paths = event.payload.paths.filter((p) => p.endsWith(".tar") || p.endsWith(".tar.gz"));
                     if (paths.length === 0) return;
                     addLog("info", `Dropped ${paths.length} file(s)`);
                     (async () => {
@@ -276,7 +347,6 @@ function App() {
                         for (const p of paths) {
                             try {
                                 await invoke("load_single_file", {path: p});
-                                addLog("success", `✓ Loaded ${p.split(/[\\/]/).pop()}`);
                                 ok++;
                             } catch (e) {
                                 addLog("error", String(e).split("\n")[0]);
@@ -287,43 +357,33 @@ function App() {
                     })();
                 }
             });
+            if (cancelled) {
+                unlisten();
+                unlisten = undefined;
+            }
         })();
         return () => {
+            cancelled = true;
             unlisten?.();
         };
     }, [addLog, showToast]);
 
     // ---------- Actions ----------
-    const saveAll = useCallback(async () => {
-        if (busyOp) return;
+    const runSaveAll = async (imagesList: string[] | null) => {
         setBusyOp("save");
-        setProgress({current: 0, total: images.length});
-        addLog("info", t("log.saveAllStart"));
+        setProgress({current: 0, total: imagesList?.length ?? images.length});
+        addLog("info", imagesList ? t("log.saveSelectedStart", {count: imagesList.length}) : t("log.saveAllStart"));
         try {
-            const r = await invoke<SaveResult>("save_all_images");
+            const r = imagesList
+                ? await invoke<SaveResult>("save_selected_images", {images: imagesList})
+                : await invoke<SaveResult>("save_all_images");
             addLog("info", t("log.saveAllDone", {saved: r.saved, skipped: r.skipped, failed: r.failed}));
             if (r.saved > 0) showToast("success", `Saved ${r.saved} images (skipped ${r.skipped}, failed ${r.failed})`);
             else if (r.skipped > 0) showToast("warn", `All ${r.skipped} images already saved`);
-        } catch (e) {
-            const msg = translateError(String(e)).split("\n")[0];
-            addLog("error", msg);
-            showToast("error", msg);
-        } finally {
-            setBusyOp(null);
-            setProgress({current: 0, total: 0});
-            await loadBackups();
-        }
-    }, [busyOp, images.length, addLog, t, translateError, showToast]);
-
-    const saveSelected = async () => {
-        if (busyOp || selectedImages.size === 0) return;
-        setBusyOp("save");
-        setProgress({current: 0, total: selectedImages.size});
-        addLog("info", t("log.saveSelectedStart", {count: selectedImages.size}));
-        try {
-            const r = await invoke<SaveResult>("save_selected_images", {images: Array.from(selectedImages)});
-            addLog("info", t("log.saveAllDone", {saved: r.saved, skipped: r.skipped, failed: r.failed}));
-            if (r.saved > 0) showToast("success", `Saved ${r.saved} images`);
+            if (r.rotated > 0) {
+                showToast("info", `Rotated: ${r.rotated} old backup(s) removed`);
+                addLog("info", `Rotated: ${r.rotated} old backup(s) removed`);
+            }
         } catch (e) {
             const msg = translateError(String(e)).split("\n")[0];
             addLog("error", msg);
@@ -335,13 +395,42 @@ function App() {
         }
     };
 
-    const loadAll = async (force: boolean) => {
-        if (busyOp) return;
-        setBusyOp("load");
-        setProgress({current: 0, total: backups.length});
-        addLog("info", t(force ? "log.forceLoadAllStart" : "log.loadAllStart"));
+    const saveAll = useCallback(() => runSaveAll(null), [images, busyOp]);
+
+    const saveSelected = () => {
+        if (busyOp || selectedImages.size === 0) return;
+        runSaveAll(Array.from(selectedImages));
+    };
+
+    const previewSave = async (imagesList: string[] | null) => {
         try {
-            const r = await invoke<LoadResult>("load_all_files", {force});
+            const items = await invoke<PreviewItem[]>("preview_save", {images: imagesList});
+            const toSave = items.filter((i) => i.action === "save").length;
+            if (toSave === 0) {
+                showToast("info", t("preview.nothing"));
+                return;
+            }
+            setPreviewState({
+                title: t("preview.saveTitle"),
+                items,
+                onConfirm: async () => {
+                    setPreviewState(null);
+                    await runSaveAll(imagesList);
+                },
+            });
+        } catch (e) {
+            showToast("error", String(e).split("\n")[0]);
+        }
+    };
+
+    const runLoadAll = async (force: boolean, filesList: string[] | null) => {
+        setBusyOp("load");
+        setProgress({current: 0, total: filesList?.length ?? backups.length});
+        addLog("info", force ? t("log.forceLoadAllStart") : (filesList ? t("log.loadSelectedStart", {count: filesList.length}) : t("log.loadAllStart")));
+        try {
+            const r = filesList
+                ? await invoke<LoadResult>("load_selected_files", {files: filesList, force})
+                : await invoke<LoadResult>("load_all_files", {force});
             addLog("info", t("log.loadAllDone", {loaded: r.loaded, skipped: r.skipped, failed: r.failed}));
             if (r.loaded > 0) showToast("success", `Loaded ${r.loaded} files`);
             else if (r.skipped > 0) showToast("warn", `All ${r.skipped} files already loaded`);
@@ -356,36 +445,41 @@ function App() {
         }
     };
 
-    const loadSelected = async () => {
-        if (busyOp || selectedBackups.size === 0) return;
-        setBusyOp("load");
-        setProgress({current: 0, total: selectedBackups.size});
-        addLog("info", t("log.loadSelectedStart", {count: selectedBackups.size}));
-        try {
-            const r = await invoke<LoadResult>("load_selected_files", {files: Array.from(selectedBackups)});
-            addLog("info", t("log.loadAllDone", {loaded: r.loaded, skipped: r.skipped, failed: r.failed}));
-            if (r.loaded > 0) showToast("success", `Loaded ${r.loaded} files`);
-        } catch (e) {
-            const msg = translateError(String(e)).split("\n")[0];
-            addLog("error", msg);
-            showToast("error", msg);
-        } finally {
-            setBusyOp(null);
-            setProgress({current: 0, total: 0});
-            await loadImages();
+    const loadAll = async (force: boolean, filesList: string[] | null) => {
+        if (busyOp) return;
+        if (!force && settings?.confirm_load) {
+            try {
+                const items = await invoke<PreviewItem[]>("preview_load", {files: filesList, force: false});
+                const wouldSkip = items.filter((i) => i.action === "skip").length;
+                if (wouldSkip > 0) {
+                    setPreviewState({
+                        title: t("preview.loadTitle"),
+                        items,
+                        onConfirm: async () => {
+                            setPreviewState(null);
+                            await runLoadAll(false, filesList);
+                        },
+                    });
+                    return;
+                }
+            } catch (e) {
+                console.error(e);
+            }
         }
+        await runLoadAll(force, filesList);
+    };
+
+    const loadSelected = () => {
+        if (busyOp || selectedBackups.size === 0) return;
+        loadAll(false, Array.from(selectedBackups));
     };
 
     const loadSingleFile = async (path: string, name: string) => {
         setBusyOp("load");
         try {
             const r = await invoke<LoadResult>("load_single_file", {path});
-            if (r.loaded > 0) {
-                addLog("success", `✓ Loaded ${name}`);
-                showToast("success", `Loaded ${name}`);
-            } else if (r.skipped > 0) {
-                showToast("warn", `${name} already loaded`);
-            }
+            if (r.loaded > 0) showToast("success", `Loaded ${name}`);
+            else if (r.skipped > 0) showToast("warn", `${name} already loaded`);
             await loadImages();
         } catch (e) {
             const msg = String(e).split("\n")[0];
@@ -467,10 +561,7 @@ function App() {
     };
 
     const exportSettingsFn = useCallback(async () => {
-        const path = await save({
-            defaultPath: "dbm-settings.json",
-            filters: [{name: "JSON", extensions: ["json"]}],
-        });
+        const path = await save({defaultPath: "dbm-settings.json", filters: [{name: "JSON", extensions: ["json"]}]});
         if (path && typeof path === "string") {
             try {
                 await invoke("export_settings", {path});
@@ -485,10 +576,7 @@ function App() {
     }, [addLog, showToast]);
 
     const importSettingsFn = async () => {
-        const path = await open({
-            multiple: false,
-            filters: [{name: "JSON", extensions: ["json"]}],
-        });
+        const path = await open({multiple: false, filters: [{name: "JSON", extensions: ["json"]}]});
         if (path && typeof path === "string") {
             try {
                 const s = await invoke<Settings>("import_settings", {path});
@@ -525,10 +613,7 @@ function App() {
     };
 
     const compareSystem = async () => {
-        const path = await open({
-            multiple: false,
-            filters: [{name: "JSON", extensions: ["json"]}],
-        });
+        const path = await open({multiple: false, filters: [{name: "JSON", extensions: ["json"]}]});
         if (!path || typeof path !== "string") return;
         setBusyOp("compare");
         try {
@@ -584,21 +669,20 @@ function App() {
         }
     };
 
-    // ---------- Keyboard shortcuts ----------
+    // ---------- Keyboard ----------
     useEffect(() => {
         const handler = (e: KeyboardEvent) => {
             const target = e.target as HTMLElement;
             const inInput = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
-
             if (e.key === "Escape") {
                 if (inInput) target.blur();
                 setShowSettings(false);
                 setConfirmState(null);
+                setPreviewState(null);
                 setCtxMenu(null);
                 return;
             }
             if (inInput) return;
-
             const mod = e.ctrlKey || e.metaKey;
             if (mod && e.key.toLowerCase() === "s") {
                 e.preventDefault();
@@ -629,7 +713,6 @@ function App() {
         return () => window.removeEventListener("keydown", handler);
     }, [tab, selectedBackups, saveAll, exportSettingsFn, deleteSelectedBackups]);
 
-    // Close context menu on click anywhere
     useEffect(() => {
         if (!ctxMenu) return;
         const close = () => setCtxMenu(null);
@@ -645,9 +728,7 @@ function App() {
 
     // ---------- Sorting ----------
     const sortToggle = <F, >(current: SortState<F>, field: F): SortState<F> =>
-        current.field === field
-            ? {field, dir: current.dir === "asc" ? "desc" : "asc"}
-            : {field, dir: "asc"};
+        current.field === field ? {field, dir: current.dir === "asc" ? "desc" : "asc"} : {field, dir: "asc"};
 
     const parseSize = (s: string): number => {
         const m = s.match(/([\d.]+)\s*(B|KB|MB|GB|TB|kB)/i);
@@ -660,49 +741,39 @@ function App() {
 
     const q = searchQuery.trim().toLowerCase();
     const filteredImages = useMemo(() => {
-        const filtered = !q
-            ? images
-            : images.filter(
-                (i) =>
-                    i.repository.toLowerCase().includes(q) ||
-                    i.tag.toLowerCase().includes(q) ||
-                    i.id.toLowerCase().includes(q)
-            );
-        const sorted = [...filtered].sort((a, b) => {
-            let cmp = 0;
-            if (imageSort.field === "size") cmp = parseSize(a.size) - parseSize(b.size);
-            else cmp = String(a[imageSort.field]).localeCompare(String(b[imageSort.field]));
+        const f = !q ? images : images.filter((i) =>
+            i.repository.toLowerCase().includes(q) || i.tag.toLowerCase().includes(q) || i.id.toLowerCase().includes(q));
+        return [...f].sort((a, b) => {
+            const cmp = imageSort.field === "size"
+                ? parseSize(a.size) - parseSize(b.size)
+                : String(a[imageSort.field]).localeCompare(String(b[imageSort.field]));
             return imageSort.dir === "asc" ? cmp : -cmp;
         });
-        return sorted;
     }, [images, q, imageSort]);
 
     const filteredBackups = useMemo(() => {
-        const filtered = !q ? backups : backups.filter((b) => b.name.toLowerCase().includes(q));
-        const sorted = [...filtered].sort((a, b) => {
+        const f = !q ? backups : backups.filter((b) => b.name.toLowerCase().includes(q));
+        return [...f].sort((a, b) => {
             let cmp = 0;
             if (backupSort.field === "size_mb") cmp = a.size_mb - b.size_mb;
             else if (backupSort.field === "modified") cmp = a.modified - b.modified;
             else cmp = String(a[backupSort.field] || "").localeCompare(String(b[backupSort.field] || ""));
             return backupSort.dir === "asc" ? cmp : -cmp;
         });
-        return sorted;
     }, [backups, q, backupSort]);
 
     const totalBackupMB = useMemo(() => backups.reduce((s, b) => s + b.size_mb, 0), [backups]);
 
-    const toggleImage = (key: string) =>
-        setSelectedImages((p) => {
-            const n = new Set(p);
-            n.has(key) ? n.delete(key) : n.add(key);
-            return n;
-        });
-    const toggleBackup = (path: string) =>
-        setSelectedBackups((p) => {
-            const n = new Set(p);
-            n.has(path) ? n.delete(path) : n.add(path);
-            return n;
-        });
+    const toggleImage = (key: string) => setSelectedImages((p) => {
+        const n = new Set(p);
+        n.has(key) ? n.delete(key) : n.add(key);
+        return n;
+    });
+    const toggleBackup = (path: string) => setSelectedBackups((p) => {
+        const n = new Set(p);
+        n.has(path) ? n.delete(path) : n.add(path);
+        return n;
+    });
 
     const pct = progress.total > 0 ? (progress.current / progress.total) * 100 : 0;
     const isBusy = busyOp !== null;
@@ -717,28 +788,31 @@ function App() {
         }
     };
 
-    const sortIndicator = (active: boolean, dir: "asc" | "desc") =>
-        active ? (dir === "asc" ? " ▲" : " ▼") : "";
+    const sortIndicator = (active: boolean, dir: "asc" | "desc") => active ? (dir === "asc" ? " ▲" : " ▼") : "";
+
+    const formatRelative = (ts: number): string => {
+        if (ts === 0) return t("status.neverBackedUp");
+        const diff = Math.floor(Date.now() / 1000) - ts;
+        if (diff < 60) return "just now";
+        if (diff < 3600) return `${Math.floor(diff / 60)} min ago`;
+        if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+        return `${Math.floor(diff / 86400)}d ago`;
+    };
+
+    const isStale = settings && lastBackupTs > 0 &&
+        (Date.now() / 1000 - lastBackupTs) > (settings.stale_hours * 3600);
 
     const renderContextMenu = () => {
         if (!ctxMenu) return null;
         return (
-            <div
-                className="context-menu"
-                style={{left: ctxMenu.x, top: ctxMenu.y}}
-                onClick={(e) => e.stopPropagation()}
-            >
+            <div className="context-menu" style={{left: ctxMenu.x, top: ctxMenu.y}}
+                 onClick={(e) => e.stopPropagation()}>
                 {ctxMenu.items.map((item, i) => (
-                    <button
-                        key={i}
-                        className={`context-menu-item ${item.danger ? "danger" : ""}`}
-                        onClick={() => {
-                            item.onClick();
-                            setCtxMenu(null);
-                        }}
-                    >
-                        {item.label}
-                    </button>
+                    <button key={i} className={`context-menu-item ${item.danger ? "danger" : ""}`}
+                            onClick={() => {
+                                item.onClick();
+                                setCtxMenu(null);
+                            }}>{item.label}</button>
                 ))}
             </div>
         );
@@ -749,11 +823,8 @@ function App() {
             <header className="app-header">
                 <h1>🐳 {t("app.title")}</h1>
                 <div className="header-actions">
-                    <select
-                        className="lang-select"
-                        value={i18n.language.startsWith("fa") ? "fa" : "en"}
-                        onChange={(e) => i18n.changeLanguage(e.target.value)}
-                    >
+                    <select className="lang-select" value={i18n.language.startsWith("fa") ? "fa" : "en"}
+                            onChange={(e) => i18n.changeLanguage(e.target.value)}>
                         <option value="en">🌐 EN</option>
                         <option value="fa">🌐 FA</option>
                     </select>
@@ -763,9 +834,7 @@ function App() {
                     <button onClick={() => {
                         setShowSettings(true);
                         setSettingsDraft(settings);
-                    }}>
-                        ⚙ {t("settings.title")}
-                    </button>
+                    }}>⚙ {t("settings.title")}</button>
                     <button onClick={refreshAll} disabled={loading || isBusy}>
                         {loading ? t("toolbar.loading") : `🔄 ${t("app.refresh")}`}
                     </button>
@@ -802,6 +871,10 @@ function App() {
                         <button className="btn-primary" onClick={saveAll} disabled={isBusy || images.length === 0}>
                             {busyOp === "save" ? t("toolbar.saving") : `💾 ${t("toolbar.saveAll")}`}
                         </button>
+                        <button onClick={() => previewSave(selectedImages.size > 0 ? Array.from(selectedImages) : null)}
+                                disabled={isBusy || images.length === 0}>
+                            👁 {t("toolbar.previewSave")}
+                        </button>
                         <button onClick={saveSelected} disabled={isBusy || selectedImages.size === 0}>
                             💾 {t("toolbar.saveSelected")} ({selectedImages.size})
                         </button>
@@ -811,11 +884,11 @@ function App() {
                 )}
                 {tab === "backups" && (
                     <>
-                        <button className="btn-primary" onClick={() => loadAll(false)}
+                        <button className="btn-primary" onClick={() => loadAll(false, null)}
                                 disabled={isBusy || backups.length === 0}>
                             {busyOp === "load" ? t("toolbar.loading") : `📥 ${t("toolbar.loadAll")}`}
                         </button>
-                        <button onClick={() => loadAll(true)} disabled={isBusy || backups.length === 0}>
+                        <button onClick={() => loadAll(true, null)} disabled={isBusy || backups.length === 0}>
                             ⚠ {t("toolbar.forceLoadAll")}
                         </button>
                         <button onClick={loadSelected} disabled={isBusy || selectedBackups.size === 0}>
@@ -830,14 +903,8 @@ function App() {
                 {tab === "volumes" && <button onClick={loadVolumes} disabled={isBusy}>🔄 Refresh Volumes</button>}
                 <div className="search-wrap">
                     <span className="search-icon">🔍</span>
-                    <input
-                        ref={searchRef}
-                        className="search-input"
-                        type="text"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder={t("search.images")}
-                    />
+                    <input ref={searchRef} className="search-input" type="text" value={searchQuery}
+                           onChange={(e) => setSearchQuery(e.target.value)} placeholder={t("search.images")}/>
                     {searchQuery && <button className="search-clear" onClick={() => setSearchQuery("")}>✕</button>}
                 </div>
             </div>
@@ -860,19 +927,17 @@ function App() {
                             <thead>
                             <tr>
                                 <th className="checkbox-col">
-                                    <input
-                                        type="checkbox"
-                                        checked={filteredImages.length > 0 && filteredImages.every((i) => selectedImages.has(`${i.repository}:${i.tag}`))}
-                                        onChange={() => {
-                                            const keys = filteredImages.map((i) => `${i.repository}:${i.tag}`);
-                                            const all = keys.every((k) => selectedImages.has(k));
-                                            setSelectedImages((p) => {
-                                                const n = new Set(p);
-                                                keys.forEach((k) => (all ? n.delete(k) : n.add(k)));
-                                                return n;
-                                            });
-                                        }}
-                                    />
+                                    <input type="checkbox"
+                                           checked={filteredImages.length > 0 && filteredImages.every((i) => selectedImages.has(`${i.repository}:${i.tag}`))}
+                                           onChange={() => {
+                                               const keys = filteredImages.map((i) => `${i.repository}:${i.tag}`);
+                                               const all = keys.every((k) => selectedImages.has(k));
+                                               setSelectedImages((p) => {
+                                                   const n = new Set(p);
+                                                   keys.forEach((k) => (all ? n.delete(k) : n.add(k)));
+                                                   return n;
+                                               });
+                                           }}/>
                                 </th>
                                 <th className="sortable"
                                     onClick={() => setImageSort((s) => sortToggle(s, "repository"))}>
@@ -900,9 +965,7 @@ function App() {
                                 filteredImages.map((img) => {
                                     const key = `${img.repository}:${img.tag}`;
                                     return (
-                                        <tr
-                                            key={img.id}
-                                            className={selectedImages.has(key) ? "row-selected" : ""}
+                                        <tr key={img.id} className={selectedImages.has(key) ? "row-selected" : ""}
                                             onContextMenu={(e) => {
                                                 e.preventDefault();
                                                 setCtxMenu({
@@ -916,20 +979,15 @@ function App() {
                                                             label: "📋 Copy Name",
                                                             onClick: () => copyToClipboard(key, "Name")
                                                         },
-                                                        {
-                                                            label: "💾 Save this image", onClick: () => {
-                                                                setSelectedImages(new Set([key]));
-                                                                setTimeout(() => saveSelected(), 50);
-                                                            }
-                                                        },
+                                                        {label: "👁 Preview save", onClick: () => previewSave([key])},
+                                                        {label: "💾 Save this image", onClick: () => runSaveAll([key])},
                                                     ],
                                                 });
                                             }}
                                         >
-                                            <td className="checkbox-col">
-                                                <input type="checkbox" checked={selectedImages.has(key)}
-                                                       onChange={() => toggleImage(key)}/>
-                                            </td>
+                                            <td className="checkbox-col"><input type="checkbox"
+                                                                                checked={selectedImages.has(key)}
+                                                                                onChange={() => toggleImage(key)}/></td>
                                             <td className="ltr-cell">{img.repository}</td>
                                             <td><span
                                                 className={`tag ${img.tag === "<none>" ? "tag-none" : ""}`}>{img.tag}</span>
@@ -948,23 +1006,21 @@ function App() {
                             <thead>
                             <tr>
                                 <th className="checkbox-col">
-                                    <input
-                                        type="checkbox"
-                                        checked={filteredBackups.length > 0 && filteredBackups.every((b) => selectedBackups.has(b.path))}
-                                        onChange={() => {
-                                            const paths = filteredBackups.map((b) => b.path);
-                                            const all = paths.every((p) => selectedBackups.has(p));
-                                            setSelectedBackups((p) => {
-                                                const n = new Set(p);
-                                                paths.forEach((path) => (all ? n.delete(path) : n.add(path)));
-                                                return n;
-                                            });
-                                        }}
-                                    />
+                                    <input type="checkbox"
+                                           checked={filteredBackups.length > 0 && filteredBackups.every((b) => selectedBackups.has(b.path))}
+                                           onChange={() => {
+                                               const paths = filteredBackups.map((b) => b.path);
+                                               const all = paths.every((p) => selectedBackups.has(p));
+                                               setSelectedBackups((p) => {
+                                                   const n = new Set(p);
+                                                   paths.forEach((path) => (all ? n.delete(path) : n.add(path)));
+                                                   return n;
+                                               });
+                                           }}/>
                                 </th>
                                 <th className="sortable"
                                     onClick={() => setBackupSort((s) => sortToggle(s, "image_name"))}>
-                                    Image{sortIndicator(backupSort.field === "image_name", backupSort.dir)}
+                                    {t("table.image")}{sortIndicator(backupSort.field === "image_name", backupSort.dir)}
                                 </th>
                                 <th className="sortable" onClick={() => setBackupSort((s) => sortToggle(s, "name"))}>
                                     {t("table.file")}{sortIndicator(backupSort.field === "name", backupSort.dir)}
@@ -988,9 +1044,7 @@ function App() {
                                 </tr>
                             ) : (
                                 filteredBackups.map((b) => (
-                                    <tr
-                                        key={b.path}
-                                        className={selectedBackups.has(b.path) ? "row-selected" : ""}
+                                    <tr key={b.path} className={selectedBackups.has(b.path) ? "row-selected" : ""}
                                         onContextMenu={(e) => {
                                             e.preventDefault();
                                             setCtxMenu({
@@ -1014,14 +1068,11 @@ function App() {
                                             });
                                         }}
                                     >
-                                        <td className="checkbox-col">
-                                            <input type="checkbox" checked={selectedBackups.has(b.path)}
-                                                   onChange={() => toggleBackup(b.path)}/>
-                                        </td>
-                                        <td className="ltr-cell">
-                                            {b.image_name ? <code>{b.image_name}</code> :
-                                                <span className="muted">—</span>}
-                                        </td>
+                                        <td className="checkbox-col"><input type="checkbox"
+                                                                            checked={selectedBackups.has(b.path)}
+                                                                            onChange={() => toggleBackup(b.path)}/></td>
+                                        <td className="ltr-cell">{b.image_name ? <code>{b.image_name}</code> :
+                                            <span className="muted">—</span>}</td>
                                         <td className="ltr-cell">{b.name}</td>
                                         <td className="ltr-cell">{b.size_mb.toFixed(1)}</td>
                                         <td className="ltr-cell">{new Date(b.modified * 1000).toLocaleString(i18n.language)}</td>
@@ -1053,17 +1104,15 @@ function App() {
                                 <tr>
                                     <td colSpan={2} className="empty-cell">{t("volumes.noVolumes")}</td>
                                 </tr>
-                            ) : (
-                                volumes.map((v) => (
-                                    <tr key={v}>
-                                        <td className="ltr-cell">{v}</td>
-                                        <td className="actions-col">
-                                            <button className="mini-btn" onClick={() => backupVolume(v)}
-                                                    disabled={isBusy}>💾 {t("volumes.backup")}</button>
-                                        </td>
-                                    </tr>
-                                ))
-                            )}
+                            ) : volumes.map((v) => (
+                                <tr key={v}>
+                                    <td className="ltr-cell">{v}</td>
+                                    <td className="actions-col">
+                                        <button className="mini-btn" onClick={() => backupVolume(v)}
+                                                disabled={isBusy}>💾 {t("volumes.backup")}</button>
+                                    </td>
+                                </tr>
+                            ))}
                             </tbody>
                         </table>
                     )}
@@ -1074,13 +1123,11 @@ function App() {
                     <div className="log-body">
                         {logs.length === 0 ? (
                             <div className="log-empty">{t("empty.noActivity")}</div>
-                        ) : (
-                            logs.map((l, i) => (
-                                <div key={i} className={`log-entry log-${l.kind}`}>
-                                    <span className="log-time">[{l.time}]</span> {l.text}
-                                </div>
-                            ))
-                        )}
+                        ) : logs.map((l, i) => (
+                            <div key={i} className={`log-entry log-${l.kind}`}>
+                                <span className="log-time">[{l.time}]</span> {l.text}
+                            </div>
+                        ))}
                     </div>
                 </div>
             </div>
@@ -1094,13 +1141,17 @@ function App() {
                 <span>{t("status.images", {count: images.length})}</span>
                 <span className="sep">•</span>
                 <span>{t("status.files", {count: backups.length, size: totalBackupMB.toFixed(1)})}</span>
+                <span className="sep">•</span>
+                <span className={isStale ? "stale-warning" : ""}>
+          {lastBackupTs > 0
+              ? (isStale ? t("status.stale", {when: formatRelative(lastBackupTs)}) : t("status.lastBackup", {when: formatRelative(lastBackupTs)}))
+              : t("status.neverBackedUp")}
+        </span>
                 <span className="spacer"/>
-                {tab === "images" && selectedImages.size > 0 && (
-                    <span className="sel-info">{t("status.selected", {count: selectedImages.size})}</span>
-                )}
-                {tab === "backups" && selectedBackups.size > 0 && (
-                    <span className="sel-info">{t("status.selected", {count: selectedBackups.size})}</span>
-                )}
+                {tab === "images" && selectedImages.size > 0 &&
+                    <span className="sel-info">{t("status.selected", {count: selectedImages.size})}</span>}
+                {tab === "backups" && selectedBackups.size > 0 &&
+                    <span className="sel-info">{t("status.selected", {count: selectedBackups.size})}</span>}
             </footer>
 
             {showSettings && settingsDraft && (
@@ -1133,35 +1184,64 @@ function App() {
                                        onChange={(e) => setSettingsDraft({
                                            ...settingsDraft,
                                            auto_backup_interval_minutes: Math.max(1, Number(e.target.value))
-                                       })}
-                                       dir="ltr"/>
+                                       })} dir="ltr"/>
                             </div>
                         )}
                         <div className="form-group">
-                            <label>
-                                <input type="checkbox" checked={settingsDraft.compress_backups}
-                                       onChange={(e) => setSettingsDraft({
-                                           ...settingsDraft,
-                                           compress_backups: e.target.checked
-                                       })}/>
-                                {" "}{t("settings.compress")}
-                            </label>
+                            <label><input type="checkbox" checked={settingsDraft.compress_backups}
+                                          onChange={(e) => setSettingsDraft({
+                                              ...settingsDraft,
+                                              compress_backups: e.target.checked
+                                          })}/>
+                                {" "}{t("settings.compress")}</label>
                         </div>
                         <div className="form-group">
-                            <label>
-                                <input type="checkbox" checked={settingsDraft.compare_image_ids}
-                                       onChange={(e) => setSettingsDraft({
-                                           ...settingsDraft,
-                                           compare_image_ids: e.target.checked
-                                       })}/>
-                                {" "}{t("settings.compareIds")}
-                            </label>
+                            <label><input type="checkbox" checked={settingsDraft.compare_image_ids}
+                                          onChange={(e) => setSettingsDraft({
+                                              ...settingsDraft,
+                                              compare_image_ids: e.target.checked
+                                          })}/>
+                                {" "}{t("settings.compareIds")}</label>
+                        </div>
+                        <div className="form-group">
+                            <label><input type="checkbox" checked={settingsDraft.confirm_load}
+                                          onChange={(e) => setSettingsDraft({
+                                              ...settingsDraft,
+                                              confirm_load: e.target.checked
+                                          })}/>
+                                {" "}{t("settings.confirmLoad")}</label>
+                        </div>
+                        <div className="form-group">
+                            <label><input type="checkbox" checked={settingsDraft.close_to_tray}
+                                          onChange={(e) => setSettingsDraft({
+                                              ...settingsDraft,
+                                              close_to_tray: e.target.checked
+                                          })}/>
+                                {" "}{t("settings.closeToTray")}</label>
+                        </div>
+                        <div className="form-group">
+                            <label>{t("settings.keepLast")}</label>
+                            <input className="text-input" type="number" min={0}
+                                   value={settingsDraft.keep_last_backups}
+                                   onChange={(e) => setSettingsDraft({
+                                       ...settingsDraft,
+                                       keep_last_backups: Math.max(0, Number(e.target.value))
+                                   })} dir="ltr"/>
+                        </div>
+                        <div className="form-group">
+                            <label>{t("settings.staleHours")}</label>
+                            <input className="text-input" type="number" min={1}
+                                   value={settingsDraft.stale_hours}
+                                   onChange={(e) => setSettingsDraft({
+                                       ...settingsDraft,
+                                       stale_hours: Math.max(1, Number(e.target.value))
+                                   })} dir="ltr"/>
                         </div>
                         <div className="modal-actions">
                             <button onClick={exportSettingsFn}>📤 {t("settings.export")}</button>
                             <button onClick={importSettingsFn}>📥 {t("settings.import")}</button>
                             <span style={{flex: 1}}/>
-                            <button onClick={() => setShowSettings(false)}>Cancel</button>
+                            <button onClick={() => setShowSettings(false)}>{t("preview.cancel")}</button>
                             <button className="btn-primary" onClick={saveSettingsFn}>{t("settings.saved")}</button>
                         </div>
                     </div>
@@ -1175,12 +1255,46 @@ function App() {
                         <p className="confirm-message">{confirmState.message}</p>
                         <div className="modal-actions">
                             <span style={{flex: 1}}/>
-                            <button onClick={() => setConfirmState(null)}>Cancel</button>
+                            <button onClick={() => setConfirmState(null)}>{t("preview.cancel")}</button>
                             <button className="btn-danger" onClick={() => {
                                 confirmState.onConfirm();
                                 setConfirmState(null);
-                            }}>Delete
+                            }}>
+                                Delete
                             </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {previewState && (
+                <div className="modal-overlay" onClick={() => setPreviewState(null)}>
+                    <div className="modal modal-preview" onClick={(e) => e.stopPropagation()}>
+                        <h2>👁 {previewState.title}</h2>
+                        <div className="preview-list">
+                            {previewState.items.length === 0 ? (
+                                <div className="preview-empty">{t("preview.nothing")}</div>
+                            ) : previewState.items.map((item, i) => (
+                                <div key={i} className={`preview-item preview-${item.action}`}>
+                  <span className="preview-badge">
+                    {item.action === "save" && "💾"}
+                      {item.action === "load" && "📥"}
+                      {item.action === "skip" && "⊘"}
+                  </span>
+                                    <span className="preview-name">{item.name}</span>
+                                    <span className="preview-reason">
+                    {item.action === "save" && t("preview.wouldSave")}
+                                        {item.action === "load" && t("preview.wouldLoad")}
+                                        {item.action === "skip" && (item.reason || t("preview.wouldSkip"))}
+                  </span>
+                                </div>
+                            ))}
+                        </div>
+                        <div className="modal-actions">
+                            <span style={{flex: 1}}/>
+                            <button onClick={() => setPreviewState(null)}>{t("preview.cancel")}</button>
+                            <button className="btn-primary"
+                                    onClick={previewState.onConfirm}>{t("preview.proceed")}</button>
                         </div>
                     </div>
                 </div>

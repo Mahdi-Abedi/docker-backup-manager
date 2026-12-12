@@ -11,6 +11,7 @@
     "saveAll": "ذخیره همه",
     "saving": "در حال ذخیره...",
     "saveSelected": "ذخیره انتخاب‌شده‌ها",
+    "previewSave": "پیش‌نمایش ذخیره",
     "loadAll": "بارگذاری همه",
     "loading": "در حال بارگذاری...",
     "forceLoadAll": "بارگذاری اجباری",
@@ -39,7 +40,8 @@
     "modified": "تاریخ تغییر",
     "actions": "عملیات",
     "load": "بارگذاری",
-    "delete": "حذف"
+    "delete": "حذف",
+    "image": "ایمیج"
   },
   "empty": {
     "noImages": "ایمیجی یافت نشد",
@@ -73,7 +75,10 @@
     "items": "{{count}} مورد",
     "images": "📦 {{count}} ایمیج",
     "files": "📁 {{count}} فایل ({{size}} MB)",
-    "selected": "انتخاب‌شده: {{count}}"
+    "selected": "انتخاب‌شده: {{count}}",
+    "lastBackup": "آخرین بک‌آپ: {{when}}",
+    "neverBackedUp": "هنوز بک‌آپی گرفته نشده",
+    "stale": "⚠ آخرین بک‌آپ {{when}} پیش بود"
   },
   "confirm": {
     "deleteFile": "این فایل حذف شود؟\n\n{{name}}"
@@ -97,6 +102,10 @@
     "interval": "فاصله (دقیقه)",
     "compress": "فشرده‌سازی بک‌آپ‌ها (.tar.gz)",
     "compareIds": "مقایسه شناسه ایمیج‌ها هنگام بارگذاری",
+    "confirmLoad": "پرسش قبل از بارگذاری (وقتی ایمیج موجود است)",
+    "keepLast": "نگه‌داشتن N بک‌آپ آخر هر ایمیج (۰ = نگه‌داشتن همه)",
+    "staleHours": "هشدار اگر N ساعت بک‌آپ نگرفته‌ایم",
+    "closeToTray": "کوچک شدن به system tray به‌جای خروج",
     "export": "خروجی تنظیمات",
     "import": "ورود تنظیمات",
     "saved": "تنظیمات ذخیره شد"
@@ -116,6 +125,17 @@
     "selectManifest": "انتخاب فایل manifest",
     "missing": "ایمیج‌های موجود نبوده",
     "none": "تفاوتی یافت نشد"
+  },
+  "preview": {
+    "saveTitle": "پیش‌نمایش: ذخیره",
+    "loadTitle": "پیش‌نمایش: بارگذاری",
+    "wouldSave": "ذخیره می‌شود",
+    "wouldSkip": "رد می‌شود",
+    "wouldLoad": "بارگذاری می‌شود",
+    "proceed": "ادامه",
+    "cancel": "لغو",
+    "nothing": "کاری برای انجام نیست",
+    "summary": "{{action}} {{count}} ایمیج"
   },
   "notifications": {
     "saveComplete": "ذخیره کامل شد",

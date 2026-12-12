@@ -877,3 +877,94 @@ body {
 .muted {
     color: var(--fg-muted);
 }
+
+/* ================= Stale warning ================= */
+.stale-warning {
+    color: var(--warn) !important;
+    font-weight: 500;
+}
+
+/* ================= Preview modal ================= */
+.modal-preview {
+    width: 620px;
+    max-height: 80vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.preview-list {
+    flex: 1;
+    overflow-y: auto;
+    max-height: 50vh;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg-secondary);
+    padding: 4px;
+    margin-bottom: 12px;
+}
+
+.preview-empty {
+    text-align: center;
+    padding: 2rem;
+    color: var(--fg-muted);
+    font-style: italic;
+}
+
+.preview-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 10px;
+    border-radius: 4px;
+    font-size: 13px;
+}
+
+.preview-item:hover {
+    background: var(--panel);
+}
+
+.preview-badge {
+    font-size: 14px;
+    width: 20px;
+    flex-shrink: 0;
+}
+
+.preview-name {
+    flex: 1;
+    font-family: "Cascadia Code", "SF Mono", Consolas, monospace;
+    font-size: 12px;
+    direction: ltr;
+    text-align: left;
+    color: var(--fg);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.preview-reason {
+    font-size: 11px;
+    color: var(--fg-muted);
+    flex-shrink: 0;
+    max-width: 180px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.preview-save .preview-badge {
+    color: var(--accent);
+}
+
+.preview-load .preview-badge {
+    color: var(--success);
+}
+
+.preview-skip .preview-badge {
+    color: var(--fg-muted);
+}
+
+.preview-skip .preview-name {
+    color: var(--fg-muted);
+    text-decoration: line-through;
+    opacity: 0.7;
+}

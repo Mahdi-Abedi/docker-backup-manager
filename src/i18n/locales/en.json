@@ -11,6 +11,7 @@
     "saveAll": "Save All",
     "saving": "Saving...",
     "saveSelected": "Save Selected",
+    "previewSave": "Preview Save",
     "loadAll": "Load All",
     "loading": "Loading...",
     "forceLoadAll": "Force Load All",
@@ -39,7 +40,8 @@
     "modified": "Modified",
     "actions": "Actions",
     "load": "Load",
-    "delete": "Delete"
+    "delete": "Delete",
+    "image": "Image"
   },
   "empty": {
     "noImages": "No images found",
@@ -73,7 +75,10 @@
     "items": "{{count}} items",
     "images": "📦 {{count}} images",
     "files": "📁 {{count}} files ({{size}} MB)",
-    "selected": "Selected: {{count}}"
+    "selected": "Selected: {{count}}",
+    "lastBackup": "Last backup: {{when}}",
+    "neverBackedUp": "Never backed up",
+    "stale": "⚠ Last backup was {{when}} ago"
   },
   "confirm": {
     "deleteFile": "Delete this file?\n\n{{name}}"
@@ -97,6 +102,10 @@
     "interval": "Interval (minutes)",
     "compress": "Compress backups (.tar.gz)",
     "compareIds": "Compare image IDs on load",
+    "confirmLoad": "Ask before loading (when images already exist)",
+    "keepLast": "Keep last N backups per image (0 = keep all)",
+    "staleHours": "Warn if no backup in N hours",
+    "closeToTray": "Minimize to system tray instead of quitting",
     "export": "Export Settings",
     "import": "Import Settings",
     "saved": "Settings saved"
@@ -116,6 +125,17 @@
     "selectManifest": "Select manifest file",
     "missing": "Missing images",
     "none": "No differences found"
+  },
+  "preview": {
+    "saveTitle": "Preview: Save",
+    "loadTitle": "Preview: Load",
+    "wouldSave": "Would save",
+    "wouldSkip": "Would skip",
+    "wouldLoad": "Would load",
+    "proceed": "Proceed",
+    "cancel": "Cancel",
+    "nothing": "Nothing to do",
+    "summary": "{{action}} {{count}} image(s)"
   },
   "notifications": {
     "saveComplete": "Save Complete",

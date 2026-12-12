@@ -1,3 +1,4 @@
+use chrono::Local;
 use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
 use flate2::Compression as GzCompression;
@@ -5,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::Command;
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime};
 use tauri::{
@@ -63,6 +64,7 @@ struct SaveResult {
     skipped: usize,
     failed: usize,
     dir: String,
+    rotated: usize,
 }
 
 #[derive(Serialize, Clone)]
@@ -70,6 +72,20 @@ struct LoadResult {
     loaded: usize,
     skipped: usize,
     failed: usize,
+}
+
+#[derive(Serialize, Clone)]
+struct PreviewItem {
+    name: String,
+    action: String,
+    reason: Option<String>,
+}
+
+#[derive(Serialize, Clone)]
+struct LogLine {
+    time: String,
+    kind: String,
+    message: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Default)]
@@ -86,12 +102,17 @@ pub struct ManifestEntry {
 }
 
 #[derive(Serialize, Deserialize, Clone)]
+#[serde(default)]
 pub struct Settings {
     pub backup_dir: String,
     pub auto_backup_enabled: bool,
     pub auto_backup_interval_minutes: u64,
     pub compress_backups: bool,
     pub compare_image_ids: bool,
+    pub confirm_load: bool,
+    pub keep_last_backups: u64,
+    pub stale_hours: u64,
+    pub close_to_tray: bool,
 }
 
 impl Default for Settings {
@@ -102,8 +123,21 @@ impl Default for Settings {
             auto_backup_interval_minutes: 1440,
             compress_backups: false,
             compare_image_ids: true,
+            confirm_load: true,
+            keep_last_backups: 0,
+            stale_hours: 24,
+            close_to_tray: true,
         }
     }
+}
+
+// ==================== STATE ====================
+struct AutoBackupState {
+    last_run: Mutex<Option<SystemTime>>,
+}
+
+struct TrayHintState {
+    shown: Mutex<bool>,
 }
 
 // ==================== HELPERS ====================
@@ -166,7 +200,10 @@ fn save_settings(app: &AppHandle, settings: &Settings) -> Result<(), String> {
 fn backup_dir(app: &AppHandle) -> Result<PathBuf, String> {
     let settings = load_settings(app);
     let dir = if settings.backup_dir.is_empty() {
-        app.path().home_dir().map_err(|e| format!("{}", e))?.join("DockerBackupManager")
+        app.path()
+            .home_dir()
+            .map_err(|e| format!("{}", e))?
+            .join("DockerBackupManager")
     } else {
         PathBuf::from(&settings.backup_dir)
     };
@@ -252,6 +289,36 @@ fn send_notification(app: &AppHandle, title: &str, body: &str) {
     let _ = app.notification().builder().title(title).body(body).show();
 }
 
+fn chrono_now_iso() -> String {
+    Local::now().format("%Y-%m-%d %H:%M:%S").to_string()
+}
+
+fn check_file_status(path: &str, force: bool, compare_ids: bool) -> (bool, Option<String>) {
+    if force {
+        return (true, None);
+    }
+    let tags = get_tar_tags(path);
+    if tags.is_empty() {
+        return (true, None);
+    }
+    let all_exist = tags.iter().all(|t| check_image_exists(t));
+    if !all_exist {
+        return (true, None);
+    }
+    if compare_ids {
+        let tar_ids = get_tar_image_ids(path);
+        if tar_ids.is_empty() {
+            return (true, None);
+        }
+        let all_match = tar_ids.iter().all(|id| check_image_exists(id));
+        if all_match {
+            return (false, Some("images already loaded".into()));
+        }
+        return (true, Some("image ID differs from local".into()));
+    }
+    (false, Some("image tag already exists".into()))
+}
+
 // ==================== MANIFEST ====================
 fn manifest_path(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(backup_dir(app)?.join(".manifest.json"))
@@ -272,11 +339,43 @@ fn save_manifest_disk(app: &AppHandle, m: &BackupManifest) -> Result<(), String>
     std::fs::write(&path, json).map_err(|e| e.to_string())
 }
 
-// ==================== AUTO BACKUP ====================
-struct AutoBackupState {
-    last_run: Mutex<Option<SystemTime>>,
+// ==================== LOG FILE ====================
+fn log_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    let dir = app
+        .path()
+        .app_config_dir()
+        .map_err(|e| format!("{}", e))?
+        .join("logs");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}", e))?;
+    Ok(dir)
 }
 
+fn append_log_file(app: &AppHandle, kind: &str, message: &str) {
+    let path = match log_dir(app) {
+        Ok(d) => d.join(format!("{}.log", Local::now().format("%Y-%m-%d"))),
+        Err(_) => return,
+    };
+    let line = format!("[{}] [{}] {}\n", chrono_now_iso(), kind, message);
+    let _ = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+        .and_then(|mut f| f.write_all(line.as_bytes()));
+}
+
+fn parse_log_line(line: &str) -> Option<LogLine> {
+    let rest = line.strip_prefix('[')?;
+    let (ts, rest) = rest.split_once(']')?;
+    let rest = rest.trim_start().strip_prefix('[')?;
+    let (kind, rest) = rest.split_once(']')?;
+    Some(LogLine {
+        time: ts.to_string(),
+        kind: kind.to_string(),
+        message: rest.trim_start().to_string(),
+    })
+}
+
+// ==================== AUTO BACKUP ====================
 fn spawn_auto_backup(app: AppHandle) {
     std::thread::spawn(move || loop {
         std::thread::sleep(Duration::from_secs(60));
@@ -313,6 +412,39 @@ fn spawn_auto_backup(app: AppHandle) {
             }
         }
     });
+}
+
+// ==================== ROTATION ====================
+fn rotate_backups(app: &AppHandle, keep: u64) -> Result<usize, String> {
+    if keep == 0 {
+        return Ok(0);
+    }
+    let dir = backup_dir(app)?;
+    let mut manifest = load_manifest(app);
+
+    let mut groups: HashMap<String, Vec<(String, String)>> = HashMap::new();
+    for (fname, entry) in &manifest.entries {
+        groups
+            .entry(entry.image_name.clone())
+            .or_default()
+            .push((fname.clone(), entry.created_at.clone()));
+    }
+
+    let mut deleted = 0;
+    for (_, mut files) in groups {
+        files.sort_by(|a, b| b.1.cmp(&a.1));
+        for (fname, _) in files.into_iter().skip(keep as usize) {
+            let path = dir.join(&fname);
+            if std::fs::remove_file(&path).is_ok() {
+                manifest.entries.remove(&fname);
+                deleted += 1;
+            }
+        }
+    }
+    if deleted > 0 {
+        save_manifest_disk(app, &manifest)?;
+    }
+    Ok(deleted)
 }
 
 // ==================== COMMANDS ====================
@@ -374,6 +506,82 @@ async fn get_backup_manifest(app: AppHandle) -> Result<BackupManifest, String> {
 }
 
 #[tauri::command]
+async fn preview_save(app: AppHandle, images: Option<Vec<String>>) -> Result<Vec<PreviewItem>, String> {
+    let dir = backup_dir(&app)?;
+    let compress = load_settings(&app).compress_backups;
+    let all = list_images().await?;
+    let to_check: Vec<ImageInfo> = match images {
+        Some(sel) => all
+            .into_iter()
+            .filter(|i| sel.contains(&format!("{}:{}", i.repository, i.tag)))
+            .collect(),
+        None => all
+            .into_iter()
+            .filter(|i| i.repository != "<none>" && i.tag != "<none>")
+            .collect(),
+    };
+    let mut items = Vec::new();
+    for img in to_check {
+        let full = format!("{}:{}", img.repository, img.tag);
+        let ext = if compress { ".tar.gz" } else { ".tar" };
+        let fname = format!("{}{}", sanitize_filename(&full), ext);
+        let exists = dir.join(&fname).exists();
+        items.push(PreviewItem {
+            name: full,
+            action: if exists { "skip".into() } else { "save".into() },
+            reason: if exists { Some("file already exists".into()) } else { None },
+        });
+    }
+    Ok(items)
+}
+
+#[tauri::command]
+async fn preview_load(
+    app: AppHandle,
+    files: Option<Vec<String>>,
+    force: bool,
+) -> Result<Vec<PreviewItem>, String> {
+    let dir = backup_dir(&app)?;
+    let compare_ids = load_settings(&app).compare_image_ids;
+    let to_check: Vec<PathBuf> = match files {
+        Some(list) => list.into_iter().map(PathBuf::from).collect(),
+        None => {
+            let mut v: Vec<PathBuf> = std::fs::read_dir(&dir)
+                .map_err(|e| format!("{}", e))?
+                .flatten()
+                .filter_map(|e| {
+                    let p = e.path();
+                    let name = p.file_name()?.to_string_lossy().to_string();
+                    if name.starts_with('.') {
+                        return None;
+                    }
+                    let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("");
+                    if ext == "tar" || (ext == "gz" && name.ends_with(".tar.gz")) {
+                        Some(p)
+                    } else {
+                        None
+                    }
+                })
+                .collect();
+            v.sort();
+            v
+        }
+    };
+    let mut items = Vec::new();
+    for file in to_check {
+        let name = file.file_name().unwrap_or_default().to_string_lossy().to_string();
+        let file_str = file.to_string_lossy().to_string();
+        let (would_load, reason) = check_file_status(&file_str, force, compare_ids);
+        items.push(PreviewItem {
+            name,
+            action: if would_load { "load".into() } else { "skip".into() },
+            reason,
+        });
+    }
+    Ok(items)
+}
+
+#[tauri::command]
 async fn save_all_images(app: AppHandle) -> Result<SaveResult, String> {
     save_images_impl(&app, None).await
 }
@@ -404,10 +612,8 @@ async fn save_images_impl(
     let mut saved = 0;
     let mut skipped = 0;
     let mut failed = 0;
-    if total == 0 {
-        return Ok(SaveResult { saved, skipped, failed, dir: dir_str });
-    }
-    let compress = load_settings(app).compress_backups;
+    let settings = load_settings(app);
+    let compress = settings.compress_backups;
     let mut manifest = load_manifest(app);
 
     for (i, img) in to_save.iter().enumerate() {
@@ -417,19 +623,37 @@ async fn save_images_impl(
         let fpath = dir.join(&fname);
         let fpath_str = fpath.to_string_lossy().to_string();
 
-        let _ = app.emit("save-progress", SaveProgress {
-            current: i + 1, total, image: full.clone(), status: "checking".into(),
-        });
+        let _ = app.emit(
+            "save-progress",
+            SaveProgress {
+                current: i + 1,
+                total,
+                image: full.clone(),
+                status: "checking".into(),
+            },
+        );
         if fpath.exists() {
             skipped += 1;
-            let _ = app.emit("save-progress", SaveProgress {
-                current: i + 1, total, image: full.clone(), status: "skipped".into(),
-            });
+            let _ = app.emit(
+                "save-progress",
+                SaveProgress {
+                    current: i + 1,
+                    total,
+                    image: full.clone(),
+                    status: "skipped".into(),
+                },
+            );
             continue;
         }
-        let _ = app.emit("save-progress", SaveProgress {
-            current: i + 1, total, image: full.clone(), status: "saving".into(),
-        });
+        let _ = app.emit(
+            "save-progress",
+            SaveProgress {
+                current: i + 1,
+                total,
+                image: full.clone(),
+                status: "saving".into(),
+            },
+        );
 
         let result = if compress {
             run_docker_pipe(&fpath_str, &full)
@@ -448,36 +672,52 @@ async fn save_images_impl(
                             image_name: full.clone(),
                             image_id,
                             size_mb: (meta.len() as f64) / 1024.0 / 1024.0,
-                            created_at: chrono_now(),
+                            created_at: chrono_now_iso(),
                         },
                     );
                 }
-                let _ = app.emit("save-progress", SaveProgress {
-                    current: i + 1, total, image: full.clone(), status: "saved".into(),
-                });
+                let _ = app.emit(
+                    "save-progress",
+                    SaveProgress {
+                        current: i + 1,
+                        total,
+                        image: full.clone(),
+                        status: "saved".into(),
+                    },
+                );
             }
             Err(e) => {
                 failed += 1;
-                let _ = app.emit("save-progress", SaveProgress {
-                    current: i + 1, total, image: full.clone(), status: format!("failed|{}", e),
-                });
+                let _ = app.emit(
+                    "save-progress",
+                    SaveProgress {
+                        current: i + 1,
+                        total,
+                        image: full.clone(),
+                        status: format!("failed|{}", e),
+                    },
+                );
             }
         }
     }
     let _ = save_manifest_disk(app, &manifest);
+
+    let rotated = rotate_backups(app, settings.keep_last_backups).unwrap_or(0);
+
     if total > 0 {
         send_notification(
             app,
             "Save Complete",
-            &format!("Saved {} images, skipped {}, failed {}", saved, skipped, failed),
+            &format!("Saved {}, skipped {}, failed {}", saved, skipped, failed),
         );
     }
-    Ok(SaveResult { saved, skipped, failed, dir: dir_str })
-}
-
-fn chrono_now() -> String {
-    let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default();
-    format!("{}", now.as_secs())
+    Ok(SaveResult {
+        saved,
+        skipped,
+        failed,
+        dir: dir_str,
+        rotated,
+    })
 }
 
 fn run_docker_pipe(path: &str, image: &str) -> Result<(), String> {
@@ -597,7 +837,6 @@ async fn load_single_file(
 ) -> Result<LoadResult, String> {
     load_files_impl(&app, Some(vec![path]), force.unwrap_or(false)).await
 }
-
 async fn load_files_impl(
     app: &AppHandle,
     files: Option<Vec<String>>,
@@ -637,36 +876,38 @@ async fn load_files_impl(
     for (i, file) in to_load.iter().enumerate() {
         let name = file.file_name().unwrap_or_default().to_string_lossy().to_string();
         let file_str = file.to_string_lossy().to_string();
-        let _ = app.emit("load-progress", LoadProgress {
-            current: i + 1, total, file: name.clone(), status: "checking".into(),
-        });
-        if !force {
-            let tags = get_tar_tags(&file_str);
-            let all_exist = !tags.is_empty() && tags.iter().all(|t| check_image_exists(t));
-            if all_exist {
-                if compare_ids {
-                    let tar_ids = get_tar_image_ids(&file_str);
-                    let all_ids_match = !tar_ids.is_empty()
-                        && tar_ids.iter().all(|id| check_image_exists(id));
-                    if all_ids_match {
-                        skipped += 1;
-                        let _ = app.emit("load-progress", LoadProgress {
-                            current: i + 1, total, file: name.clone(), status: "skipped".into(),
-                        });
-                        continue;
-                    }
-                } else {
-                    skipped += 1;
-                    let _ = app.emit("load-progress", LoadProgress {
-                        current: i + 1, total, file: name.clone(), status: "skipped".into(),
-                    });
-                    continue;
-                }
-            }
+        let _ = app.emit(
+            "load-progress",
+            LoadProgress {
+                current: i + 1,
+                total,
+                file: name.clone(),
+                status: "checking".into(),
+            },
+        );
+        let (would_load, _reason) = check_file_status(&file_str, force, compare_ids);
+        if !would_load {
+            skipped += 1;
+            let _ = app.emit(
+                "load-progress",
+                LoadProgress {
+                    current: i + 1,
+                    total,
+                    file: name.clone(),
+                    status: "skipped".into(),
+                },
+            );
+            continue;
         }
-        let _ = app.emit("load-progress", LoadProgress {
-            current: i + 1, total, file: name.clone(), status: "loading".into(),
-        });
+        let _ = app.emit(
+            "load-progress",
+            LoadProgress {
+                current: i + 1,
+                total,
+                file: name.clone(),
+                status: "loading".into(),
+            },
+        );
         let result = if file_str.ends_with(".tar.gz") {
             load_gzip_tar(&file_str)
         } else {
@@ -675,15 +916,27 @@ async fn load_files_impl(
         match result {
             Ok(_) => {
                 loaded += 1;
-                let _ = app.emit("load-progress", LoadProgress {
-                    current: i + 1, total, file: name.clone(), status: "loaded".into(),
-                });
+                let _ = app.emit(
+                    "load-progress",
+                    LoadProgress {
+                        current: i + 1,
+                        total,
+                        file: name.clone(),
+                        status: "loaded".into(),
+                    },
+                );
             }
             Err(e) => {
                 failed += 1;
-                let _ = app.emit("load-progress", LoadProgress {
-                    current: i + 1, total, file: name.clone(), status: format!("failed|{}", e),
-                });
+                let _ = app.emit(
+                    "load-progress",
+                    LoadProgress {
+                        current: i + 1,
+                        total,
+                        file: name.clone(),
+                        status: format!("failed|{}", e),
+                    },
+                );
             }
         }
     }
@@ -694,7 +947,11 @@ async fn load_files_impl(
             &format!("Loaded {}, skipped {}, failed {}", loaded, skipped, failed),
         );
     }
-    Ok(LoadResult { loaded, skipped, failed })
+    Ok(LoadResult {
+        loaded,
+        skipped,
+        failed,
+    })
 }
 
 #[tauri::command]
@@ -743,7 +1000,9 @@ async fn open_backup_folder(app: AppHandle) -> Result<(), String> {
 #[tauri::command]
 async fn open_file_location(path: String) -> Result<(), String> {
     #[cfg(target_os = "windows")]
-    let r = Command::new("explorer").arg(format!("/select,{}", path)).spawn();
+    let r = Command::new("explorer")
+        .arg(format!("/select,{}", path))
+        .spawn();
     #[cfg(target_os = "macos")]
     let r = Command::new("open").args(["-R", &path]).spawn();
     #[cfg(target_os = "linux")]
@@ -774,7 +1033,10 @@ async fn pull_from_registry(image: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-async fn compare_with_manifest(_app: AppHandle, manifest_path: String) -> Result<Vec<String>, String> {
+async fn compare_with_manifest(
+    _app: AppHandle,
+    manifest_path: String,
+) -> Result<Vec<String>, String> {
     let content = std::fs::read_to_string(&manifest_path).map_err(|e| e.to_string())?;
     let remote: serde_json::Value = serde_json::from_str(&content).map_err(|e| e.to_string())?;
     let local = list_images().await?;
@@ -809,7 +1071,13 @@ async fn backup_volume(app: AppHandle, volume: String) -> Result<SaveResult, Str
     let fname = format!("volume_{}.tar.gz", sanitize_filename(&volume));
     let fpath = dir.join(&fname);
     if fpath.exists() {
-        return Ok(SaveResult { saved: 0, skipped: 1, failed: 0, dir: dir.to_string_lossy().to_string() });
+        return Ok(SaveResult {
+            saved: 0,
+            skipped: 1,
+            failed: 0,
+            dir: dir.to_string_lossy().to_string(),
+            rotated: 0,
+        });
     }
     let dir_mount = format!("{}:/backup", dir.to_string_lossy());
     let vol_mount = format!("{}:/volume", volume);
@@ -823,9 +1091,21 @@ async fn backup_volume(app: AppHandle, volume: String) -> Result<SaveResult, Str
     match out {
         Ok(_) => {
             send_notification(&app, "Volume Backup", &format!("Volume {} backed up", volume));
-            Ok(SaveResult { saved: 1, skipped: 0, failed: 0, dir: dir.to_string_lossy().to_string() })
+            Ok(SaveResult {
+                saved: 1,
+                skipped: 0,
+                failed: 0,
+                dir: dir.to_string_lossy().to_string(),
+                rotated: 0,
+            })
         }
-        Err(e) => Ok(SaveResult { saved: 0, skipped: 0, failed: 1, dir: e }),
+        Err(e) => Ok(SaveResult {
+            saved: 0,
+            skipped: 0,
+            failed: 1,
+            dir: e,
+            rotated: 0,
+        }),
     }
 }
 
@@ -842,6 +1122,64 @@ async fn restore_volume(volume: String, path: String) -> Result<(), String> {
     Ok(())
 }
 
+#[tauri::command]
+async fn append_user_log(app: AppHandle, kind: String, message: String) -> Result<(), String> {
+    append_log_file(&app, &kind, &message);
+    Ok(())
+}
+
+#[tauri::command]
+async fn read_recent_logs(app: AppHandle, limit: usize) -> Result<Vec<LogLine>, String> {
+    let dir = match log_dir(&app) {
+        Ok(d) => d,
+        Err(_) => return Ok(vec![]),
+    };
+    let mut files: Vec<PathBuf> = std::fs::read_dir(&dir)
+        .map_err(|e| format!("{}", e))?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().and_then(|e| e.to_str()) == Some("log"))
+        .collect();
+    files.sort();
+    let mut all_lines: Vec<LogLine> = Vec::new();
+    for file in files.iter().rev() {
+        if all_lines.len() >= limit {
+            break;
+        }
+        if let Ok(content) = std::fs::read_to_string(file) {
+            let mut lines: Vec<LogLine> = content
+                .lines()
+                .filter_map(parse_log_line)
+                .collect();
+            let take = limit.saturating_sub(all_lines.len());
+            lines.reverse();
+            all_lines.extend(lines.into_iter().take(take));
+        }
+    }
+    all_lines.reverse();
+    Ok(all_lines)
+}
+
+#[tauri::command]
+async fn get_last_backup_info(app: AppHandle) -> Result<Option<i64>, String> {
+    let manifest = load_manifest(&app);
+    let mut max_ts: i64 = 0;
+    let dir = backup_dir(&app)?;
+    for fname in manifest.entries.keys() {
+        if let Ok(meta) = std::fs::metadata(dir.join(fname)) {
+            if let Ok(m) = meta.modified() {
+                if let Ok(d) = m.duration_since(std::time::UNIX_EPOCH) {
+                    let ts = d.as_secs() as i64;
+                    if ts > max_ts {
+                        max_ts = ts;
+                    }
+                }
+            }
+        }
+    }
+    Ok(if max_ts > 0 { Some(max_ts) } else { None })
+}
+
 // ==================== TRAY ====================
 fn create_tray(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let show = MenuItem::with_id(app, "show", "Show Window", true, None::<&str>)?;
@@ -854,6 +1192,7 @@ fn create_tray(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         .icon(app.default_window_icon().unwrap().clone())
         .tooltip("Docker Backup Manager")
         .menu(&menu)
+        .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show" => {
                 if let Some(w) = app.get_webview_window("main") {
@@ -901,11 +1240,43 @@ pub fn run() {
             Some(vec!["--autostart"]),
         ))
         .plugin(tauri_plugin_window_state::Builder::default().build())
-        .manage(AutoBackupState { last_run: Mutex::new(None) })
+        .manage(AutoBackupState {
+            last_run: Mutex::new(None),
+        })
+        .manage(TrayHintState {
+            shown: Mutex::new(false),
+        })
         .setup(|app| {
             create_tray(&app.handle())?;
             spawn_auto_backup(app.handle().clone());
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                let app = window.app_handle();
+                let settings = load_settings(app);
+                if settings.close_to_tray {
+                    api.prevent_close();
+                    let _ = window.hide();
+                    let state = app.state::<TrayHintState>();
+                    let should_notify = {
+                        let mut shown = state.shown.lock().unwrap();
+                        if !*shown {
+                            *shown = true;
+                            true
+                        } else {
+                            false
+                        }
+                    };
+                    if should_notify {
+                        send_notification(
+                            app,
+                            "Docker Backup Manager",
+                            "App minimized to system tray. Right-click the tray icon to quit.",
+                        );
+                    }
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![
             list_images,
@@ -914,6 +1285,8 @@ pub fn run() {
             get_settings,
             update_settings,
             get_backup_manifest,
+            preview_save,
+            preview_load,
             save_all_images,
             save_selected_images,
             list_backup_files,
@@ -931,6 +1304,9 @@ pub fn run() {
             list_volumes,
             backup_volume,
             restore_volume,
+            append_user_log,
+            read_recent_logs,
+            get_last_backup_info,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
