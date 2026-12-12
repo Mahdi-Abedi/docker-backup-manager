@@ -968,3 +968,296 @@ body {
     text-decoration: line-through;
     opacity: 0.7;
 }
+
+/* ================= Phase C additions ================= */
+.checksum-badge {
+    font-size: 11px;
+    color: var(--success);
+    margin-inline-start: 4px;
+    cursor: help;
+}
+
+.modal-disk {
+    width: 680px;
+    max-width: 95vw;
+}
+
+.modal-compose {
+    width: 600px;
+    max-width: 95vw;
+    max-height: 80vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.modal-profiles {
+    width: 600px;
+    max-width: 95vw;
+}
+
+.profile-list {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg-secondary);
+    padding: 4px;
+    max-height: 40vh;
+    overflow-y: auto;
+    margin-bottom: 12px;
+}
+
+.profile-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 4px;
+}
+
+.profile-row:hover {
+    background: var(--panel);
+}
+
+.profile-name {
+    font-weight: 500;
+    color: var(--fg);
+}
+
+.profile-count {
+    font-size: 12px;
+    color: var(--fg-muted);
+}
+
+.profile-row .spacer {
+    flex: 1;
+}
+
+.profile-new {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+    margin-bottom: 8px;
+}
+
+/* ================= Preview / Compose summary ================= */
+.preview-summary {
+    font-size: 12px;
+    color: var(--fg-muted);
+    margin-bottom: 8px;
+    padding: 6px 10px;
+    background: var(--bg-secondary);
+    border-radius: 6px;
+}
+
+/* ================= Modal buttons: clean, icon-safe layout ================= */
+.modal-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 20px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.modal-actions button {
+    padding: 8px 14px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg);
+    color: var(--fg);
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    font-family: inherit;
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    gap: 4px;
+    line-height: 1.2;
+}
+
+.modal-actions .btn-primary {
+    background: var(--accent);
+    color: white;
+    border-color: var(--accent);
+}
+
+.modal-actions .btn-danger {
+    background: var(--error);
+    color: white;
+    border-color: var(--error);
+}
+
+.modal-actions .btn-danger:hover {
+    opacity: 0.9;
+}
+
+/* ================= Compose Modal (fixed) ================= */
+.modal-compose {
+    width: 640px;
+    max-width: 95vw;
+    max-height: 82vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.compose-stats {
+    font-size: 12px;
+    color: var(--fg-muted);
+    padding: 6px 10px;
+    background: var(--bg-secondary);
+    border-radius: 6px;
+    margin-bottom: 8px;
+}
+
+.modal-compose .preview-list {
+    flex: 1;
+    min-height: 120px;
+    max-height: 45vh;
+    overflow-y: auto;
+    margin-bottom: 8px;
+}
+
+.compose-item-ok {
+    background: transparent;
+}
+
+.compose-item-missing {
+    opacity: 0.6;
+}
+
+.compose-status {
+    font-size: 11px;
+    color: var(--fg-muted);
+    margin-inline-start: auto;
+    flex-shrink: 0;
+    font-family: "Cascadia Code", Consolas, monospace;
+}
+
+.compose-item-ok .compose-status {
+    color: var(--success);
+}
+
+.compose-item-missing .compose-status {
+    color: var(--warn);
+}
+
+.compose-footer {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.compose-btn-group {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.compose-footer button {
+    padding: 7px 12px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg);
+    color: var(--fg);
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 12px;
+    font-family: inherit;
+    min-height: 34px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+    line-height: 1.2;
+}
+
+.compose-footer button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.compose-footer .btn-primary {
+    background: var(--accent);
+    color: white;
+    border-color: var(--accent);
+}
+
+.compose-footer .spacer {
+    flex: 1;
+    min-width: 8px;
+}
+
+/* ================= Compare Modal ================= */
+.modal-compare {
+    width: 620px;
+    max-width: 95vw;
+    max-height: 82vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.compare-section {
+    margin-bottom: 16px;
+}
+
+.compare-section h3 {
+    font-size: 14px;
+    margin: 0 0 6px 0;
+}
+
+.compare-missing-title {
+    color: var(--error);
+}
+
+.compare-extra-title {
+    color: var(--accent);
+}
+
+.compare-common-title {
+    color: var(--success);
+}
+
+.compare-list {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg-secondary);
+    padding: 4px;
+    max-height: 22vh;
+    overflow-y: auto;
+}
+
+.compare-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 8px;
+    font-size: 12px;
+    border-radius: 4px;
+}
+
+.compare-item:hover {
+    background: var(--panel);
+}
+
+.compare-item code {
+    font-family: "Cascadia Code", Consolas, monospace;
+    font-size: 11px;
+    direction: ltr;
+}
+
+.compare-item.missing code {
+    color: var(--error);
+}
+
+.compare-item.extra code {
+    color: var(--accent);
+}
+
+.compare-empty {
+    font-size: 12px;
+    color: var(--fg-muted);
+    font-style: italic;
+    padding: 8px 12px;
+}

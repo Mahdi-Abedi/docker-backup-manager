@@ -140,5 +140,53 @@
   "notifications": {
     "saveComplete": "Save Complete",
     "loadComplete": "Load Complete"
+  },
+  "diskUsage": {
+    "title": "Disk Usage",
+    "kind": "Type",
+    "total": "Total",
+    "active": "Active",
+    "size": "Size",
+    "reclaimable": "Reclaimable",
+    "open": "Show Disk Usage",
+    "refresh": "Refresh",
+    "close": "Close"
+  },
+  "prune": {
+    "button": "Prune Dangling",
+    "confirm": "Remove all dangling (untagged) images?",
+    "done": "Pruned. Reclaimed: {{size}}",
+    "failed": "Prune failed: {{error}}"
+  },
+  "compose": {
+    "button": "From Compose",
+    "title": "Docker Compose Images",
+    "pickFile": "Select a docker-compose file",
+    "selectAll": "Select All",
+    "selectNone": "None",
+    "empty": "No images found in this compose file",
+    "addSelection": "Add to Selection",
+    "saveThese": "Save These Images",
+    "close": "Close",
+    "loaded": "Parsed {{count}} image(s) from compose file"
+  },
+  "profiles": {
+    "button": "Profiles",
+    "title": "Backup Profiles",
+    "empty": "No profiles saved yet",
+    "apply": "Apply",
+    "delete": "Delete",
+    "newProfilePlaceholder": "New profile name...",
+    "saveCurrent": "Save current selection as profile",
+    "saved": "Profile '{{name}}' saved",
+    "deleted": "Profile '{{name}}' deleted",
+    "applied": "Profile '{{name}}' applied ({{count}} image(s))",
+    "noSelection": "Select some images first",
+    "close": "Close"
+  },
+  "checksum": {
+    "verified": "✓ Checksum verified",
+    "mismatch": "✗ Checksum mismatch",
+    "noChecksum": "No checksum stored"
   }
 }

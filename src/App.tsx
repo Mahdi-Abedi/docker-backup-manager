@@ -21,6 +21,7 @@ interface BackupFile {
     modified: number;
     image_name: string | null;
     image_id: string | null;
+    sha256: string | null;
 }
 interface Settings {
     backup_dir: string;
@@ -32,6 +33,7 @@ interface Settings {
     keep_last_backups: number;
     stale_hours: number;
     close_to_tray: boolean;
+    verify_checksums: boolean;
 }
 
 interface SaveProgress {
@@ -74,6 +76,37 @@ interface LogLine {
     message: string;
 }
 
+interface DiskUsageRow {
+    kind: string;
+    total_count: number;
+    active: number;
+    size: string;
+    reclaimable: string;
+}
+
+interface Profile {
+    name: string;
+    images: string[];
+    created_at: string;
+}
+
+interface PruneResult {
+    reclaimed: string;
+    output: string;
+}
+
+interface CompareResult {
+    missing_local: string[];
+    extra_local: string[];
+    in_both: string[];
+}
+
+// Compose: نام خام + تطبیق با داکر محلی
+interface ComposeItem {
+    name: string;
+    dockerMatch: string | null;
+}
+
 type LogKind = "info" | "success" | "warn" | "error";
 
 interface LogEntry {
@@ -82,7 +115,7 @@ interface LogEntry {
     text: string;
 }
 type Tab = "images" | "backups" | "volumes";
-type BusyOp = "save" | "load" | "volume" | "pull" | "compare" | null;
+type BusyOp = "save" | "load" | "volume" | "pull" | "compare" | "prune" | null;
 
 interface Toast {
     id: number;
@@ -112,6 +145,19 @@ type ImageSortField = "repository" | "tag" | "id" | "size";
 type BackupSortField = "image_name" | "name" | "size_mb" | "modified";
 type SortState<F> = { field: F; dir: "asc" | "desc" };
 
+// نام Compose → نام داکر محلی
+function matchToLocal(name: string, dockerImages: ImageInfo[]): string | null {
+    if (!name) return null;
+    if (dockerImages.some((d) => `${d.repository}:${d.tag}` === name)) return name;
+    if (!name.includes(":")) {
+        const withLatest = `${name}:latest`;
+        if (dockerImages.some((d) => `${d.repository}:${d.tag}` === withLatest)) return withLatest;
+        const any = dockerImages.find((d) => d.repository === name);
+        if (any) return `${any.repository}:${any.tag}`;
+    }
+    return null;
+}
+
 function App() {
     const {t, i18n} = useTranslation();
     const [tab, setTab] = useState<Tab>("images");
@@ -137,6 +183,18 @@ function App() {
     const [lastBackupTs, setLastBackupTs] = useState<number>(0);
     const [imageSort, setImageSort] = useState<SortState<ImageSortField>>({field: "repository", dir: "asc"});
     const [backupSort, setBackupSort] = useState<SortState<BackupSortField>>({field: "name", dir: "asc"});
+
+    // Phase C
+    const [showDiskUsage, setShowDiskUsage] = useState(false);
+    const [diskUsage, setDiskUsage] = useState<DiskUsageRow[]>([]);
+    const [showCompose, setShowCompose] = useState(false);
+    const [composeImages, setComposeImages] = useState<ComposeItem[]>([]);
+    const [composeSelected, setComposeSelected] = useState<Set<string>>(new Set());
+    const [showProfiles, setShowProfiles] = useState(false);
+    const [profiles, setProfiles] = useState<Profile[]>([]);
+    const [newProfileName, setNewProfileName] = useState("");
+    const [compareResult, setCompareResult] = useState<CompareResult | null>(null);
+
     const toastIdRef = useRef(0);
     const searchRef = useRef<HTMLInputElement>(null);
 
@@ -157,8 +215,6 @@ function App() {
         localStorage.setItem("dbm-theme", darkMode ? "dark" : "light");
     }, [darkMode]);
 
-    // addLog: فقط یک بار در فایل می‌نویسد (از طریق append_user_log)
-    // بک‌اند دیگر خودش append_log_file نمی‌کند — جلوگیری از تکرار
     const addLog = useCallback((kind: LogKind, text: string) => {
         const time = new Date().toLocaleTimeString("en-GB", {hour12: false});
         setLogs((prev) => [...prev, {time, kind, text}].slice(-500));
@@ -178,8 +234,17 @@ function App() {
         setLoading(true);
         setError(null);
         try {
-            setImages(await invoke<ImageInfo[]>("list_images"));
-            setSelectedImages(new Set());
+            const imgs = await invoke<ImageInfo[]>("list_images");
+            setImages(imgs);
+            // پاکسازی انتخاب‌های نامعتبر (تصاویری که دیگر وجود ندارند)
+            const validKeys = new Set(imgs.map((i) => `${i.repository}:${i.tag}`));
+            setSelectedImages((prev) => {
+                const n = new Set<string>();
+                prev.forEach((k) => {
+                    if (validKeys.has(k)) n.add(k);
+                });
+                return n;
+            });
         } catch (e) {
             const msg = translateError(String(e));
             setError(msg);
@@ -254,7 +319,7 @@ function App() {
         return () => clearInterval(id);
     }, []);
 
-    // ---------- save-progress listener (StrictMode-safe) ----------
+    // Listeners
     useEffect(() => {
         let un: UnlistenFn | undefined;
         let cancelled = false;
@@ -282,7 +347,6 @@ function App() {
         };
     }, [addLog, t, translateError]);
 
-    // ---------- load-progress listener (StrictMode-safe) ----------
     useEffect(() => {
         let un: UnlistenFn | undefined;
         let cancelled = false;
@@ -310,7 +374,6 @@ function App() {
         };
     }, [addLog, t, translateError]);
 
-    // ---------- auto-backup listener (StrictMode-safe) ----------
     useEffect(() => {
         let un: UnlistenFn | undefined;
         let cancelled = false;
@@ -331,7 +394,6 @@ function App() {
         };
     }, [addLog, showToast]);
 
-    // ---------- Drag & Drop (StrictMode-safe) ----------
     useEffect(() => {
         let unlisten: UnlistenFn | undefined;
         let cancelled = false;
@@ -368,7 +430,7 @@ function App() {
         };
     }, [addLog, showToast]);
 
-    // ---------- Actions ----------
+    // Actions
     const runSaveAll = async (imagesList: string[] | null) => {
         setBusyOp("save");
         setProgress({current: 0, total: imagesList?.length ?? images.length});
@@ -405,11 +467,7 @@ function App() {
     const previewSave = async (imagesList: string[] | null) => {
         try {
             const items = await invoke<PreviewItem[]>("preview_save", {images: imagesList});
-            const toSave = items.filter((i) => i.action === "save").length;
-            if (toSave === 0) {
-                showToast("info", t("preview.nothing"));
-                return;
-            }
+            // همیشه مودال را نمایش بده — حتی اگر همه "skip" باشند
             setPreviewState({
                 title: t("preview.saveTitle"),
                 items,
@@ -617,15 +675,8 @@ function App() {
         if (!path || typeof path !== "string") return;
         setBusyOp("compare");
         try {
-            const diff = await invoke<string[]>("compare_with_manifest", {manifestPath: path});
-            if (diff.length === 0) {
-                addLog("success", t("compare.none"));
-                showToast("success", t("compare.none"));
-            } else {
-                addLog("warn", `${t("compare.missing")}: ${diff.length}`);
-                diff.forEach((d) => addLog("warn", `  • ${d}`));
-                showToast("warn", `${t("compare.missing")}: ${diff.length}`);
-            }
+            const result = await invoke<CompareResult>("compare_with_manifest", {manifestPath: path});
+            setCompareResult(result);
         } catch (e) {
             const msg = String(e).split("\n")[0];
             addLog("error", msg);
@@ -669,7 +720,150 @@ function App() {
         }
     };
 
-    // ---------- Keyboard ----------
+    // Disk Usage
+    const openDiskUsage = async () => {
+        try {
+            const rows = await invoke<DiskUsageRow[]>("get_disk_usage");
+            setDiskUsage(rows);
+            setShowDiskUsage(true);
+        } catch (e) {
+            showToast("error", String(e).split("\n")[0]);
+        }
+    };
+
+    const refreshDiskUsage = async () => {
+        try {
+            setDiskUsage(await invoke<DiskUsageRow[]>("get_disk_usage"));
+        } catch (e) {
+            showToast("error", String(e).split("\n")[0]);
+        }
+    };
+
+    // Prune
+    const runPrune = () => {
+        if (busyOp) return;
+        setConfirmState({
+            title: t("prune.button"),
+            message: t("prune.confirm"),
+            onConfirm: async () => {
+                setBusyOp("prune");
+                try {
+                    const r = await invoke<PruneResult>("prune_dangling");
+                    addLog("success", t("prune.done", {size: r.reclaimed}));
+                    showToast("success", t("prune.done", {size: r.reclaimed}));
+                    await loadImages();
+                } catch (e) {
+                    const msg = String(e).split("\n")[0];
+                    addLog("error", t("prune.failed", {error: msg}));
+                    showToast("error", t("prune.failed", {error: msg}));
+                } finally {
+                    setBusyOp(null);
+                }
+            },
+        });
+    };
+
+    // Compose
+    const openCompose = async () => {
+        const path = await open({
+            multiple: false,
+            filters: [{name: "Compose", extensions: ["yml", "yaml"]}],
+        });
+        if (!path || typeof path !== "string") return;
+        try {
+            const names = await invoke<string[]>("parse_compose_file", {path});
+            const items: ComposeItem[] = names.map((n) => ({
+                name: n,
+                dockerMatch: matchToLocal(n, images),
+            }));
+            setComposeImages(items);
+            // پیش‌فرض: همه انتخاب (چه موجود، چه ناموجود) — کاربر می‌تواند تغییر دهد
+            setComposeSelected(new Set(items.map((i) => i.name)));
+            setShowCompose(true);
+            if (items.length === 0) showToast("warn", t("compose.empty"));
+        } catch (e) {
+            showToast("error", String(e).split("\n")[0]);
+        }
+    };
+
+    const composeAddSelection = () => {
+        const valid = composeImages
+            .filter((i) => composeSelected.has(i.name) && i.dockerMatch)
+            .map((i) => i.dockerMatch!);
+        if (valid.length === 0) {
+            showToast("warn", "None of the selected images are available locally (pull them first)");
+            return;
+        }
+        setSelectedImages((prev) => {
+            const n = new Set(prev);
+            valid.forEach((k) => n.add(k));
+            return n;
+        });
+        setShowCompose(false);
+        showToast("success", `Added ${valid.length} to selection`);
+    };
+
+    const composeSaveThese = async () => {
+        const valid = composeImages
+            .filter((i) => composeSelected.has(i.name) && i.dockerMatch)
+            .map((i) => i.dockerMatch!);
+        if (valid.length === 0) {
+            showToast("warn", "None of the selected images are available locally (pull them first)");
+            return;
+        }
+        setShowCompose(false);
+        await runSaveAll(valid);
+    };
+
+    // Profiles
+    const openProfiles = async () => {
+        try {
+            setProfiles(await invoke<Profile[]>("list_profiles"));
+            setNewProfileName("");
+            setShowProfiles(true);
+        } catch (e) {
+            showToast("error", String(e).split("\n")[0]);
+        }
+    };
+
+    const applyProfile = (profile: Profile) => {
+        // فیلتر به تصاویر موجود
+        const validKeys = new Set(images.map((i) => `${i.repository}:${i.tag}`));
+        const clean = profile.images.filter((k) => validKeys.has(k));
+        setSelectedImages(new Set(clean));
+        setShowProfiles(false);
+        showToast("success", t("profiles.applied", {name: profile.name, count: clean.length}));
+    };
+
+    const deleteProfileFn = async (name: string) => {
+        try {
+            await invoke("delete_profile", {name});
+            setProfiles((p) => p.filter((x) => x.name !== name));
+            addLog("warn", t("profiles.deleted", {name}));
+            showToast("success", t("profiles.deleted", {name}));
+        } catch (e) {
+            showToast("error", String(e).split("\n")[0]);
+        }
+    };
+
+    const saveCurrentAsProfile = async () => {
+        if (!newProfileName.trim()) return;
+        if (selectedImages.size === 0) {
+            showToast("warn", t("profiles.noSelection"));
+            return;
+        }
+        try {
+            await invoke("save_profile", {name: newProfileName.trim(), images: Array.from(selectedImages)});
+            const updated = await invoke<Profile[]>("list_profiles");
+            setProfiles(updated);
+            showToast("success", t("profiles.saved", {name: newProfileName.trim()}));
+            setNewProfileName("");
+        } catch (e) {
+            showToast("error", String(e).split("\n")[0]);
+        }
+    };
+
+    // Keyboard
     useEffect(() => {
         const handler = (e: KeyboardEvent) => {
             const target = e.target as HTMLElement;
@@ -680,6 +874,10 @@ function App() {
                 setConfirmState(null);
                 setPreviewState(null);
                 setCtxMenu(null);
+                setShowDiskUsage(false);
+                setShowCompose(false);
+                setShowProfiles(false);
+                setCompareResult(null);
                 return;
             }
             if (inInput) return;
@@ -726,7 +924,7 @@ function App() {
         };
     }, [ctxMenu]);
 
-    // ---------- Sorting ----------
+    // Sorting / filtering
     const sortToggle = <F, >(current: SortState<F>, field: F): SortState<F> =>
         current.field === field ? {field, dir: current.dir === "asc" ? "desc" : "asc"} : {field, dir: "asc"};
 
@@ -774,6 +972,11 @@ function App() {
         n.has(path) ? n.delete(path) : n.add(path);
         return n;
     });
+    const toggleCompose = (name: string) => setComposeSelected((p) => {
+        const n = new Set(p);
+        n.has(name) ? n.delete(name) : n.add(name);
+        return n;
+    });
 
     const pct = progress.total > 0 ? (progress.current / progress.total) * 100 : 0;
     const isBusy = busyOp !== null;
@@ -818,6 +1021,11 @@ function App() {
         );
     };
 
+    // Compose summary
+    const composeAvailable = composeImages.filter((i) => i.dockerMatch).length;
+    const composeSelectedValid = composeImages.filter((i) => composeSelected.has(i.name) && i.dockerMatch).length;
+    const composeSelectedTotal = composeSelected.size;
+
     return (
         <div className="app">
             <header className="app-header">
@@ -831,6 +1039,7 @@ function App() {
                     <button className="theme-btn" onClick={() => setDarkMode((d) => !d)}>
                         {darkMode ? t("theme.light") : t("theme.dark")}
                     </button>
+                    <button onClick={openDiskUsage} title={t("diskUsage.open")}>📊</button>
                     <button onClick={() => {
                         setShowSettings(true);
                         setSettingsDraft(settings);
@@ -878,7 +1087,10 @@ function App() {
                         <button onClick={saveSelected} disabled={isBusy || selectedImages.size === 0}>
                             💾 {t("toolbar.saveSelected")} ({selectedImages.size})
                         </button>
+                        <button onClick={openCompose} disabled={isBusy}>📄 {t("compose.button")}</button>
+                        <button onClick={openProfiles} disabled={isBusy}>📁 {t("profiles.button")}</button>
                         <button onClick={pullImage} disabled={isBusy}>📦 {t("registry.pull")}</button>
+                        <button onClick={runPrune} disabled={isBusy}>🧹 {t("prune.button")}</button>
                         <button onClick={compareSystem} disabled={isBusy}>🔍 {t("compare.title")}</button>
                     </>
                 )}
@@ -1071,8 +1283,11 @@ function App() {
                                         <td className="checkbox-col"><input type="checkbox"
                                                                             checked={selectedBackups.has(b.path)}
                                                                             onChange={() => toggleBackup(b.path)}/></td>
-                                        <td className="ltr-cell">{b.image_name ? <code>{b.image_name}</code> :
-                                            <span className="muted">—</span>}</td>
+                                        <td className="ltr-cell">
+                                            {b.image_name ? <code>{b.image_name}</code> :
+                                                <span className="muted">—</span>}
+                                            {b.sha256 && <span className="checksum-badge" title={b.sha256}> 🔒</span>}
+                                        </td>
                                         <td className="ltr-cell">{b.name}</td>
                                         <td className="ltr-cell">{b.size_mb.toFixed(1)}</td>
                                         <td className="ltr-cell">{new Date(b.modified * 1000).toLocaleString(i18n.language)}</td>
@@ -1105,7 +1320,18 @@ function App() {
                                     <td colSpan={2} className="empty-cell">{t("volumes.noVolumes")}</td>
                                 </tr>
                             ) : volumes.map((v) => (
-                                <tr key={v}>
+                                <tr key={v}
+                                    onContextMenu={(e) => {
+                                        e.preventDefault();
+                                        setCtxMenu({
+                                            x: e.clientX, y: e.clientY,
+                                            items: [
+                                                {label: "📋 Copy name", onClick: () => copyToClipboard(v, "Name")},
+                                                {label: "💾 Backup volume", onClick: () => backupVolume(v)},
+                                            ],
+                                        });
+                                    }}
+                                >
                                     <td className="ltr-cell">{v}</td>
                                     <td className="actions-col">
                                         <button className="mini-btn" onClick={() => backupVolume(v)}
@@ -1154,6 +1380,7 @@ function App() {
                     <span className="sel-info">{t("status.selected", {count: selectedBackups.size})}</span>}
             </footer>
 
+            {/* Settings Modal */}
             {showSettings && settingsDraft && (
                 <div className="modal-overlay" onClick={() => setShowSettings(false)}>
                     <div className="modal modal-settings" onClick={(e) => e.stopPropagation()}>
@@ -1167,14 +1394,12 @@ function App() {
                             </div>
                         </div>
                         <div className="form-group">
-                            <label>
-                                <input type="checkbox" checked={settingsDraft.auto_backup_enabled}
-                                       onChange={(e) => setSettingsDraft({
-                                           ...settingsDraft,
-                                           auto_backup_enabled: e.target.checked
-                                       })}/>
-                                {" "}{t("settings.autoBackupEnabled")}
-                            </label>
+                            <label><input type="checkbox" checked={settingsDraft.auto_backup_enabled}
+                                          onChange={(e) => setSettingsDraft({
+                                              ...settingsDraft,
+                                              auto_backup_enabled: e.target.checked
+                                          })}/>{" "}
+                                {t("settings.autoBackupEnabled")}</label>
                         </div>
                         {settingsDraft.auto_backup_enabled && (
                             <div className="form-group">
@@ -1192,32 +1417,40 @@ function App() {
                                           onChange={(e) => setSettingsDraft({
                                               ...settingsDraft,
                                               compress_backups: e.target.checked
-                                          })}/>
-                                {" "}{t("settings.compress")}</label>
+                                          })}/>{" "}
+                                {t("settings.compress")}</label>
                         </div>
                         <div className="form-group">
                             <label><input type="checkbox" checked={settingsDraft.compare_image_ids}
                                           onChange={(e) => setSettingsDraft({
                                               ...settingsDraft,
                                               compare_image_ids: e.target.checked
-                                          })}/>
-                                {" "}{t("settings.compareIds")}</label>
+                                          })}/>{" "}
+                                {t("settings.compareIds")}</label>
+                        </div>
+                        <div className="form-group">
+                            <label><input type="checkbox" checked={settingsDraft.verify_checksums}
+                                          onChange={(e) => setSettingsDraft({
+                                              ...settingsDraft,
+                                              verify_checksums: e.target.checked
+                                          })}/>{" "}
+                                Verify checksums on load</label>
                         </div>
                         <div className="form-group">
                             <label><input type="checkbox" checked={settingsDraft.confirm_load}
                                           onChange={(e) => setSettingsDraft({
                                               ...settingsDraft,
                                               confirm_load: e.target.checked
-                                          })}/>
-                                {" "}{t("settings.confirmLoad")}</label>
+                                          })}/>{" "}
+                                {t("settings.confirmLoad")}</label>
                         </div>
                         <div className="form-group">
                             <label><input type="checkbox" checked={settingsDraft.close_to_tray}
                                           onChange={(e) => setSettingsDraft({
                                               ...settingsDraft,
                                               close_to_tray: e.target.checked
-                                          })}/>
-                                {" "}{t("settings.closeToTray")}</label>
+                                          })}/>{" "}
+                                {t("settings.closeToTray")}</label>
                         </div>
                         <div className="form-group">
                             <label>{t("settings.keepLast")}</label>
@@ -1248,6 +1481,7 @@ function App() {
                 </div>
             )}
 
+            {/* Confirm Modal */}
             {confirmState && (
                 <div className="modal-overlay" onClick={() => setConfirmState(null)}>
                     <div className="modal modal-confirm" onClick={(e) => e.stopPropagation()}>
@@ -1260,17 +1494,22 @@ function App() {
                                 confirmState.onConfirm();
                                 setConfirmState(null);
                             }}>
-                                Delete
+                                OK
                             </button>
                         </div>
                     </div>
                 </div>
             )}
 
+            {/* Preview Modal */}
             {previewState && (
                 <div className="modal-overlay" onClick={() => setPreviewState(null)}>
                     <div className="modal modal-preview" onClick={(e) => e.stopPropagation()}>
                         <h2>👁 {previewState.title}</h2>
+                        <div className="preview-summary">
+                            {previewState.items.filter((i) => i.action !== "skip").length} to do,{" "}
+                            {previewState.items.filter((i) => i.action === "skip").length} to skip
+                        </div>
                         <div className="preview-list">
                             {previewState.items.length === 0 ? (
                                 <div className="preview-empty">{t("preview.nothing")}</div>
@@ -1293,8 +1532,211 @@ function App() {
                         <div className="modal-actions">
                             <span style={{flex: 1}}/>
                             <button onClick={() => setPreviewState(null)}>{t("preview.cancel")}</button>
-                            <button className="btn-primary"
-                                    onClick={previewState.onConfirm}>{t("preview.proceed")}</button>
+                            <button className="btn-primary" onClick={previewState.onConfirm}
+                                    disabled={previewState.items.filter((i) => i.action !== "skip").length === 0}>
+                                {t("preview.proceed")}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Disk Usage Modal */}
+            {showDiskUsage && (
+                <div className="modal-overlay" onClick={() => setShowDiskUsage(false)}>
+                    <div className="modal modal-disk" onClick={(e) => e.stopPropagation()}>
+                        <h2>📊 {t("diskUsage.title")}</h2>
+                        <table className="images-table" style={{marginTop: 8}}>
+                            <thead>
+                            <tr>
+                                <th>{t("diskUsage.kind")}</th>
+                                <th>{t("diskUsage.total")}</th>
+                                <th>{t("diskUsage.active")}</th>
+                                <th>{t("diskUsage.size")}</th>
+                                <th>{t("diskUsage.reclaimable")}</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            {diskUsage.length === 0 ? (
+                                <tr>
+                                    <td colSpan={5} className="empty-cell">—</td>
+                                </tr>
+                            ) : diskUsage.map((row, i) => (
+                                <tr key={i}>
+                                    <td className="ltr-cell">{row.kind}</td>
+                                    <td className="ltr-cell">{row.total_count}</td>
+                                    <td className="ltr-cell">{row.active}</td>
+                                    <td className="ltr-cell">{row.size}</td>
+                                    <td className="ltr-cell">{row.reclaimable}</td>
+                                </tr>
+                            ))}
+                            </tbody>
+                        </table>
+                        <div className="modal-actions">
+                            <button onClick={refreshDiskUsage}>🔄 {t("diskUsage.refresh")}</button>
+                            <span style={{flex: 1}}/>
+                            <button onClick={() => setShowDiskUsage(false)}>{t("diskUsage.close")}</button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Compose Modal - FIXED */}
+            {showCompose && (
+                <div className="modal-overlay" onClick={() => setShowCompose(false)}>
+                    <div className="modal modal-compose" onClick={(e) => e.stopPropagation()}>
+                        <h2>📄 {t("compose.title")}</h2>
+                        {composeImages.length === 0 ? (
+                            <div className="preview-empty">{t("compose.empty")}</div>
+                        ) : (
+                            <>
+                                <div className="compose-stats">
+                                    {composeImages.length} image(s) in file —{" "}
+                                    <strong>{composeAvailable}</strong> available locally
+                                </div>
+                                <div className="preview-list">
+                                    {composeImages.map((item) => (
+                                        <label key={item.name}
+                                               className={`preview-item ${item.dockerMatch ? "compose-item-ok" : "compose-item-missing"}`}
+                                               style={{cursor: "pointer"}}>
+                                            <input
+                                                type="checkbox"
+                                                checked={composeSelected.has(item.name)}
+                                                onChange={() => toggleCompose(item.name)}
+                                            />
+                                            <span className="preview-name">{item.name}</span>
+                                            <span className="compose-status">
+                        {item.dockerMatch ? "✓ local" : "✗ not pulled"}
+                      </span>
+                                        </label>
+                                    ))}
+                                </div>
+                            </>
+                        )}
+                        <div className="compose-footer">
+                            <div className="compose-btn-group">
+                                <button onClick={() => setComposeSelected(new Set(composeImages.map((i) => i.name)))}>
+                                    {t("compose.selectAll")}
+                                </button>
+                                <button onClick={() => setComposeSelected(new Set())}>
+                                    {t("compose.selectNone")}
+                                </button>
+                            </div>
+                            <div className="spacer"/>
+                            <div className="compose-btn-group">
+                                <button onClick={() => setShowCompose(false)}>{t("compose.close")}</button>
+                                <button
+                                    onClick={composeAddSelection}
+                                    disabled={composeSelectedValid === 0}
+                                    title={`${composeSelectedValid} of ${composeSelectedTotal} selected images are available`}
+                                >
+                                    ➕ {t("compose.addSelection")} ({composeSelectedValid})
+                                </button>
+                                <button
+                                    className="btn-primary"
+                                    onClick={composeSaveThese}
+                                    disabled={composeSelectedValid === 0}
+                                >
+                                    💾 {t("compose.saveThese")} ({composeSelectedValid})
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Profiles Modal */}
+            {showProfiles && (
+                <div className="modal-overlay" onClick={() => setShowProfiles(false)}>
+                    <div className="modal modal-profiles" onClick={(e) => e.stopPropagation()}>
+                        <h2>📁 {t("profiles.title")}</h2>
+                        {profiles.length === 0 ? (
+                            <div className="preview-empty">{t("profiles.empty")}</div>
+                        ) : (
+                            <div className="profile-list">
+                                {profiles.map((p) => (
+                                    <div key={p.name} className="profile-row">
+                                        <span className="profile-name">{p.name}</span>
+                                        <span className="profile-count">({p.images.length})</span>
+                                        <span className="spacer"/>
+                                        <button className="mini-btn"
+                                                onClick={() => applyProfile(p)}>{t("profiles.apply")}</button>
+                                        <button className="mini-btn danger"
+                                                onClick={() => deleteProfileFn(p.name)}>{t("profiles.delete")}</button>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                        <div className="profile-new">
+                            <input
+                                className="text-input"
+                                placeholder={t("profiles.newProfilePlaceholder")}
+                                value={newProfileName}
+                                onChange={(e) => setNewProfileName(e.target.value)}
+                                style={{flex: 1}}
+                            />
+                            <button className="btn-primary" onClick={saveCurrentAsProfile}
+                                    disabled={!newProfileName.trim()}>
+                                {t("profiles.saveCurrent")}
+                            </button>
+                        </div>
+                        <div className="modal-actions">
+                            <span style={{flex: 1}}/>
+                            <button onClick={() => setShowProfiles(false)}>{t("profiles.close")}</button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Compare Result Modal - NEW */}
+            {compareResult && (
+                <div className="modal-overlay" onClick={() => setCompareResult(null)}>
+                    <div className="modal modal-compare" onClick={(e) => e.stopPropagation()}>
+                        <h2>🔍 Compare Result</h2>
+                        <div className="compare-section">
+                            <h3 className="compare-missing-title">
+                                ✗ Missing locally ({compareResult.missing_local.length})
+                            </h3>
+                            {compareResult.missing_local.length === 0 ? (
+                                <div className="compare-empty">None — you have all remote images</div>
+                            ) : (
+                                <div className="compare-list">
+                                    {compareResult.missing_local.map((m) => (
+                                        <div key={m} className="compare-item missing">
+                                            <span>✗</span> <code>{m}</code>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                        <div className="compare-section">
+                            <h3 className="compare-extra-title">
+                                ➕ Extra locally ({compareResult.extra_local.length})
+                            </h3>
+                            {compareResult.extra_local.length === 0 ? (
+                                <div className="compare-empty">None — local matches remote</div>
+                            ) : (
+                                <div className="compare-list">
+                                    {compareResult.extra_local.slice(0, 100).map((e) => (
+                                        <div key={e} className="compare-item extra">
+                                            <span>➕</span> <code>{e}</code>
+                                        </div>
+                                    ))}
+                                    {compareResult.extra_local.length > 100 && (
+                                        <div className="compare-empty">...
+                                            and {compareResult.extra_local.length - 100} more</div>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                        <div className="compare-section">
+                            <h3 className="compare-common-title">
+                                ✓ In both ({compareResult.in_both.length})
+                            </h3>
+                        </div>
+                        <div className="modal-actions">
+                            <span style={{flex: 1}}/>
+                            <button onClick={() => setCompareResult(null)}>Close</button>
                         </div>
                     </div>
                 </div>

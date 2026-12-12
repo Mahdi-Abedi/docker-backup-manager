@@ -3,6 +3,7 @@ use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
 use flate2::Compression as GzCompression;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -40,6 +41,7 @@ pub struct BackupFile {
     pub modified: i64,
     pub image_name: Option<String>,
     pub image_id: Option<String>,
+    pub sha256: Option<String>,
 }
 
 #[derive(Serialize, Clone)]
@@ -88,6 +90,28 @@ struct LogLine {
     message: String,
 }
 
+#[derive(Serialize, Clone)]
+pub struct DiskUsageRow {
+    pub kind: String,
+    pub total_count: u64,
+    pub active: u64,
+    pub size: String,
+    pub reclaimable: String,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+pub struct Profile {
+    pub name: String,
+    pub images: Vec<String>,
+    pub created_at: String,
+}
+
+#[derive(Serialize, Clone)]
+struct PruneResult {
+    reclaimed: String,
+    output: String,
+}
+
 #[derive(Serialize, Deserialize, Clone, Default)]
 pub struct BackupManifest {
     pub entries: HashMap<String, ManifestEntry>,
@@ -99,6 +123,8 @@ pub struct ManifestEntry {
     pub image_id: String,
     pub size_mb: f64,
     pub created_at: String,
+    #[serde(default)]
+    pub sha256: String,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -113,6 +139,7 @@ pub struct Settings {
     pub keep_last_backups: u64,
     pub stale_hours: u64,
     pub close_to_tray: bool,
+    pub verify_checksums: bool,
 }
 
 impl Default for Settings {
@@ -127,6 +154,7 @@ impl Default for Settings {
             keep_last_backups: 0,
             stale_hours: 24,
             close_to_tray: true,
+            verify_checksums: true,
         }
     }
 }
@@ -194,6 +222,27 @@ fn load_settings(app: &AppHandle) -> Settings {
 fn save_settings(app: &AppHandle, settings: &Settings) -> Result<(), String> {
     let path = settings_path(app)?;
     let json = serde_json::to_string_pretty(settings).map_err(|e| e.to_string())?;
+    std::fs::write(&path, json).map_err(|e| e.to_string())
+}
+
+fn profiles_path(app: &AppHandle) -> Result<PathBuf, String> {
+    let dir = app.path().app_config_dir().map_err(|e| format!("{}", e))?;
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}", e))?;
+    Ok(dir.join("profiles.json"))
+}
+
+fn load_profiles(app: &AppHandle) -> Vec<Profile> {
+    profiles_path(app)
+        .ok()
+        .filter(|p| p.exists())
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
+}
+
+fn save_profiles_disk(app: &AppHandle, profiles: &[Profile]) -> Result<(), String> {
+    let path = profiles_path(app)?;
+    let json = serde_json::to_string_pretty(profiles).map_err(|e| e.to_string())?;
     std::fs::write(&path, json).map_err(|e| e.to_string())
 }
 
@@ -291,6 +340,20 @@ fn send_notification(app: &AppHandle, title: &str, body: &str) {
 
 fn chrono_now_iso() -> String {
     Local::now().format("%Y-%m-%d %H:%M:%S").to_string()
+}
+
+fn compute_sha256(path: &Path) -> Result<String, String> {
+    let mut file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+    let mut hasher = Sha256::new();
+    let mut buf = [0u8; 65536];
+    loop {
+        let n = file.read(&mut buf).map_err(|e| e.to_string())?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buf[..n]);
+    }
+    Ok(format!("{:x}", hasher.finalize()))
 }
 
 fn check_file_status(path: &str, force: bool, compare_ids: bool) -> (bool, Option<String>) {
@@ -447,7 +510,7 @@ fn rotate_backups(app: &AppHandle, keep: u64) -> Result<usize, String> {
     Ok(deleted)
 }
 
-// ==================== COMMANDS ====================
+// ==================== COMMANDS: images ====================
 #[tauri::command]
 async fn list_images() -> Result<Vec<ImageInfo>, String> {
     let stdout = run_docker(&[
@@ -505,8 +568,12 @@ async fn get_backup_manifest(app: AppHandle) -> Result<BackupManifest, String> {
     Ok(load_manifest(&app))
 }
 
+// ==================== COMMANDS: preview ====================
 #[tauri::command]
-async fn preview_save(app: AppHandle, images: Option<Vec<String>>) -> Result<Vec<PreviewItem>, String> {
+async fn preview_save(
+    app: AppHandle,
+    images: Option<Vec<String>>,
+) -> Result<Vec<PreviewItem>, String> {
     let dir = backup_dir(&app)?;
     let compress = load_settings(&app).compress_backups;
     let all = list_images().await?;
@@ -529,7 +596,11 @@ async fn preview_save(app: AppHandle, images: Option<Vec<String>>) -> Result<Vec
         items.push(PreviewItem {
             name: full,
             action: if exists { "skip".into() } else { "save".into() },
-            reason: if exists { Some("file already exists".into()) } else { None },
+            reason: if exists {
+                Some("file already exists".into())
+            } else {
+                None
+            },
         });
     }
     Ok(items)
@@ -569,7 +640,11 @@ async fn preview_load(
     };
     let mut items = Vec::new();
     for file in to_check {
-        let name = file.file_name().unwrap_or_default().to_string_lossy().to_string();
+        let name = file
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string();
         let file_str = file.to_string_lossy().to_string();
         let (would_load, reason) = check_file_status(&file_str, force, compare_ids);
         items.push(PreviewItem {
@@ -581,6 +656,7 @@ async fn preview_load(
     Ok(items)
 }
 
+// ==================== COMMANDS: save ====================
 #[tauri::command]
 async fn save_all_images(app: AppHandle) -> Result<SaveResult, String> {
     save_images_impl(&app, None).await
@@ -666,6 +742,7 @@ async fn save_images_impl(
                 saved += 1;
                 if let Ok(meta) = std::fs::metadata(&fpath) {
                     let image_id = get_image_id(&full).unwrap_or_default();
+                    let sha = compute_sha256(&fpath).unwrap_or_default();
                     manifest.entries.insert(
                         fname.clone(),
                         ManifestEntry {
@@ -673,6 +750,7 @@ async fn save_images_impl(
                             image_id,
                             size_mb: (meta.len() as f64) / 1024.0 / 1024.0,
                             created_at: chrono_now_iso(),
+                            sha256: sha,
                         },
                     );
                 }
@@ -735,7 +813,9 @@ fn run_docker_pipe(path: &str, image: &str) -> Result<(), String> {
     let mut encoder = GzEncoder::new(file, GzCompression::default());
     let mut stdout = child.stdout.take().unwrap();
     std::io::copy(&mut stdout, &mut encoder).map_err(|e| format!("Copy failed: {}", e))?;
-    encoder.finish().map_err(|e| format!("Gzip finish failed: {}", e))?;
+    encoder
+        .finish()
+        .map_err(|e| format!("Gzip finish failed: {}", e))?;
     let status = child.wait().map_err(|e| e.to_string())?;
     if !status.success() {
         let mut err = String::new();
@@ -770,6 +850,7 @@ fn load_gzip_tar(path: &str) -> Result<(), String> {
     Ok(())
 }
 
+// ==================== COMMANDS: backup files ====================
 #[tauri::command]
 async fn list_backup_files(app: AppHandle) -> Result<Vec<BackupFile>, String> {
     let dir = backup_dir(&app)?;
@@ -778,7 +859,11 @@ async fn list_backup_files(app: AppHandle) -> Result<Vec<BackupFile>, String> {
     let entries = std::fs::read_dir(&dir).map_err(|e| format!("Cannot read backup dir: {}", e))?;
     for entry in entries.flatten() {
         let path = entry.path();
-        let name = path.file_name().unwrap_or_default().to_string_lossy().to_string();
+        let name = path
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string();
         if name.starts_with('.') {
             continue;
         }
@@ -809,6 +894,13 @@ async fn list_backup_files(app: AppHandle) -> Result<Vec<BackupFile>, String> {
             modified,
             image_name: entry.map(|e| e.image_name.clone()),
             image_id: entry.map(|e| e.image_id.clone()),
+            sha256: entry.map(|e| {
+                if e.sha256.is_empty() {
+                    String::new()
+                } else {
+                    e.sha256.clone()
+                }
+            }),
         });
     }
     files.sort_by(|a, b| a.name.cmp(&b.name));
@@ -837,6 +929,7 @@ async fn load_single_file(
 ) -> Result<LoadResult, String> {
     load_files_impl(&app, Some(vec![path]), force.unwrap_or(false)).await
 }
+
 async fn load_files_impl(
     app: &AppHandle,
     files: Option<Vec<String>>,
@@ -871,10 +964,18 @@ async fn load_files_impl(
     let mut loaded = 0;
     let mut skipped = 0;
     let mut failed = 0;
-    let compare_ids = load_settings(app).compare_image_ids;
+    let settings = load_settings(app);
+    let compare_ids = settings.compare_image_ids;
+    let verify = settings.verify_checksums;
+    let mut manifest = load_manifest(app);
+    let mut manifest_dirty = false;
 
     for (i, file) in to_load.iter().enumerate() {
-        let name = file.file_name().unwrap_or_default().to_string_lossy().to_string();
+        let name = file
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string();
         let file_str = file.to_string_lossy().to_string();
         let _ = app.emit(
             "load-progress",
@@ -885,6 +986,40 @@ async fn load_files_impl(
                 status: "checking".into(),
             },
         );
+
+        // Checksum verification / backfill
+        if verify {
+            if let Some(entry) = manifest.entries.get(&name) {
+                if !entry.sha256.is_empty() {
+                    if let Ok(current) = compute_sha256(file) {
+                        if current != entry.sha256 {
+                            failed += 1;
+                            let msg = format!("checksum mismatch (expected {}, got {})",
+                                &entry.sha256[..entry.sha256.len().min(12)],
+                                &current[..current.len().min(12)]);
+                            let _ = app.emit(
+                                "load-progress",
+                                LoadProgress {
+                                    current: i + 1,
+                                    total,
+                                    file: name.clone(),
+                                    status: format!("failed|{}", msg),
+                                },
+                            );
+                            continue;
+                        }
+                    }
+                } else {
+                    if let Ok(current) = compute_sha256(file) {
+                        if let Some(e) = manifest.entries.get_mut(&name) {
+                            e.sha256 = current;
+                            manifest_dirty = true;
+                        }
+                    }
+                }
+            }
+        }
+
         let (would_load, _reason) = check_file_status(&file_str, force, compare_ids);
         if !would_load {
             skipped += 1;
@@ -940,6 +1075,9 @@ async fn load_files_impl(
             }
         }
     }
+    if manifest_dirty {
+        let _ = save_manifest_disk(app, &manifest);
+    }
     if total > 0 {
         send_notification(
             app,
@@ -975,7 +1113,9 @@ async fn delete_backup_files(app: AppHandle, paths: Vec<String>) -> Result<usize
         if std::fs::remove_file(Path::new(&p)).is_ok() {
             count += 1;
             if let Some(name) = Path::new(&p).file_name() {
-                manifest.entries.remove(&name.to_string_lossy().to_string());
+                manifest
+                    .entries
+                    .remove(&name.to_string_lossy().to_string());
             }
         }
     }
@@ -1012,6 +1152,7 @@ async fn open_file_location(path: String) -> Result<(), String> {
     r.map(|_| ()).map_err(|e| format!("{}", e))
 }
 
+// ==================== COMMANDS: settings ====================
 #[tauri::command]
 async fn export_settings(app: AppHandle, path: String) -> Result<(), String> {
     let settings = load_settings(&app);
@@ -1027,34 +1168,72 @@ async fn import_settings(app: AppHandle, path: String) -> Result<Settings, Strin
     Ok(settings)
 }
 
+// ==================== COMMANDS: registry / compare / volumes ====================
 #[tauri::command]
 async fn pull_from_registry(image: String) -> Result<(), String> {
     run_docker(&["pull", &image]).map(|_| ())
+}
+
+#[derive(Serialize, Clone)]
+struct CompareResult {
+    missing_local: Vec<String>,
+    extra_local: Vec<String>,
+    in_both: Vec<String>,
 }
 
 #[tauri::command]
 async fn compare_with_manifest(
     _app: AppHandle,
     manifest_path: String,
-) -> Result<Vec<String>, String> {
+) -> Result<CompareResult, String> {
     let content = std::fs::read_to_string(&manifest_path).map_err(|e| e.to_string())?;
     let remote: serde_json::Value = serde_json::from_str(&content).map_err(|e| e.to_string())?;
+
+    // Parse manifest format: { "entries": { "file.tar": { "image_name": "nginx:latest" } } }
+    // or flat format: { "nginx:latest": {...} }
+    let mut remote_images: Vec<String> = Vec::new();
+    if let Some(entries) = remote.get("entries").and_then(|e| e.as_object()) {
+        for (_fname, entry) in entries {
+            if let Some(name) = entry.get("image_name").and_then(|n| n.as_str()) {
+                remote_images.push(name.to_string());
+            }
+        }
+    } else if let Some(obj) = remote.as_object() {
+        for key in obj.keys() {
+            remote_images.push(key.clone());
+        }
+    }
+
     let local = list_images().await?;
     let local_keys: Vec<String> = local
         .iter()
+        .filter(|i| i.repository != "<none>" && i.tag != "<none>")
         .map(|i| format!("{}:{}", i.repository, i.tag))
         .collect();
-    let mut diff = Vec::new();
-    if let Some(obj) = remote.as_object() {
-        for (k, _) in obj {
-            if !local_keys.contains(k) {
-                diff.push(k.clone());
-            }
+
+    let mut missing_local = Vec::new();
+    let mut in_both = Vec::new();
+    for r in &remote_images {
+        if local_keys.contains(r) {
+            in_both.push(r.clone());
+        } else {
+            missing_local.push(r.clone());
         }
     }
-    Ok(diff)
-}
 
+    let mut extra_local = Vec::new();
+    for l in &local_keys {
+        if !remote_images.contains(l) {
+            extra_local.push(l.clone());
+        }
+    }
+
+    Ok(CompareResult {
+        missing_local,
+        extra_local,
+        in_both,
+    })
+}
 #[tauri::command]
 async fn list_volumes() -> Result<Vec<String>, String> {
     let out = run_docker(&["volume", "ls", "--format", "{{.Name}}"])?;
@@ -1111,17 +1290,31 @@ async fn backup_volume(app: AppHandle, volume: String) -> Result<SaveResult, Str
 
 #[tauri::command]
 async fn restore_volume(volume: String, path: String) -> Result<(), String> {
-    let dir = Path::new(&path).parent().unwrap().to_string_lossy().to_string();
-    let fname = Path::new(&path).file_name().unwrap().to_string_lossy().to_string();
+    let dir = Path::new(&path)
+        .parent()
+        .unwrap()
+        .to_string_lossy()
+        .to_string();
+    let fname = Path::new(&path)
+        .file_name()
+        .unwrap()
+        .to_string_lossy()
+        .to_string();
     run_docker(&[
         "run", "--rm",
         "-v", &format!("{}:/volume", volume),
         "-v", &format!("{}:/backup", dir),
-        "alpine", "tar", "xzf", &format!("/backup/{}", fname), "-C", "/volume",
+        "alpine",
+        "tar",
+        "xzf",
+        &format!("/backup/{}", fname),
+        "-C",
+        "/volume",
     ])?;
     Ok(())
 }
 
+// ==================== COMMANDS: log ====================
 #[tauri::command]
 async fn append_user_log(app: AppHandle, kind: String, message: String) -> Result<(), String> {
     append_log_file(&app, &kind, &message);
@@ -1147,10 +1340,7 @@ async fn read_recent_logs(app: AppHandle, limit: usize) -> Result<Vec<LogLine>, 
             break;
         }
         if let Ok(content) = std::fs::read_to_string(file) {
-            let mut lines: Vec<LogLine> = content
-                .lines()
-                .filter_map(parse_log_line)
-                .collect();
+            let mut lines: Vec<LogLine> = content.lines().filter_map(parse_log_line).collect();
             let take = limit.saturating_sub(all_lines.len());
             lines.reverse();
             all_lines.extend(lines.into_iter().take(take));
@@ -1178,6 +1368,103 @@ async fn get_last_backup_info(app: AppHandle) -> Result<Option<i64>, String> {
         }
     }
     Ok(if max_ts > 0 { Some(max_ts) } else { None })
+}
+
+// ==================== COMMANDS: disk usage ====================
+#[tauri::command]
+async fn get_disk_usage() -> Result<Vec<DiskUsageRow>, String> {
+    let out = run_docker(&["system", "df", "--format", "{{json .}}"])?;
+    let mut rows = Vec::new();
+    for line in out.lines() {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let v: serde_json::Value = match serde_json::from_str(line) {
+            Ok(v) => v,
+            Err(_) => continue,
+        };
+        rows.push(DiskUsageRow {
+            kind: v.get("Type").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+            total_count: v
+                .get("TotalCount")
+                .and_then(|x| x.as_str())
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(0),
+            active: v
+                .get("Active")
+                .and_then(|x| x.as_str())
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(0),
+            size: v.get("Size").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+            reclaimable: v
+                .get("Reclaimable")
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .to_string(),
+        });
+    }
+    Ok(rows)
+}
+
+// ==================== COMMANDS: prune ====================
+#[tauri::command]
+async fn prune_dangling() -> Result<PruneResult, String> {
+    let out = run_docker(&["image", "prune", "-f"])?;
+    let reclaimed = out
+        .lines()
+        .find(|l| l.to_lowercase().contains("total reclaimed space"))
+        .and_then(|l| l.split(':').nth(1))
+        .map(|s| s.trim().to_string())
+        .unwrap_or_else(|| "0B".to_string());
+    Ok(PruneResult {
+        reclaimed,
+        output: out,
+    })
+}
+
+// ==================== COMMANDS: compose ====================
+#[tauri::command]
+async fn parse_compose_file(path: String) -> Result<Vec<String>, String> {
+    let content = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+    let doc: serde_yaml::Value = serde_yaml::from_str(&content).map_err(|e| e.to_string())?;
+    let mut images = Vec::new();
+    if let Some(services) = doc.get("services").and_then(|s| s.as_mapping()) {
+        for (_name, svc) in services {
+            if let Some(img) = svc.get("image").and_then(|i| i.as_str()) {
+                let s = img.trim().to_string();
+                if !s.is_empty() && !images.contains(&s) {
+                    images.push(s);
+                }
+            }
+        }
+    }
+    Ok(images)
+}
+
+// ==================== COMMANDS: profiles ====================
+#[tauri::command]
+async fn list_profiles(app: AppHandle) -> Result<Vec<Profile>, String> {
+    Ok(load_profiles(&app))
+}
+
+#[tauri::command]
+async fn save_profile(app: AppHandle, name: String, images: Vec<String>) -> Result<(), String> {
+    let mut profiles = load_profiles(&app);
+    profiles.retain(|p| p.name != name);
+    profiles.push(Profile {
+        name,
+        images,
+        created_at: chrono_now_iso(),
+    });
+    save_profiles_disk(&app, &profiles)
+}
+
+#[tauri::command]
+async fn delete_profile(app: AppHandle, name: String) -> Result<(), String> {
+    let mut profiles = load_profiles(&app);
+    profiles.retain(|p| p.name != name);
+    save_profiles_disk(&app, &profiles)
 }
 
 // ==================== TRAY ====================
@@ -1307,6 +1594,12 @@ pub fn run() {
             append_user_log,
             read_recent_logs,
             get_last_backup_info,
+            get_disk_usage,
+            prune_dangling,
+            parse_compose_file,
+            list_profiles,
+            save_profile,
+            delete_profile,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

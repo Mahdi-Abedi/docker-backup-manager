@@ -140,5 +140,53 @@
   "notifications": {
     "saveComplete": "ذخیره کامل شد",
     "loadComplete": "بارگذاری کامل شد"
+  },
+  "diskUsage": {
+    "title": "مصرف دیسک",
+    "kind": "نوع",
+    "total": "کل",
+    "active": "فعال",
+    "size": "حجم",
+    "reclaimable": "قابل آزادسازی",
+    "open": "نمایش مصرف دیسک",
+    "refresh": "بروزرسانی",
+    "close": "بستن"
+  },
+  "prune": {
+    "button": "پاک‌سازی ایمیج‌های بی‌تگ",
+    "confirm": "همه‌ی ایمیج‌های بی‌تگ (dangling) حذف شوند؟",
+    "done": "پاک‌سازی انجام شد. آزاد شد: {{size}}",
+    "failed": "پاک‌سازی شکست خورد: {{error}}"
+  },
+  "compose": {
+    "button": "از Compose",
+    "title": "ایمیج‌های Docker Compose",
+    "pickFile": "یک فایل docker-compose انتخاب کنید",
+    "selectAll": "انتخاب همه",
+    "selectNone": "هیچ‌کدام",
+    "empty": "ایمیجی در این فایل compose پیدا نشد",
+    "addSelection": "افزودن به انتخاب",
+    "saveThese": "ذخیره‌ی این ایمیج‌ها",
+    "close": "بستن",
+    "loaded": "{{count}} ایمیج از فایل compose استخراج شد"
+  },
+  "profiles": {
+    "button": "پروفایل‌ها",
+    "title": "پروفایل‌های بک‌آپ",
+    "empty": "هنوز پروفایلی ذخیره نشده",
+    "apply": "اعمال",
+    "delete": "حذف",
+    "newProfilePlaceholder": "نام پروفایل جدید...",
+    "saveCurrent": "ذخیره‌ی انتخاب فعلی به‌عنوان پروفایل",
+    "saved": "پروفایل '{{name}}' ذخیره شد",
+    "deleted": "پروفایل '{{name}}' حذف شد",
+    "applied": "پروفایل '{{name}}' اعمال شد ({{count}} ایمیج)",
+    "noSelection": "اول چند ایمیج انتخاب کنید",
+    "close": "بستن"
+  },
+  "checksum": {
+    "verified": "✓ Checksum تأیید شد",
+    "mismatch": "✗ Checksum مغایرت دارد",
+    "noChecksum": "Checksum ذخیره نشده"
   }
 }
