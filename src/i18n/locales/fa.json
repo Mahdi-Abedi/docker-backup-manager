@@ -188,5 +188,37 @@
     "verified": "✓ Checksum تأیید شد",
     "mismatch": "✗ Checksum مغایرت دارد",
     "noChecksum": "Checksum ذخیره نشده"
+  },
+  "manifest": {
+    "export": "خروجی Manifest",
+    "import": "ورود Manifest",
+    "exported": "Manifest خروجی گرفته شد",
+    "imported": "{{count}} ورودی جدید اضافه شد",
+    "empty": "Manifest خالی است"
+  },
+  "context": {
+    "warning": "⚠ به Docker context با نام '{{name}}' متصل هستید. بک‌آپ‌ها روی این context اعمال می‌شوند.",
+    "dismiss": "بستن"
+  },
+  "dashboard": {
+    "title": "داشبورد",
+    "open": "داشبورد",
+    "imagesCount": "ایمیج‌ها",
+    "imagesSize": "حجم کل ایمیج‌ها",
+    "backupsCount": "بک‌آپ‌ها",
+    "backupsSize": "حجم کل بک‌آپ‌ها",
+    "lastBackup": "آخرین بک‌آپ",
+    "autoBackup": "بک‌آپ خودکار",
+    "enabled": "فعال",
+    "disabled": "غیرفعال",
+    "intervalMin": "هر {{n}} دقیقه",
+    "context": "Docker context",
+    "diskFree": "قابل آزادسازی",
+    "refresh": "بروزرسانی",
+    "close": "بستن",
+    "never": "هرگز"
+  },
+  "settings": {
+    "autoBackupOnPull": "بک‌آپ خودکار ایمیج بعد از pull"
   }
 }

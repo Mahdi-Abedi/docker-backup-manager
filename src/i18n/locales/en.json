@@ -188,5 +188,37 @@
     "verified": "✓ Checksum verified",
     "mismatch": "✗ Checksum mismatch",
     "noChecksum": "No checksum stored"
+  },
+  "manifest": {
+    "export": "Export Manifest",
+    "import": "Import Manifest",
+    "exported": "Manifest exported",
+    "imported": "Imported {{count}} new entries",
+    "empty": "Manifest is empty"
+  },
+  "context": {
+    "warning": "⚠ You are connected to Docker context '{{name}}'. Backups will target this context.",
+    "dismiss": "Dismiss"
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "open": "Dashboard",
+    "imagesCount": "Images",
+    "imagesSize": "Total image size",
+    "backupsCount": "Backups",
+    "backupsSize": "Total backup size",
+    "lastBackup": "Last backup",
+    "autoBackup": "Auto backup",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "intervalMin": "every {{n}} min",
+    "context": "Docker context",
+    "diskFree": "Reclaimable",
+    "refresh": "Refresh",
+    "close": "Close",
+    "never": "Never"
+  },
+  "settings": {
+    "autoBackupOnPull": "Auto-backup images after pull"
   }
 }

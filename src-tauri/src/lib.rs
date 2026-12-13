@@ -140,6 +140,7 @@ pub struct Settings {
     pub stale_hours: u64,
     pub close_to_tray: bool,
     pub verify_checksums: bool,
+    pub auto_backup_on_pull: bool,
 }
 
 impl Default for Settings {
@@ -155,6 +156,7 @@ impl Default for Settings {
             stale_hours: 24,
             close_to_tray: true,
             verify_checksums: true,
+             auto_backup_on_pull: false,
         }
     }
 }
@@ -1170,8 +1172,13 @@ async fn import_settings(app: AppHandle, path: String) -> Result<Settings, Strin
 
 // ==================== COMMANDS: registry / compare / volumes ====================
 #[tauri::command]
-async fn pull_from_registry(image: String) -> Result<(), String> {
-    run_docker(&["pull", &image]).map(|_| ())
+async fn pull_from_registry(app: AppHandle, image: String) -> Result<(), String> {
+    run_docker(&["pull", &image]).map(|_| ())?;
+    let settings = load_settings(&app);
+    if settings.auto_backup_on_pull {
+        let _ = save_images_impl(&app, Some(vec![image])).await;
+    }
+    Ok(())
 }
 
 #[derive(Serialize, Clone)]
@@ -1467,6 +1474,37 @@ async fn delete_profile(app: AppHandle, name: String) -> Result<(), String> {
     save_profiles_disk(&app, &profiles)
 }
 
+// ==================== COMMANDS: manifest export/import ====================
+#[tauri::command]
+async fn export_backup_manifest(app: AppHandle, path: String) -> Result<(), String> {
+    let manifest = load_manifest(&app);
+    let json = serde_json::to_string_pretty(&manifest).map_err(|e| e.to_string())?;
+    std::fs::write(&path, json).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn import_backup_manifest(app: AppHandle, path: String) -> Result<usize, String> {
+    let content = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+    let imported: BackupManifest = serde_json::from_str(&content).map_err(|e| e.to_string())?;
+    let mut local = load_manifest(&app);
+    let mut added = 0;
+    for (fname, entry) in imported.entries {
+        if !local.entries.contains_key(&fname) {
+            local.entries.insert(fname, entry);
+            added += 1;
+        }
+    }
+    save_manifest_disk(&app, &local)?;
+    Ok(added)
+}
+
+// ==================== COMMANDS: docker context ====================
+#[tauri::command]
+async fn get_docker_context() -> Result<String, String> {
+    let out = run_docker(&["context", "show"])?;
+    Ok(out.trim().to_string())
+}
+
 // ==================== TRAY ====================
 fn create_tray(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let show = MenuItem::with_id(app, "show", "Show Window", true, None::<&str>)?;
@@ -1600,6 +1638,9 @@ pub fn run() {
             list_profiles,
             save_profile,
             delete_profile,
+            export_backup_manifest,
+            import_backup_manifest,
+            get_docker_context,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

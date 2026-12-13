@@ -7,13 +7,13 @@ import {open, save} from "@tauri-apps/plugin-dialog";
 import {getCurrentWebview} from "@tauri-apps/api/webview";
 import "./App.css";
 
+// ==================== INTERFACES ====================
 interface ImageInfo {
     repository: string;
     tag: string;
     id: string;
     size: string;
 }
-
 interface BackupFile {
     name: string;
     path: string;
@@ -34,6 +34,7 @@ interface Settings {
     stale_hours: number;
     close_to_tray: boolean;
     verify_checksums: boolean;
+    auto_backup_on_pull: boolean;
 }
 
 interface SaveProgress {
@@ -101,7 +102,6 @@ interface CompareResult {
     in_both: string[];
 }
 
-// Compose: نام خام + تطبیق با داکر محلی
 interface ComposeItem {
     name: string;
     dockerMatch: string | null;
@@ -145,7 +145,7 @@ type ImageSortField = "repository" | "tag" | "id" | "size";
 type BackupSortField = "image_name" | "name" | "size_mb" | "modified";
 type SortState<F> = { field: F; dir: "asc" | "desc" };
 
-// نام Compose → نام داکر محلی
+// ==================== HELPERS ====================
 function matchToLocal(name: string, dockerImages: ImageInfo[]): string | null {
     if (!name) return null;
     if (dockerImages.some((d) => `${d.repository}:${d.tag}` === name)) return name;
@@ -158,8 +158,11 @@ function matchToLocal(name: string, dockerImages: ImageInfo[]): string | null {
     return null;
 }
 
+// ==================== COMPONENT ====================
 function App() {
     const {t, i18n} = useTranslation();
+
+    // ---------- Core state ----------
     const [tab, setTab] = useState<Tab>("images");
     const [images, setImages] = useState<ImageInfo[]>([]);
     const [backups, setBackups] = useState<BackupFile[]>([]);
@@ -184,7 +187,7 @@ function App() {
     const [imageSort, setImageSort] = useState<SortState<ImageSortField>>({field: "repository", dir: "asc"});
     const [backupSort, setBackupSort] = useState<SortState<BackupSortField>>({field: "name", dir: "asc"});
 
-    // Phase C
+    // ---------- Phase C state ----------
     const [showDiskUsage, setShowDiskUsage] = useState(false);
     const [diskUsage, setDiskUsage] = useState<DiskUsageRow[]>([]);
     const [showCompose, setShowCompose] = useState(false);
@@ -195,15 +198,22 @@ function App() {
     const [newProfileName, setNewProfileName] = useState("");
     const [compareResult, setCompareResult] = useState<CompareResult | null>(null);
 
+    // ---------- Phase D state ----------
+    const [showDashboard, setShowDashboard] = useState(false);
+    const [dockerContext, setDockerContext] = useState<string>("");
+    const [contextBannerDismissed, setContextBannerDismissed] = useState(false);
+
     const toastIdRef = useRef(0);
     const searchRef = useRef<HTMLInputElement>(null);
 
+    // ==================== TOAST ====================
     const showToast = useCallback((kind: Toast["kind"], message: string, duration = 3500) => {
         const id = ++toastIdRef.current;
         setToasts((prev) => [...prev, {id, kind, message}]);
         setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), duration);
     }, []);
 
+    // ==================== i18n / theme ====================
     useEffect(() => {
         const dir = isRTL(i18n.language) ? "rtl" : "ltr";
         document.documentElement.setAttribute("dir", dir);
@@ -215,6 +225,7 @@ function App() {
         localStorage.setItem("dbm-theme", darkMode ? "dark" : "light");
     }, [darkMode]);
 
+    // ==================== LOG ====================
     const addLog = useCallback((kind: LogKind, text: string) => {
         const time = new Date().toLocaleTimeString("en-GB", {hour12: false});
         setLogs((prev) => [...prev, {time, kind, text}].slice(-500));
@@ -230,13 +241,13 @@ function App() {
         return msg;
     }, [t]);
 
+    // ==================== DATA LOADERS ====================
     const loadImages = async () => {
         setLoading(true);
         setError(null);
         try {
             const imgs = await invoke<ImageInfo[]>("list_images");
             setImages(imgs);
-            // پاکسازی انتخاب‌های نامعتبر (تصاویری که دیگر وجود ندارند)
             const validKeys = new Set(imgs.map((i) => `${i.repository}:${i.tag}`));
             setSelectedImages((prev) => {
                 const n = new Set<string>();
@@ -299,14 +310,27 @@ function App() {
         }
     };
 
-    const refreshAll = async () => {
-        await Promise.all([loadImages(), loadBackups(), loadVolumes()]);
+    // Phase D: load docker context
+    const loadDockerContext = async () => {
+        try {
+            const ctx = await invoke<string>("get_docker_context");
+            setDockerContext(ctx);
+        } catch (e) { /* ignore */
+        }
     };
 
+    const refreshAll = async () => {
+        await Promise.all([loadImages(), loadBackups(), loadVolumes()]);
+        loadDockerContext();
+    };
+
+    // ==================== INITIAL LOAD ====================
     useEffect(() => {
         refreshAll();
         loadSettingsFn();
         loadRecentLogs();
+        loadDockerContext();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     useEffect(() => {
@@ -319,7 +343,7 @@ function App() {
         return () => clearInterval(id);
     }, []);
 
-    // Listeners
+    // ==================== EVENT LISTENERS ====================
     useEffect(() => {
         let un: UnlistenFn | undefined;
         let cancelled = false;
@@ -430,7 +454,7 @@ function App() {
         };
     }, [addLog, showToast]);
 
-    // Actions
+    // ==================== SAVE / LOAD ====================
     const runSaveAll = async (imagesList: string[] | null) => {
         setBusyOp("save");
         setProgress({current: 0, total: imagesList?.length ?? images.length});
@@ -467,7 +491,6 @@ function App() {
     const previewSave = async (imagesList: string[] | null) => {
         try {
             const items = await invoke<PreviewItem[]>("preview_save", {images: imagesList});
-            // همیشه مودال را نمایش بده — حتی اگر همه "skip" باشند
             setPreviewState({
                 title: t("preview.saveTitle"),
                 items,
@@ -596,6 +619,7 @@ function App() {
         }
     };
 
+    // ==================== SETTINGS ====================
     const saveSettingsFn = async () => {
         if (!settingsDraft) return;
         try {
@@ -650,6 +674,7 @@ function App() {
         }
     };
 
+    // ==================== REGISTRY / COMPARE / VOLUME ====================
     const pullImage = async () => {
         if (busyOp) return;
         const name = window.prompt(t("registry.prompt"));
@@ -659,8 +684,10 @@ function App() {
         try {
             await invoke("pull_from_registry", {image: name});
             addLog("success", `✓ Pulled ${name}`);
-            showToast("success", `Pulled ${name}. Refresh and save to backup if needed.`, 5000);
+            showToast("success", `Pulled ${name}.`, 4000);
             await loadImages();
+            // Phase D: if auto_backup_on_pull is on, the backend handles it — refresh backups too
+            if (settings?.auto_backup_on_pull) await loadBackups();
         } catch (e) {
             const msg = String(e).split("\n")[0];
             addLog("error", msg);
@@ -720,7 +747,7 @@ function App() {
         }
     };
 
-    // Disk Usage
+    // ==================== PHASE C: DISK USAGE ====================
     const openDiskUsage = async () => {
         try {
             const rows = await invoke<DiskUsageRow[]>("get_disk_usage");
@@ -739,7 +766,7 @@ function App() {
         }
     };
 
-    // Prune
+    // ==================== PHASE C: PRUNE ====================
     const runPrune = () => {
         if (busyOp) return;
         setConfirmState({
@@ -763,7 +790,7 @@ function App() {
         });
     };
 
-    // Compose
+    // ==================== PHASE C: COMPOSE ====================
     const openCompose = async () => {
         const path = await open({
             multiple: false,
@@ -777,7 +804,6 @@ function App() {
                 dockerMatch: matchToLocal(n, images),
             }));
             setComposeImages(items);
-            // پیش‌فرض: همه انتخاب (چه موجود، چه ناموجود) — کاربر می‌تواند تغییر دهد
             setComposeSelected(new Set(items.map((i) => i.name)));
             setShowCompose(true);
             if (items.length === 0) showToast("warn", t("compose.empty"));
@@ -815,7 +841,7 @@ function App() {
         await runSaveAll(valid);
     };
 
-    // Profiles
+    // ==================== PHASE C: PROFILES ====================
     const openProfiles = async () => {
         try {
             setProfiles(await invoke<Profile[]>("list_profiles"));
@@ -827,7 +853,6 @@ function App() {
     };
 
     const applyProfile = (profile: Profile) => {
-        // فیلتر به تصاویر موجود
         const validKeys = new Set(images.map((i) => `${i.repository}:${i.tag}`));
         const clean = profile.images.filter((k) => validKeys.has(k));
         setSelectedImages(new Set(clean));
@@ -863,7 +888,55 @@ function App() {
         }
     };
 
-    // Keyboard
+    // ==================== PHASE D: MANIFEST / DASHBOARD ====================
+    const exportManifestFn = async () => {
+        const path = await save({
+            defaultPath: "dbm-manifest.json",
+            filters: [{name: "JSON", extensions: ["json"]}],
+        });
+        if (path && typeof path === "string") {
+            try {
+                await invoke("export_backup_manifest", {path});
+                addLog("success", t("manifest.exported"));
+                showToast("success", t("manifest.exported"));
+            } catch (e) {
+                const msg = String(e).split("\n")[0];
+                addLog("error", msg);
+                showToast("error", msg);
+            }
+        }
+    };
+
+    const importManifestFn = async () => {
+        const path = await open({
+            multiple: false,
+            filters: [{name: "JSON", extensions: ["json"]}],
+        });
+        if (path && typeof path === "string") {
+            try {
+                const count = await invoke<number>("import_backup_manifest", {path});
+                addLog("success", t("manifest.imported", {count}));
+                showToast("success", t("manifest.imported", {count}));
+                await loadBackups();
+            } catch (e) {
+                const msg = String(e).split("\n")[0];
+                addLog("error", msg);
+                showToast("error", msg);
+            }
+        }
+    };
+
+    const openDashboard = async () => {
+        // بارگذاری اطلاعات تازه هنگام باز شدن داشبورد
+        try {
+            setDiskUsage(await invoke<DiskUsageRow[]>("get_disk_usage"));
+        } catch {
+        }
+        loadDockerContext();
+        setShowDashboard(true);
+    };
+
+    // ==================== KEYBOARD ====================
     useEffect(() => {
         const handler = (e: KeyboardEvent) => {
             const target = e.target as HTMLElement;
@@ -878,6 +951,7 @@ function App() {
                 setShowCompose(false);
                 setShowProfiles(false);
                 setCompareResult(null);
+                setShowDashboard(false);
                 return;
             }
             if (inInput) return;
@@ -924,7 +998,7 @@ function App() {
         };
     }, [ctxMenu]);
 
-    // Sorting / filtering
+    // ==================== SORT / FILTER ====================
     const sortToggle = <F, >(current: SortState<F>, field: F): SortState<F> =>
         current.field === field ? {field, dir: current.dir === "asc" ? "desc" : "asc"} : {field, dir: "asc"};
 
@@ -1026,6 +1100,7 @@ function App() {
     const composeSelectedValid = composeImages.filter((i) => composeSelected.has(i.name) && i.dockerMatch).length;
     const composeSelectedTotal = composeSelected.size;
 
+    // ==================== RENDER ====================
     return (
         <div className="app">
             <header className="app-header">
@@ -1039,6 +1114,7 @@ function App() {
                     <button className="theme-btn" onClick={() => setDarkMode((d) => !d)}>
                         {darkMode ? t("theme.light") : t("theme.dark")}
                     </button>
+                    <button onClick={openDashboard} title={t("dashboard.open")}>🏠</button>
                     <button onClick={openDiskUsage} title={t("diskUsage.open")}>📊</button>
                     <button onClick={() => {
                         setShowSettings(true);
@@ -1049,6 +1125,14 @@ function App() {
                     </button>
                 </div>
             </header>
+
+            {/* Phase D: context warning banner */}
+            {dockerContext && dockerContext !== "default" && dockerContext !== "desktop-linux" && !contextBannerDismissed && (
+                <div className="context-banner">
+                    <span>{t("context.warning", {name: dockerContext})}</span>
+                    <button className="context-dismiss" onClick={() => setContextBannerDismissed(true)}>✕</button>
+                </div>
+            )}
 
             <div className="tabs">
                 <button className={tab === "images" ? "tab active" : "tab"} onClick={() => {
@@ -1380,7 +1464,7 @@ function App() {
                     <span className="sel-info">{t("status.selected", {count: selectedBackups.size})}</span>}
             </footer>
 
-            {/* Settings Modal */}
+            {/* ==================== SETTINGS MODAL ==================== */}
             {showSettings && settingsDraft && (
                 <div className="modal-overlay" onClick={() => setShowSettings(false)}>
                     <div className="modal modal-settings" onClick={(e) => e.stopPropagation()}>
@@ -1412,6 +1496,14 @@ function App() {
                                        })} dir="ltr"/>
                             </div>
                         )}
+                        <div className="form-group">
+                            <label><input type="checkbox" checked={settingsDraft.auto_backup_on_pull}
+                                          onChange={(e) => setSettingsDraft({
+                                              ...settingsDraft,
+                                              auto_backup_on_pull: e.target.checked
+                                          })}/>{" "}
+                                {t("settings.autoBackupOnPull")}</label>
+                        </div>
                         <div className="form-group">
                             <label><input type="checkbox" checked={settingsDraft.compress_backups}
                                           onChange={(e) => setSettingsDraft({
@@ -1481,7 +1573,7 @@ function App() {
                 </div>
             )}
 
-            {/* Confirm Modal */}
+            {/* ==================== CONFIRM MODAL ==================== */}
             {confirmState && (
                 <div className="modal-overlay" onClick={() => setConfirmState(null)}>
                     <div className="modal modal-confirm" onClick={(e) => e.stopPropagation()}>
@@ -1501,7 +1593,7 @@ function App() {
                 </div>
             )}
 
-            {/* Preview Modal */}
+            {/* ==================== PREVIEW MODAL ==================== */}
             {previewState && (
                 <div className="modal-overlay" onClick={() => setPreviewState(null)}>
                     <div className="modal modal-preview" onClick={(e) => e.stopPropagation()}>
@@ -1541,7 +1633,7 @@ function App() {
                 </div>
             )}
 
-            {/* Disk Usage Modal */}
+            {/* ==================== DISK USAGE MODAL ==================== */}
             {showDiskUsage && (
                 <div className="modal-overlay" onClick={() => setShowDiskUsage(false)}>
                     <div className="modal modal-disk" onClick={(e) => e.stopPropagation()}>
@@ -1581,7 +1673,7 @@ function App() {
                 </div>
             )}
 
-            {/* Compose Modal - FIXED */}
+            {/* ==================== COMPOSE MODAL ==================== */}
             {showCompose && (
                 <div className="modal-overlay" onClick={() => setShowCompose(false)}>
                     <div className="modal modal-compose" onClick={(e) => e.stopPropagation()}>
@@ -1591,23 +1683,19 @@ function App() {
                         ) : (
                             <>
                                 <div className="compose-stats">
-                                    {composeImages.length} image(s) in file —{" "}
-                                    <strong>{composeAvailable}</strong> available locally
+                                    {composeImages.length} image(s) in file
+                                    — <strong>{composeAvailable}</strong> available locally
                                 </div>
                                 <div className="preview-list">
                                     {composeImages.map((item) => (
                                         <label key={item.name}
                                                className={`preview-item ${item.dockerMatch ? "compose-item-ok" : "compose-item-missing"}`}
                                                style={{cursor: "pointer"}}>
-                                            <input
-                                                type="checkbox"
-                                                checked={composeSelected.has(item.name)}
-                                                onChange={() => toggleCompose(item.name)}
-                                            />
+                                            <input type="checkbox" checked={composeSelected.has(item.name)}
+                                                   onChange={() => toggleCompose(item.name)}/>
                                             <span className="preview-name">{item.name}</span>
-                                            <span className="compose-status">
-                        {item.dockerMatch ? "✓ local" : "✗ not pulled"}
-                      </span>
+                                            <span
+                                                className="compose-status">{item.dockerMatch ? "✓ local" : "✗ not pulled"}</span>
                                         </label>
                                     ))}
                                 </div>
@@ -1615,28 +1703,19 @@ function App() {
                         )}
                         <div className="compose-footer">
                             <div className="compose-btn-group">
-                                <button onClick={() => setComposeSelected(new Set(composeImages.map((i) => i.name)))}>
-                                    {t("compose.selectAll")}
-                                </button>
-                                <button onClick={() => setComposeSelected(new Set())}>
-                                    {t("compose.selectNone")}
-                                </button>
+                                <button
+                                    onClick={() => setComposeSelected(new Set(composeImages.map((i) => i.name)))}>{t("compose.selectAll")}</button>
+                                <button onClick={() => setComposeSelected(new Set())}>{t("compose.selectNone")}</button>
                             </div>
                             <div className="spacer"/>
                             <div className="compose-btn-group">
                                 <button onClick={() => setShowCompose(false)}>{t("compose.close")}</button>
-                                <button
-                                    onClick={composeAddSelection}
-                                    disabled={composeSelectedValid === 0}
-                                    title={`${composeSelectedValid} of ${composeSelectedTotal} selected images are available`}
-                                >
+                                <button onClick={composeAddSelection} disabled={composeSelectedValid === 0}
+                                        title={`${composeSelectedValid} of ${composeSelectedTotal} selected images are available`}>
                                     ➕ {t("compose.addSelection")} ({composeSelectedValid})
                                 </button>
-                                <button
-                                    className="btn-primary"
-                                    onClick={composeSaveThese}
-                                    disabled={composeSelectedValid === 0}
-                                >
+                                <button className="btn-primary" onClick={composeSaveThese}
+                                        disabled={composeSelectedValid === 0}>
                                     💾 {t("compose.saveThese")} ({composeSelectedValid})
                                 </button>
                             </div>
@@ -1645,7 +1724,7 @@ function App() {
                 </div>
             )}
 
-            {/* Profiles Modal */}
+            {/* ==================== PROFILES MODAL ==================== */}
             {showProfiles && (
                 <div className="modal-overlay" onClick={() => setShowProfiles(false)}>
                     <div className="modal modal-profiles" onClick={(e) => e.stopPropagation()}>
@@ -1668,13 +1747,9 @@ function App() {
                             </div>
                         )}
                         <div className="profile-new">
-                            <input
-                                className="text-input"
-                                placeholder={t("profiles.newProfilePlaceholder")}
-                                value={newProfileName}
-                                onChange={(e) => setNewProfileName(e.target.value)}
-                                style={{flex: 1}}
-                            />
+                            <input className="text-input" placeholder={t("profiles.newProfilePlaceholder")}
+                                   value={newProfileName} onChange={(e) => setNewProfileName(e.target.value)}
+                                   style={{flex: 1}}/>
                             <button className="btn-primary" onClick={saveCurrentAsProfile}
                                     disabled={!newProfileName.trim()}>
                                 {t("profiles.saveCurrent")}
@@ -1688,38 +1763,34 @@ function App() {
                 </div>
             )}
 
-            {/* Compare Result Modal - NEW */}
+            {/* ==================== COMPARE MODAL ==================== */}
             {compareResult && (
                 <div className="modal-overlay" onClick={() => setCompareResult(null)}>
                     <div className="modal modal-compare" onClick={(e) => e.stopPropagation()}>
                         <h2>🔍 Compare Result</h2>
                         <div className="compare-section">
-                            <h3 className="compare-missing-title">
-                                ✗ Missing locally ({compareResult.missing_local.length})
-                            </h3>
+                            <h3 className="compare-missing-title">✗ Missing locally
+                                ({compareResult.missing_local.length})</h3>
                             {compareResult.missing_local.length === 0 ? (
                                 <div className="compare-empty">None — you have all remote images</div>
                             ) : (
                                 <div className="compare-list">
                                     {compareResult.missing_local.map((m) => (
-                                        <div key={m} className="compare-item missing">
-                                            <span>✗</span> <code>{m}</code>
+                                        <div key={m} className="compare-item missing"><span>✗</span> <code>{m}</code>
                                         </div>
                                     ))}
                                 </div>
                             )}
                         </div>
                         <div className="compare-section">
-                            <h3 className="compare-extra-title">
-                                ➕ Extra locally ({compareResult.extra_local.length})
-                            </h3>
+                            <h3 className="compare-extra-title">➕ Extra locally
+                                ({compareResult.extra_local.length})</h3>
                             {compareResult.extra_local.length === 0 ? (
                                 <div className="compare-empty">None — local matches remote</div>
                             ) : (
                                 <div className="compare-list">
                                     {compareResult.extra_local.slice(0, 100).map((e) => (
-                                        <div key={e} className="compare-item extra">
-                                            <span>➕</span> <code>{e}</code>
+                                        <div key={e} className="compare-item extra"><span>➕</span> <code>{e}</code>
                                         </div>
                                     ))}
                                     {compareResult.extra_local.length > 100 && (
@@ -1730,9 +1801,7 @@ function App() {
                             )}
                         </div>
                         <div className="compare-section">
-                            <h3 className="compare-common-title">
-                                ✓ In both ({compareResult.in_both.length})
-                            </h3>
+                            <h3 className="compare-common-title">✓ In both ({compareResult.in_both.length})</h3>
                         </div>
                         <div className="modal-actions">
                             <span style={{flex: 1}}/>
@@ -1741,6 +1810,87 @@ function App() {
                     </div>
                 </div>
             )}
+
+            {/* ==================== DASHBOARD MODAL (Phase D) ==================== */}
+            {showDashboard && (() => {
+                const totalImageBytes = images.reduce((s, img) => s + parseSize(img.size), 0);
+                const totalImageMB = totalImageBytes / (1024 * 1024);
+                const reclaimableSum = diskUsage.reduce((s, r) => {
+                    const m = r.reclaimable.match(/([\d.]+)\s*([A-Z]+)/i);
+                    if (!m) return s;
+                    const v = parseFloat(m[1]);
+                    const u = m[2].toUpperCase();
+                    const mult: Record<string, number> = {B: 1, KB: 1024, MB: 1024 ** 2, GB: 1024 ** 3, TB: 1024 ** 4};
+                    return s + v * (mult[u] || 0);
+                }, 0);
+                const reclaimableMB = reclaimableSum / (1024 * 1024);
+                const fmt = (mb: number) => mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb.toFixed(1)} MB`;
+                const isCustomContext = dockerContext && dockerContext !== "default" && dockerContext !== "desktop-linux";
+                return (
+                    <div className="modal-overlay" onClick={() => setShowDashboard(false)}>
+                        <div className="modal modal-dashboard" onClick={(e) => e.stopPropagation()}>
+                            <h2>🏠 {t("dashboard.title")}</h2>
+                            <div className="dash-grid">
+                                <div className="dash-card">
+                                    <div className="dash-label">🐳 {t("dashboard.imagesCount")}</div>
+                                    <div className="dash-value">{images.length}</div>
+                                    <div className="dash-sub">{t("dashboard.imagesSize")}: {fmt(totalImageMB)}</div>
+                                </div>
+                                <div className="dash-card">
+                                    <div className="dash-label">📁 {t("dashboard.backupsCount")}</div>
+                                    <div className="dash-value">{backups.length}</div>
+                                    <div className="dash-sub">{t("dashboard.backupsSize")}: {fmt(totalBackupMB)}</div>
+                                </div>
+                                <div className="dash-card">
+                                    <div className="dash-label">🕒 {t("dashboard.lastBackup")}</div>
+                                    <div
+                                        className="dash-value">{lastBackupTs > 0 ? formatRelative(lastBackupTs) : t("dashboard.never")}</div>
+                                    <div className={isStale ? "dash-sub stale-warning" : "dash-sub"}>
+                                        {settings?.stale_hours ? `stale > ${settings.stale_hours}h` : ""}
+                                    </div>
+                                </div>
+                                <div className="dash-card">
+                                    <div className="dash-label">⏰ {t("dashboard.autoBackup")}</div>
+                                    <div className="dash-value">
+                                        {settings?.auto_backup_enabled ? t("dashboard.enabled") : t("dashboard.disabled")}
+                                    </div>
+                                    <div className="dash-sub">
+                                        {settings?.auto_backup_enabled
+                                            ? t("dashboard.intervalMin", {n: settings.auto_backup_interval_minutes})
+                                            : "—"}
+                                    </div>
+                                </div>
+                                <div className="dash-card">
+                                    <div className="dash-label">🔌 {t("dashboard.context")}</div>
+                                    <div className="dash-value ltr-cell"
+                                         style={{fontSize: 16}}>{dockerContext || "—"}</div>
+                                    <div className={isCustomContext ? "dash-sub stale-warning" : "dash-sub"}>
+                                        {isCustomContext ? "⚠ custom" : "✓ local"}
+                                    </div>
+                                </div>
+                                <div className="dash-card">
+                                    <div className="dash-label">💾 {t("dashboard.diskFree")}</div>
+                                    <div className="dash-value">{fmt(reclaimableMB)}</div>
+                                    <div className="dash-sub">docker system df</div>
+                                </div>
+                            </div>
+                            <div className="modal-actions">
+                                <button onClick={async () => {
+                                    try {
+                                        setDiskUsage(await invoke<DiskUsageRow[]>("get_disk_usage"));
+                                    } catch {
+                                    }
+                                    loadDockerContext();
+                                }}>🔄 {t("dashboard.refresh")}</button>
+                                <button onClick={exportManifestFn}>📤 {t("manifest.export")}</button>
+                                <button onClick={importManifestFn}>📥 {t("manifest.import")}</button>
+                                <span style={{flex: 1}}/>
+                                <button onClick={() => setShowDashboard(false)}>{t("dashboard.close")}</button>
+                            </div>
+                        </div>
+                    </div>
+                );
+            })()}
 
             {renderContextMenu()}
 
