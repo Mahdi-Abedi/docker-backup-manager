@@ -1457,3 +1457,403 @@ body {
 .context-menu-item.danger:hover {
     background: var(--error-bg);
 }
+
+/* ===================== SESSION 2 ADDITIONS ===================== */
+
+/* Settings tab dirty dot */
+.tab-dirty-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--warn);
+    margin-inline-start: 4px;
+    display: inline-block;
+}
+
+/* ===================== SETTINGS PAGE ===================== */
+.settings-page {
+    height: 100%;
+    overflow-y: auto;
+    padding: var(--sp-5) var(--sp-4);
+}
+
+.settings-inner {
+    max-width: 780px;
+    margin: 0 auto;
+}
+
+.settings-header {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    font-size: var(--fs-xl);
+    font-weight: 600;
+    margin: 0 0 var(--sp-5) 0;
+    color: var(--fg);
+}
+
+.settings-section {
+    margin-bottom: var(--sp-5);
+}
+
+.settings-section h3 {
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--fg-muted);
+    margin: 0 0 var(--sp-2) 0;
+    padding-inline-start: 4px;
+}
+
+.settings-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-4);
+    padding: 12px 16px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    margin-bottom: var(--sp-2);
+    transition: background 0.15s;
+}
+
+.settings-row:hover {
+    background: var(--bg-subtle);
+}
+
+.settings-row.settings-subrow {
+    margin-inline-start: 24px;
+    background: transparent;
+    border-style: dashed;
+}
+
+.settings-label {
+    flex: 1;
+    min-width: 0;
+}
+
+.settings-label-title {
+    font-size: var(--fs-md);
+    font-weight: 500;
+    color: var(--fg);
+    margin-bottom: 2px;
+}
+
+.settings-label-desc {
+    font-size: var(--fs-xs);
+    color: var(--fg-muted);
+    line-height: 1.5;
+}
+
+.settings-control {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.settings-actions {
+    display: flex;
+    gap: var(--sp-2);
+    align-items: center;
+    flex-wrap: wrap;
+    padding: var(--sp-3) 0;
+    margin-top: var(--sp-4);
+    border-top: 1px solid var(--border);
+}
+
+.unsaved-badge {
+    font-size: var(--fs-xs);
+    color: var(--warn);
+    font-weight: 500;
+    margin-inline-end: 8px;
+}
+
+/* Toggle switch */
+.toggle {
+    position: relative;
+    flex-shrink: 0;
+    width: 38px;
+    height: 22px;
+    background: var(--border-strong);
+    border: none;
+    border-radius: 11px;
+    cursor: pointer;
+    padding: 0;
+    transition: background 0.2s;
+}
+
+.toggle.on {
+    background: var(--accent);
+}
+
+.toggle::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    inset-inline-start: 3px;
+    width: 16px;
+    height: 16px;
+    background: white;
+    border-radius: 50%;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    transition: inset-inline-start 0.2s;
+}
+
+.toggle.on::after {
+    inset-inline-start: calc(100% - 19px);
+}
+
+/* ===================== ACTIVITY DRAWER ===================== */
+.activity-drawer {
+    background: var(--bg);
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    height: 34px;
+    flex-shrink: 0;
+    overflow: hidden;
+    transition: height 0.22s ease;
+}
+
+.activity-drawer.open {
+    height: 260px;
+}
+
+.activity-header {
+    height: 34px;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    user-select: none;
+    background: transparent;
+    border: none;
+    font-size: var(--fs-xs);
+    font-weight: 500;
+    color: var(--fg-muted);
+    width: 100%;
+    font-family: inherit;
+    flex-shrink: 0;
+    text-align: start;
+}
+
+.activity-header:hover {
+    background: var(--bg-subtle);
+}
+
+.activity-title {
+    font-weight: 600;
+    color: var(--fg);
+}
+
+.activity-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    background: var(--accent);
+    color: white;
+    border-radius: 9px;
+    font-size: 10px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.activity-count {
+    font-size: var(--fs-xs);
+    color: var(--fg-muted);
+}
+
+.activity-clear {
+    padding: 2px 8px;
+    border-radius: var(--r-sm);
+    color: var(--fg-muted);
+    font-size: var(--fs-xs);
+    cursor: pointer;
+}
+
+.activity-clear:hover {
+    background: var(--bg-subtle);
+    color: var(--error);
+}
+
+.activity-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 12px;
+    background: var(--log-bg);
+    font-family: "Cascadia Code", "SF Mono", Consolas, monospace;
+    font-size: 11.5px;
+    line-height: 1.7;
+    min-height: 0;
+}
+
+/* ===================== EMPTY STATE ===================== */
+.empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: var(--sp-6) var(--sp-4);
+    text-align: center;
+    color: var(--fg-muted);
+}
+
+.empty-icon {
+    color: var(--fg-muted);
+    opacity: 0.4;
+    margin-bottom: var(--sp-3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.empty-title {
+    font-size: var(--fs-base);
+    font-weight: 500;
+    color: var(--fg);
+    margin-bottom: 4px;
+}
+
+.empty-hint {
+    font-size: var(--fs-sm);
+    color: var(--fg-muted);
+    max-width: 400px;
+    line-height: 1.5;
+}
+
+/* ===================== COMMAND PALETTE ===================== */
+.cmd-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.4);
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding-top: 15vh;
+    z-index: 3000;
+    animation: fade-in 0.12s ease-out;
+}
+
+.cmd-modal {
+    width: 560px;
+    max-width: 90vw;
+    max-height: 60vh;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    box-shadow: var(--shadow-lg);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    animation: cmd-in 0.18s ease-out;
+}
+
+@keyframes cmd-in {
+    from {
+        opacity: 0;
+        transform: scale(0.96) translateY(-8px);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+}
+
+.cmd-search {
+    display: flex;
+    align-items: center;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    gap: 10px;
+}
+
+.cmd-search-icon {
+    color: var(--fg-muted);
+    flex-shrink: 0;
+}
+
+.cmd-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--fg);
+    font-size: var(--fs-base);
+    font-family: inherit;
+    padding: 0;
+}
+
+.cmd-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 6px;
+}
+
+.cmd-item {
+    width: 100%;
+    padding: 10px 12px;
+    border: none;
+    background: transparent;
+    border-radius: var(--r-sm);
+    cursor: pointer;
+    font-size: var(--fs-md);
+    font-family: inherit;
+    color: var(--fg);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-align: start;
+}
+
+.cmd-item:hover:not(.disabled),
+.cmd-item.selected:not(.disabled) {
+    background: var(--accent-soft);
+    color: var(--accent);
+}
+
+.cmd-item.disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.cmd-item-icon {
+    flex-shrink: 0;
+    color: var(--fg-muted);
+}
+
+.cmd-item.selected:not(.disabled) .cmd-item-icon {
+    color: var(--accent);
+}
+
+.cmd-empty {
+    padding: 32px;
+    text-align: center;
+    color: var(--fg-muted);
+    font-style: italic;
+}
+
+.cmd-hint {
+    padding: 8px 16px;
+    border-top: 1px solid var(--border);
+    font-size: var(--fs-xs);
+    color: var(--fg-muted);
+    text-align: center;
+}
+
+.kbd-hint {
+    margin-inline-start: auto;
+    padding: 2px 6px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-size: 10px;
+    font-family: "Cascadia Code", Consolas, monospace;
+    color: var(--fg-muted);
+}

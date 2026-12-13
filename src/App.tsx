@@ -1,3 +1,4 @@
+import type {ReactNode} from "react";
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {invoke} from "@tauri-apps/api/core";
 import {listen, UnlistenFn} from "@tauri-apps/api/event";
@@ -8,6 +9,7 @@ import {getCurrentWebview} from "@tauri-apps/api/webview";
 import {
     AlertTriangle,
     ChevronDown,
+    ChevronUp,
     CloudDownload,
     Download,
     Eraser,
@@ -21,11 +23,14 @@ import {
     LayoutDashboard,
     Moon,
     MoreVertical,
+    Package,
     RefreshCw,
     Save,
     Search,
-    Settings,
+    SearchX,
+    Settings as SettingsIcon,
     Sun,
+    Terminal,
     Trash2,
     X,
 } from "lucide-react";
@@ -139,7 +144,8 @@ interface LogEntry {
     kind: LogKind;
     text: string;
 }
-type Tab = "images" | "backups" | "volumes";
+
+type Tab = "images" | "backups" | "volumes" | "settings";
 type BusyOp = "save" | "load" | "volume" | "pull" | "compare" | "prune" | null;
 
 interface Toast {
@@ -168,7 +174,16 @@ interface ContextMenuState {
 
 type ImageSortField = "repository" | "tag" | "id" | "size";
 type BackupSortField = "image_name" | "name" | "size_mb" | "modified";
-type SortState<F> = { field: F; dir: "asc" | "desc" };
+type SortState<F> = { field: F; dir: "asc" | "desc"; };
+
+interface CmdItem {
+    id: string;
+    label: string;
+    icon: React.ComponentType<{ size?: number; className?: string }>;
+    action: () => void;
+    keywords: string;
+    disabled?: boolean;
+}
 
 // ==================== HELPERS ====================
 function matchToLocal(name: string, dockerImages: ImageInfo[]): string | null {
@@ -183,10 +198,43 @@ function matchToLocal(name: string, dockerImages: ImageInfo[]): string | null {
     return null;
 }
 
+function EmptyState({iconNode, title, hint, actionLabel, onAction}: {
+    iconNode: ReactNode;
+    title: string;
+    hint?: string;
+    actionLabel?: string;
+    onAction?: () => void;
+}) {
+    return (
+        <div className="empty-state">
+            <div className="empty-icon">{iconNode}</div>
+            <div className="empty-title">{title}</div>
+            {hint && <div className="empty-hint">{hint}</div>}
+            {actionLabel && onAction && (
+                <button className="btn btn-primary" onClick={onAction} style={{marginTop: 8}}>
+                    {actionLabel}
+                </button>
+            )}
+        </div>
+    );
+}
+
+function Toggle({value, onChange}: { value: boolean; onChange: (v: boolean) => void }) {
+    return (
+        <button
+            type="button"
+            className={`toggle ${value ? "on" : ""}`}
+            onClick={() => onChange(!value)}
+            role="switch"
+            aria-checked={value}
+        />
+    );
+}
+
 function App() {
     const {t, i18n} = useTranslation();
 
-    // Core state
+    // Core
     const [tab, setTab] = useState<Tab>("images");
     const [images, setImages] = useState<ImageInfo[]>([]);
     const [backups, setBackups] = useState<BackupFile[]>([]);
@@ -201,7 +249,6 @@ function App() {
     const [searchQuery, setSearchQuery] = useState("");
     const [darkMode, setDarkMode] = useState<boolean>(() => localStorage.getItem("dbm-theme") === "dark");
     const [settings, setSettings] = useState<Settings | null>(null);
-    const [showSettings, setShowSettings] = useState(false);
     const [settingsDraft, setSettingsDraft] = useState<Settings | null>(null);
     const [toasts, setToasts] = useState<Toast[]>([]);
     const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
@@ -227,9 +274,22 @@ function App() {
     const [dockerContext, setDockerContext] = useState<string>("");
     const [contextBannerDismissed, setContextBannerDismissed] = useState(false);
 
-    // Session 1: dropdown menus
+    // Menus
     const [showMainMenu, setShowMainMenu] = useState(false);
     const [showActionsMenu, setShowActionsMenu] = useState(false);
+
+    // Session 2: Activity drawer
+    const [logDrawerOpen, setLogDrawerOpen] = useState(false);
+    const [newLogCount, setNewLogCount] = useState(0);
+    const logDrawerOpenRef = useRef(false);
+    useEffect(() => {
+        logDrawerOpenRef.current = logDrawerOpen;
+    }, [logDrawerOpen]);
+
+    // Session 2: Command palette
+    const [showCommandPalette, setShowCommandPalette] = useState(false);
+    const [commandQuery, setCommandQuery] = useState("");
+    const [commandIndex, setCommandIndex] = useState(0);
 
     const toastIdRef = useRef(0);
     const searchRef = useRef<HTMLInputElement>(null);
@@ -260,6 +320,9 @@ function App() {
         const fileKind = kind === "success" ? "info" : kind;
         invoke("append_user_log", {kind: fileKind, message: text}).catch(() => {
         });
+        if (!logDrawerOpenRef.current) {
+            setNewLogCount((c) => c + 1);
+        }
     }, []);
 
     const translateError = useCallback((msg: string): string => {
@@ -269,7 +332,7 @@ function App() {
         return msg;
     }, [t]);
 
-    // ==================== DATA LOADERS ====================
+    // ==================== LOADERS ====================
     const loadImages = async () => {
         setLoading(true);
         setError(null);
@@ -368,7 +431,7 @@ function App() {
         return () => clearInterval(id);
     }, []);
 
-    // ==================== EVENT LISTENERS ====================
+    // ==================== LISTENERS ====================
     useEffect(() => {
         let un: UnlistenFn | undefined;
         let cancelled = false;
@@ -614,7 +677,7 @@ function App() {
             onConfirm: async () => {
                 try {
                     await invoke("delete_backup_file", {path});
-                    addLog("warn", `🗑 Deleted ${name}`);
+                    addLog("warn", `Deleted ${name}`);
                     showToast("success", `Deleted ${name}`);
                     await loadBackups();
                 } catch (e) {
@@ -634,7 +697,7 @@ function App() {
             onConfirm: async () => {
                 try {
                     const n = await invoke<number>("delete_backup_files", {paths: Array.from(selectedBackups)});
-                    addLog("warn", `🗑 Deleted ${n} file(s)`);
+                    addLog("warn", `Deleted ${n} file(s)`);
                     showToast("success", `Deleted ${n} file(s)`);
                     setSelectedBackups(new Set());
                     await loadBackups();
@@ -656,6 +719,11 @@ function App() {
     };
 
     // ==================== SETTINGS ====================
+    const settingsDirty = useMemo(() => {
+        if (!settings || !settingsDraft) return false;
+        return JSON.stringify(settings) !== JSON.stringify(settingsDraft);
+    }, [settings, settingsDraft]);
+
     const saveSettingsFn = async () => {
         if (!settingsDraft) return;
         try {
@@ -663,12 +731,15 @@ function App() {
             setSettings(settingsDraft);
             addLog("success", t("settings.saved"));
             showToast("success", t("settings.saved"));
-            setShowSettings(false);
         } catch (e) {
             const msg = String(e).split("\n")[0];
             addLog("error", msg);
             showToast("error", msg);
         }
+    };
+
+    const discardSettings = () => {
+        if (settings) setSettingsDraft(settings);
     };
 
     const pickBackupDir = async () => {
@@ -719,7 +790,7 @@ function App() {
         addLog("info", `Pulling ${name}...`);
         try {
             await invoke("pull_from_registry", {image: name});
-            addLog("success", `✓ Pulled ${name}`);
+            addLog("success", `Pulled ${name}`);
             showToast("success", `Pulled ${name}.`, 4000);
             await loadImages();
             if (settings?.auto_backup_on_pull) await loadBackups();
@@ -755,13 +826,13 @@ function App() {
         try {
             const r = await invoke<SaveResult>("backup_volume", {volume: vol});
             if (r.saved > 0) {
-                addLog("success", `✓ Volume ${vol} backed up`);
+                addLog("success", `Volume ${vol} backed up`);
                 showToast("success", `Volume ${vol} backed up`);
             } else if (r.skipped > 0) {
-                addLog("warn", `⊘ Volume ${vol} already backed up`);
+                addLog("warn", `Volume ${vol} already backed up`);
                 showToast("warn", `Volume ${vol} already backed up`);
             } else {
-                addLog("error", `✗ Volume ${vol} failed`);
+                addLog("error", `Volume ${vol} failed`);
                 showToast("error", `Volume ${vol} failed`);
             }
             await loadBackups();
@@ -950,14 +1021,150 @@ function App() {
         setShowDashboard(true);
     };
 
+    // ==================== COMMAND PALETTE ====================
+    const commandList: CmdItem[] = [
+        {
+            id: "refresh",
+            label: t("app.refresh"),
+            icon: RefreshCw,
+            action: () => refreshAll(),
+            keywords: "refresh reload update"
+        },
+        {
+            id: "saveAll",
+            label: t("toolbar.saveAll"),
+            icon: Save,
+            action: () => saveAll(),
+            keywords: "save backup all",
+            disabled: images.length === 0
+        },
+        {
+            id: "saveSelected",
+            label: t("toolbar.saveSelected"),
+            icon: Save,
+            action: () => saveSelected(),
+            keywords: "save selected backup",
+            disabled: selectedImages.size === 0
+        },
+        {
+            id: "loadAll",
+            label: t("toolbar.loadAll"),
+            icon: Download,
+            action: () => loadAll(false, null),
+            keywords: "load restore all",
+            disabled: backups.length === 0
+        },
+        {
+            id: "dashboard",
+            label: t("dashboard.open"),
+            icon: LayoutDashboard,
+            action: () => openDashboard(),
+            keywords: "dashboard stats overview"
+        },
+        {
+            id: "disk",
+            label: t("diskUsage.open"),
+            icon: HardDrive,
+            action: () => openDiskUsage(),
+            keywords: "disk usage space"
+        },
+        {
+            id: "settings",
+            label: t("settings.title"),
+            icon: SettingsIcon,
+            action: () => setTab("settings"),
+            keywords: "settings preferences config"
+        },
+        {
+            id: "compose",
+            label: t("compose.button"),
+            icon: FileText,
+            action: () => openCompose(),
+            keywords: "docker compose yml parse"
+        },
+        {
+            id: "profiles",
+            label: t("profiles.button"),
+            icon: Layers,
+            action: () => openProfiles(),
+            keywords: "profiles presets groups"
+        },
+        {
+            id: "pull",
+            label: t("registry.pull"),
+            icon: CloudDownload,
+            action: () => pullImage(),
+            keywords: "pull download registry dockerhub"
+        },
+        {
+            id: "prune",
+            label: t("prune.button"),
+            icon: Eraser,
+            action: () => runPrune(),
+            keywords: "prune clean dangling untagged"
+        },
+        {
+            id: "compare",
+            label: t("compare.title"),
+            icon: GitCompare,
+            action: () => compareSystem(),
+            keywords: "compare diff another system"
+        },
+        {
+            id: "theme",
+            label: darkMode ? t("theme.light") : t("theme.dark"),
+            icon: darkMode ? Sun : Moon,
+            action: () => setDarkMode(d => !d),
+            keywords: "theme dark light mode"
+        },
+        {
+            id: "lang",
+            label: "Toggle Language",
+            icon: Globe,
+            action: () => i18n.changeLanguage(i18n.language.startsWith("fa") ? "en" : "fa"),
+            keywords: "language english farsi persian"
+        },
+    ];
+
+    const filteredCommands = useMemo(() => {
+        const q = commandQuery.trim().toLowerCase();
+        if (!q) return commandList;
+        return commandList.filter(c =>
+            c.label.toLowerCase().includes(q) || c.keywords.toLowerCase().includes(q)
+        );
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [commandQuery, darkMode, images.length, selectedImages.size, backups.length, i18n.language, t]);
+
+    const runCommand = (cmd: CmdItem) => {
+        if (cmd.disabled) return;
+        setShowCommandPalette(false);
+        setCommandQuery("");
+        setCommandIndex(0);
+        setTimeout(() => cmd.action(), 50);
+    };
+
+    const openCommandPalette = () => {
+        setShowCommandPalette(true);
+        setCommandQuery("");
+        setCommandIndex(0);
+    };
+
     // ==================== KEYBOARD ====================
     useEffect(() => {
         const handler = (e: KeyboardEvent) => {
             const target = e.target as HTMLElement;
             const inInput = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
+            const mod = e.ctrlKey || e.metaKey;
+
+            // Ctrl+K works even in inputs
+            if (mod && e.key.toLowerCase() === "k") {
+                e.preventDefault();
+                openCommandPalette();
+                return;
+            }
+
             if (e.key === "Escape") {
                 if (inInput) target.blur();
-                setShowSettings(false);
                 setConfirmState(null);
                 setPreviewState(null);
                 setCtxMenu(null);
@@ -968,10 +1175,10 @@ function App() {
                 setShowDashboard(false);
                 setShowMainMenu(false);
                 setShowActionsMenu(false);
+                setShowCommandPalette(false);
                 return;
             }
             if (inInput) return;
-            const mod = e.ctrlKey || e.metaKey;
             if (mod && e.key.toLowerCase() === "s") {
                 e.preventDefault();
                 saveAll();
@@ -999,6 +1206,7 @@ function App() {
         };
         window.addEventListener("keydown", handler);
         return () => window.removeEventListener("keydown", handler);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [tab, selectedBackups, saveAll, exportSettingsFn, deleteSelectedBackups]);
 
     useEffect(() => {
@@ -1070,7 +1278,6 @@ function App() {
 
     const pct = progress.total > 0 ? (progress.current / progress.total) * 100 : 0;
     const isBusy = busyOp !== null;
-    const totalInTab = tab === "images" ? images.length : tab === "backups" ? backups.length : volumes.length;
 
     const copyToClipboard = async (text: string, label: string) => {
         try {
@@ -1115,10 +1322,19 @@ function App() {
     const composeSelectedValid = composeImages.filter((i) => composeSelected.has(i.name) && i.dockerMatch).length;
     const composeSelectedTotal = composeSelected.size;
 
+    const toggleActivityDrawer = () => {
+        if (logDrawerOpen) {
+            setLogDrawerOpen(false);
+        } else {
+            setLogDrawerOpen(true);
+            setNewLogCount(0);
+        }
+    };
+
     // ==================== RENDER ====================
     return (
         <div className="app">
-            {/* ==================== HEADER ==================== */}
+            {/* HEADER */}
             <header className="app-header">
                 <div className="app-brand">
                     <span className="brand-icon">🐳</span>
@@ -1133,30 +1349,19 @@ function App() {
                         <Globe size={16}/>
                         <span>{i18n.language.startsWith("fa") ? "FA" : "EN"}</span>
                     </button>
-                    <button
-                        className="icon-btn"
-                        onClick={refreshAll}
-                        disabled={loading || isBusy}
-                        title={t("app.refresh")}
-                    >
+                    <button className="icon-btn" onClick={refreshAll} disabled={loading || isBusy}
+                            title={t("app.refresh")}>
                         <RefreshCw size={16} className={loading ? "spin" : ""}/>
                     </button>
-                    <button
-                        className="icon-btn"
-                        onClick={() => setDarkMode((d) => !d)}
-                        title={darkMode ? t("theme.light") : t("theme.dark")}
-                    >
+                    <button className="icon-btn" onClick={() => setDarkMode((d) => !d)}
+                            title={darkMode ? t("theme.light") : t("theme.dark")}>
                         {darkMode ? <Sun size={16}/> : <Moon size={16}/>}
                     </button>
                     <div className="menu-wrap">
-                        <button
-                            className="icon-btn"
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                setShowMainMenu((v) => !v);
-                            }}
-                            title="More"
-                        >
+                        <button className="icon-btn" onClick={(e) => {
+                            e.stopPropagation();
+                            setShowMainMenu((v) => !v);
+                        }} title="More">
                             <MoreVertical size={16}/>
                         </button>
                         {showMainMenu && (
@@ -1176,10 +1381,10 @@ function App() {
                                 <div className="dropdown-sep"/>
                                 <button className="dropdown-item" onClick={() => {
                                     setShowMainMenu(false);
-                                    setShowSettings(true);
-                                    setSettingsDraft(settings);
+                                    openCommandPalette();
                                 }}>
-                                    <Settings size={14}/> <span>{t("settings.title")}</span>
+                                    <Terminal size={14}/> <span>Command Palette</span>
+                                    <kbd className="kbd-hint">Ctrl+K</kbd>
                                 </button>
                             </div>
                         )}
@@ -1187,7 +1392,6 @@ function App() {
                 </div>
             </header>
 
-            {/* Context warning banner */}
             {dockerContext && dockerContext !== "default" && dockerContext !== "desktop-linux" && !contextBannerDismissed && (
                 <div className="context-banner">
                     <span>{t("context.warning", {name: dockerContext})}</span>
@@ -1195,7 +1399,7 @@ function App() {
                 </div>
             )}
 
-            {/* ==================== TABS ==================== */}
+            {/* TABS */}
             <div className="tabs">
                 <button className={tab === "images" ? "tab active" : "tab"} onClick={() => {
                     setTab("images");
@@ -1215,125 +1419,133 @@ function App() {
                 }}>
                     💾 {t("volumes.title")} <span className="tab-count">{volumes.length}</span>
                 </button>
+                <button className={tab === "settings" ? "tab active" : "tab"} onClick={() => {
+                    setTab("settings");
+                    setSearchQuery("");
+                }}>
+                    <SettingsIcon size={14}/> {t("settings.title")}
+                    {settingsDirty && <span className="tab-dirty-dot" title={t("settings.unsavedChanges")}/>}
+                </button>
                 <div className="backup-dir" dir="ltr" title={settings?.backup_dir}>
                     📂 <span className="dir-text">{settings?.backup_dir || "..."}</span>
                 </div>
             </div>
 
-            {/* ==================== TOOLBAR ==================== */}
-            <div className="toolbar">
-                {tab === "images" && (
-                    <>
-                        <button className="btn btn-primary" onClick={saveAll} disabled={isBusy || images.length === 0}>
-                            <Save size={14}/>
-                            <span>{busyOp === "save" ? t("toolbar.saving") : t("toolbar.saveAll")}</span>
-                        </button>
-                        <button className="btn btn-secondary"
-                                onClick={() => previewSave(selectedImages.size > 0 ? Array.from(selectedImages) : null)}
-                                disabled={isBusy || images.length === 0}>
-                            <Eye size={14}/>
-                            <span>{t("toolbar.previewSave")}</span>
-                        </button>
-                        <button className="btn btn-secondary" onClick={saveSelected}
-                                disabled={isBusy || selectedImages.size === 0}>
-                            <Save size={14}/>
-                            <span>{t("toolbar.saveSelected")} ({selectedImages.size})</span>
-                        </button>
-                        <div className="menu-wrap">
-                            <button
-                                className="btn btn-secondary"
-                                onClick={(e) => {
+            {/* TOOLBAR - hidden on settings tab */}
+            {tab !== "settings" && (
+                <div className="toolbar">
+                    {tab === "images" && (
+                        <>
+                            <button className="btn btn-primary" onClick={saveAll}
+                                    disabled={isBusy || images.length === 0}>
+                                <Save size={14}/>
+                                <span>{busyOp === "save" ? t("toolbar.saving") : t("toolbar.saveAll")}</span>
+                            </button>
+                            <button className="btn btn-secondary"
+                                    onClick={() => previewSave(selectedImages.size > 0 ? Array.from(selectedImages) : null)}
+                                    disabled={isBusy || images.length === 0}>
+                                <Eye size={14}/>
+                                <span>{t("toolbar.previewSave")}</span>
+                            </button>
+                            <button className="btn btn-secondary" onClick={saveSelected}
+                                    disabled={isBusy || selectedImages.size === 0}>
+                                <Save size={14}/>
+                                <span>{t("toolbar.saveSelected")} ({selectedImages.size})</span>
+                            </button>
+                            <div className="menu-wrap">
+                                <button className="btn btn-secondary" onClick={(e) => {
                                     e.stopPropagation();
                                     setShowActionsMenu((v) => !v);
-                                }}
-                                disabled={isBusy}
-                            >
-                                <span>Actions</span>
-                                <ChevronDown size={12}/>
+                                }} disabled={isBusy}>
+                                    <span>Actions</span>
+                                    <ChevronDown size={12}/>
+                                </button>
+                                {showActionsMenu && (
+                                    <div className="dropdown-menu" onClick={(e) => e.stopPropagation()}>
+                                        <button className="dropdown-item" onClick={() => {
+                                            setShowActionsMenu(false);
+                                            openCompose();
+                                        }}>
+                                            <FileText size={14}/> <span>{t("compose.button")}</span>
+                                        </button>
+                                        <button className="dropdown-item" onClick={() => {
+                                            setShowActionsMenu(false);
+                                            openProfiles();
+                                        }}>
+                                            <Layers size={14}/> <span>{t("profiles.button")}</span>
+                                        </button>
+                                        <button className="dropdown-item" onClick={() => {
+                                            setShowActionsMenu(false);
+                                            pullImage();
+                                        }}>
+                                            <CloudDownload size={14}/> <span>{t("registry.pull")}</span>
+                                        </button>
+                                        <button className="dropdown-item" onClick={() => {
+                                            setShowActionsMenu(false);
+                                            runPrune();
+                                        }}>
+                                            <Eraser size={14}/> <span>{t("prune.button")}</span>
+                                        </button>
+                                        <div className="dropdown-sep"/>
+                                        <button className="dropdown-item" onClick={() => {
+                                            setShowActionsMenu(false);
+                                            compareSystem();
+                                        }}>
+                                            <GitCompare size={14}/> <span>{t("compare.title")}</span>
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        </>
+                    )}
+                    {tab === "backups" && (
+                        <>
+                            <button className="btn btn-primary" onClick={() => loadAll(false, null)}
+                                    disabled={isBusy || backups.length === 0}>
+                                <Download size={14}/>
+                                <span>{busyOp === "load" ? t("toolbar.loading") : t("toolbar.loadAll")}</span>
                             </button>
-                            {showActionsMenu && (
-                                <div className="dropdown-menu" onClick={(e) => e.stopPropagation()}>
-                                    <button className="dropdown-item" onClick={() => {
-                                        setShowActionsMenu(false);
-                                        openCompose();
-                                    }}>
-                                        <FileText size={14}/> <span>{t("compose.button")}</span>
-                                    </button>
-                                    <button className="dropdown-item" onClick={() => {
-                                        setShowActionsMenu(false);
-                                        openProfiles();
-                                    }}>
-                                        <Layers size={14}/> <span>{t("profiles.button")}</span>
-                                    </button>
-                                    <button className="dropdown-item" onClick={() => {
-                                        setShowActionsMenu(false);
-                                        pullImage();
-                                    }}>
-                                        <CloudDownload size={14}/> <span>{t("registry.pull")}</span>
-                                    </button>
-                                    <button className="dropdown-item" onClick={() => {
-                                        setShowActionsMenu(false);
-                                        runPrune();
-                                    }}>
-                                        <Eraser size={14}/> <span>{t("prune.button")}</span>
-                                    </button>
-                                    <div className="dropdown-sep"/>
-                                    <button className="dropdown-item" onClick={() => {
-                                        setShowActionsMenu(false);
-                                        compareSystem();
-                                    }}>
-                                        <GitCompare size={14}/> <span>{t("compare.title")}</span>
-                                    </button>
-                                </div>
-                            )}
-                        </div>
-                    </>
-                )}
-                {tab === "backups" && (
-                    <>
-                        <button className="btn btn-primary" onClick={() => loadAll(false, null)}
-                                disabled={isBusy || backups.length === 0}>
-                            <Download size={14}/>
-                            <span>{busyOp === "load" ? t("toolbar.loading") : t("toolbar.loadAll")}</span>
-                        </button>
-                        <button className="btn btn-secondary" onClick={() => loadAll(true, null)}
-                                disabled={isBusy || backups.length === 0}>
-                            <AlertTriangle size={14}/>
-                            <span>{t("toolbar.forceLoadAll")}</span>
-                        </button>
-                        <button className="btn btn-secondary" onClick={loadSelected}
-                                disabled={isBusy || selectedBackups.size === 0}>
-                            <Download size={14}/>
-                            <span>{t("toolbar.loadSelected")} ({selectedBackups.size})</span>
-                        </button>
-                        <button className="btn btn-danger-outline" onClick={deleteSelectedBackups}
-                                disabled={isBusy || selectedBackups.size === 0}>
-                            <Trash2 size={14}/>
-                            <span>Delete ({selectedBackups.size})</span>
-                        </button>
-                        <button className="btn btn-secondary" onClick={openFolder}>
-                            <FolderOpen size={14}/>
-                            <span>{t("toolbar.openFolder")}</span>
-                        </button>
-                    </>
-                )}
-                {tab === "volumes" && (
-                    <button className="btn btn-secondary" onClick={loadVolumes} disabled={isBusy}>
-                        <RefreshCw size={14}/>
-                        <span>Refresh Volumes</span>
-                    </button>
-                )}
-                <div className="search-wrap">
-                    <Search size={14} className="search-icon"/>
-                    <input ref={searchRef} className="search-input" type="text" value={searchQuery}
-                           onChange={(e) => setSearchQuery(e.target.value)} placeholder={t("search.images")}/>
-                    {searchQuery && (
-                        <button className="search-clear" onClick={() => setSearchQuery("")}>
-                            <X size={12}/>
+                            <button className="btn btn-secondary" onClick={() => loadAll(true, null)}
+                                    disabled={isBusy || backups.length === 0}>
+                                <AlertTriangle size={14}/>
+                                <span>{t("toolbar.forceLoadAll")}</span>
+                            </button>
+                            <button className="btn btn-secondary" onClick={loadSelected}
+                                    disabled={isBusy || selectedBackups.size === 0}>
+                                <Download size={14}/>
+                                <span>{t("toolbar.loadSelected")} ({selectedBackups.size})</span>
+                            </button>
+                            <button className="btn btn-danger-outline" onClick={deleteSelectedBackups}
+                                    disabled={isBusy || selectedBackups.size === 0}>
+                                <Trash2 size={14}/>
+                                <span>Delete ({selectedBackups.size})</span>
+                            </button>
+                            <button className="btn btn-secondary" onClick={openFolder}>
+                                <FolderOpen size={14}/>
+                                <span>{t("toolbar.openFolder")}</span>
+                            </button>
+                        </>
+                    )}
+                    {tab === "volumes" && (
+                        <button className="btn btn-secondary" onClick={loadVolumes} disabled={isBusy}>
+                            <RefreshCw size={14}/>
+                            <span>Refresh Volumes</span>
                         </button>
                     )}
+                    {(tab === "images" || tab === "backups") && (
+                        <div className="search-wrap">
+                            <Search size={14} className="search-icon"/>
+                            <input ref={searchRef} className="search-input" type="text" value={searchQuery}
+                                   onChange={(e) => setSearchQuery(e.target.value)} placeholder={t("search.images")}/>
+                            {searchQuery && (
+                                <button className="search-clear" onClick={() => setSearchQuery("")}>
+                                    <X size={12}/>
+                                </button>
+                            )}
+                        </div>
+                    )}
                 </div>
-            </div>
+            )}
 
             {isBusy && progress.total > 0 && (
                 <div className="progress-wrap">
@@ -1346,219 +1558,464 @@ function App() {
 
             {error && <div className="error">❌ {error}</div>}
 
-            {/* ==================== CONTENT (TABLE + LOG) ==================== */}
+            {/* CONTENT */}
             <div className="content">
-                <div className="table-container">
-                    {tab === "images" && (
-                        <table className="images-table">
-                            <thead>
-                            <tr>
-                                <th className="checkbox-col">
-                                    <input type="checkbox"
-                                           checked={filteredImages.length > 0 && filteredImages.every((i) => selectedImages.has(`${i.repository}:${i.tag}`))}
-                                           onChange={() => {
-                                               const keys = filteredImages.map((i) => `${i.repository}:${i.tag}`);
-                                               const all = keys.every((k) => selectedImages.has(k));
-                                               setSelectedImages((p) => {
-                                                   const n = new Set(p);
-                                                   keys.forEach((k) => (all ? n.delete(k) : n.add(k)));
-                                                   return n;
-                                               });
-                                           }}/>
-                                </th>
-                                <th className="sortable"
-                                    onClick={() => setImageSort((s) => sortToggle(s, "repository"))}>
-                                    {t("table.repository")}{sortIndicator(imageSort.field === "repository", imageSort.dir)}
-                                </th>
-                                <th className="sortable" onClick={() => setImageSort((s) => sortToggle(s, "tag"))}>
-                                    {t("table.tag")}{sortIndicator(imageSort.field === "tag", imageSort.dir)}
-                                </th>
-                                <th className="sortable" onClick={() => setImageSort((s) => sortToggle(s, "id"))}>
-                                    {t("table.id")}{sortIndicator(imageSort.field === "id", imageSort.dir)}
-                                </th>
-                                <th className="sortable" onClick={() => setImageSort((s) => sortToggle(s, "size"))}>
-                                    {t("table.size")}{sortIndicator(imageSort.field === "size", imageSort.dir)}
-                                </th>
-                            </tr>
-                            </thead>
-                            <tbody>
-                            {filteredImages.length === 0 ? (
+                {tab !== "settings" && (
+                    <div className="table-container">
+                        {tab === "images" && (
+                            <table className="images-table">
+                                <thead>
                                 <tr>
-                                    <td colSpan={5} className="empty-cell">
-                                        {loading ? t("empty.noImagesLoading") : q ? t("empty.noSearchResults") : t("empty.noImages")}
-                                    </td>
+                                    <th className="checkbox-col">
+                                        <input type="checkbox"
+                                               checked={filteredImages.length > 0 && filteredImages.every((i) => selectedImages.has(`${i.repository}:${i.tag}`))}
+                                               onChange={() => {
+                                                   const keys = filteredImages.map((i) => `${i.repository}:${i.tag}`);
+                                                   const all = keys.every((k) => selectedImages.has(k));
+                                                   setSelectedImages((p) => {
+                                                       const n = new Set(p);
+                                                       keys.forEach((k) => (all ? n.delete(k) : n.add(k)));
+                                                       return n;
+                                                   });
+                                               }}/>
+                                    </th>
+                                    <th className="sortable"
+                                        onClick={() => setImageSort((s) => sortToggle(s, "repository"))}>
+                                        {t("table.repository")}{sortIndicator(imageSort.field === "repository", imageSort.dir)}
+                                    </th>
+                                    <th className="sortable" onClick={() => setImageSort((s) => sortToggle(s, "tag"))}>
+                                        {t("table.tag")}{sortIndicator(imageSort.field === "tag", imageSort.dir)}
+                                    </th>
+                                    <th className="sortable" onClick={() => setImageSort((s) => sortToggle(s, "id"))}>
+                                        {t("table.id")}{sortIndicator(imageSort.field === "id", imageSort.dir)}
+                                    </th>
+                                    <th className="sortable" onClick={() => setImageSort((s) => sortToggle(s, "size"))}>
+                                        {t("table.size")}{sortIndicator(imageSort.field === "size", imageSort.dir)}
+                                    </th>
                                 </tr>
-                            ) : (
-                                filteredImages.map((img) => {
-                                    const key = `${img.repository}:${img.tag}`;
-                                    return (
-                                        <tr key={img.id} className={selectedImages.has(key) ? "row-selected" : ""}
+                                </thead>
+                                <tbody>
+                                {filteredImages.length === 0 ? (
+                                    <tr>
+                                        <td colSpan={5}>
+                                            {loading ? (
+                                                <div className="empty-state">
+                                                    <div className="empty-title">{t("empty.noImagesLoading")}</div>
+                                                </div>
+                                            ) : q ? (
+                                                <EmptyState iconNode={<SearchX size={36}/>}
+                                                            title={t("empty.noSearchResults")}
+                                                            hint={t("empty.noSearchHint")}/>
+                                            ) : (
+                                                <EmptyState
+                                                    iconNode={<Package size={36}/>}
+                                                    title={t("empty.noImages")}
+                                                    hint={t("empty.noImagesHint")}
+                                                    actionLabel={t("empty.pullImage")}
+                                                    onAction={pullImage}
+                                                />
+                                            )}
+                                        </td>
+                                    </tr>
+                                ) : (
+                                    filteredImages.map((img) => {
+                                        const key = `${img.repository}:${img.tag}`;
+                                        return (
+                                            <tr key={img.id} className={selectedImages.has(key) ? "row-selected" : ""}
+                                                onContextMenu={(e) => {
+                                                    e.preventDefault();
+                                                    setCtxMenu({
+                                                        x: e.clientX, y: e.clientY,
+                                                        items: [
+                                                            {
+                                                                label: "📋 Copy ID",
+                                                                onClick: () => copyToClipboard(img.id, "ID")
+                                                            },
+                                                            {
+                                                                label: "📋 Copy Name",
+                                                                onClick: () => copyToClipboard(key, "Name")
+                                                            },
+                                                            {
+                                                                label: "👁 Preview save",
+                                                                onClick: () => previewSave([key])
+                                                            },
+                                                            {
+                                                                label: "💾 Save this image",
+                                                                onClick: () => runSaveAll([key])
+                                                            },
+                                                        ],
+                                                    });
+                                                }}>
+                                                <td className="checkbox-col"><input type="checkbox"
+                                                                                    checked={selectedImages.has(key)}
+                                                                                    onChange={() => toggleImage(key)}/>
+                                                </td>
+                                                <td className="ltr-cell">{img.repository}</td>
+                                                <td><span
+                                                    className={`tag ${img.tag === "<none>" ? "tag-none" : ""}`}>{img.tag}</span>
+                                                </td>
+                                                <td className="ltr-cell"><code>{img.id}</code></td>
+                                                <td className="ltr-cell">{img.size}</td>
+                                            </tr>
+                                        );
+                                    })
+                                )}
+                                </tbody>
+                            </table>
+                        )}
+                        {tab === "backups" && (
+                            <table className="images-table">
+                                <thead>
+                                <tr>
+                                    <th className="checkbox-col">
+                                        <input type="checkbox"
+                                               checked={filteredBackups.length > 0 && filteredBackups.every((b) => selectedBackups.has(b.path))}
+                                               onChange={() => {
+                                                   const paths = filteredBackups.map((b) => b.path);
+                                                   const all = paths.every((p) => selectedBackups.has(p));
+                                                   setSelectedBackups((p) => {
+                                                       const n = new Set(p);
+                                                       paths.forEach((path) => (all ? n.delete(path) : n.add(path)));
+                                                       return n;
+                                                   });
+                                               }}/>
+                                    </th>
+                                    <th className="sortable"
+                                        onClick={() => setBackupSort((s) => sortToggle(s, "image_name"))}>
+                                        {t("table.image")}{sortIndicator(backupSort.field === "image_name", backupSort.dir)}
+                                    </th>
+                                    <th className="sortable"
+                                        onClick={() => setBackupSort((s) => sortToggle(s, "name"))}>
+                                        {t("table.file")}{sortIndicator(backupSort.field === "name", backupSort.dir)}
+                                    </th>
+                                    <th className="sortable"
+                                        onClick={() => setBackupSort((s) => sortToggle(s, "size_mb"))}>
+                                        {t("table.sizeMB")}{sortIndicator(backupSort.field === "size_mb", backupSort.dir)}
+                                    </th>
+                                    <th className="sortable"
+                                        onClick={() => setBackupSort((s) => sortToggle(s, "modified"))}>
+                                        {t("table.modified")}{sortIndicator(backupSort.field === "modified", backupSort.dir)}
+                                    </th>
+                                    <th className="actions-col">{t("table.actions")}</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                {filteredBackups.length === 0 ? (
+                                    <tr>
+                                        <td colSpan={6}>
+                                            {q ? (
+                                                <EmptyState iconNode={<SearchX size={36}/>}
+                                                            title={t("empty.noSearchResults")}
+                                                            hint={t("empty.noSearchHint")}/>
+                                            ) : (
+                                                <EmptyState
+                                                    iconNode={<FolderOpen size={36}/>}
+                                                    title={t("empty.noBackups")}
+                                                    hint={t("empty.noBackupsHint")}
+                                                    actionLabel={t("empty.saveAll")}
+                                                    onAction={saveAll}
+                                                />
+                                            )}
+                                        </td>
+                                    </tr>
+                                ) : (
+                                    filteredBackups.map((b) => (
+                                        <tr key={b.path} className={selectedBackups.has(b.path) ? "row-selected" : ""}
                                             onContextMenu={(e) => {
                                                 e.preventDefault();
                                                 setCtxMenu({
                                                     x: e.clientX, y: e.clientY,
                                                     items: [
                                                         {
-                                                            label: "📋 Copy ID",
-                                                            onClick: () => copyToClipboard(img.id, "ID")
+                                                            label: "📥 Load",
+                                                            onClick: () => loadSingleFile(b.path, b.name)
                                                         },
                                                         {
-                                                            label: "📋 Copy Name",
-                                                            onClick: () => copyToClipboard(key, "Name")
+                                                            label: "📂 Show in folder",
+                                                            onClick: () => openFileLocation(b.path)
                                                         },
-                                                        {label: "👁 Preview save", onClick: () => previewSave([key])},
-                                                        {label: "💾 Save this image", onClick: () => runSaveAll([key])},
+                                                        {
+                                                            label: "📋 Copy path",
+                                                            onClick: () => copyToClipboard(b.path, "Path")
+                                                        },
+                                                        {
+                                                            label: "🗑 Delete",
+                                                            onClick: () => deleteSingleBackup(b.path, b.name),
+                                                            danger: true
+                                                        },
                                                     ],
                                                 });
                                             }}>
                                             <td className="checkbox-col"><input type="checkbox"
-                                                                                checked={selectedImages.has(key)}
-                                                                                onChange={() => toggleImage(key)}/></td>
-                                            <td className="ltr-cell">{img.repository}</td>
-                                            <td><span
-                                                className={`tag ${img.tag === "<none>" ? "tag-none" : ""}`}>{img.tag}</span>
+                                                                                checked={selectedBackups.has(b.path)}
+                                                                                onChange={() => toggleBackup(b.path)}/>
                                             </td>
-                                            <td className="ltr-cell"><code>{img.id}</code></td>
-                                            <td className="ltr-cell">{img.size}</td>
+                                            <td className="ltr-cell">
+                                                {b.image_name ? <code>{b.image_name}</code> :
+                                                    <span className="muted">—</span>}
+                                                {b.sha256 &&
+                                                    <span className="checksum-badge" title={b.sha256}> 🔒</span>}
+                                            </td>
+                                            <td className="ltr-cell">{b.name}</td>
+                                            <td className="ltr-cell">{b.size_mb.toFixed(1)}</td>
+                                            <td className="ltr-cell">{new Date(b.modified * 1000).toLocaleString(i18n.language)}</td>
+                                            <td className="actions-col">
+                                                <button className="mini-btn"
+                                                        onClick={() => loadSingleFile(b.path, b.name)} disabled={isBusy}
+                                                        title="Load">📥
+                                                </button>
+                                                <button className="mini-btn danger"
+                                                        onClick={() => deleteSingleBackup(b.path, b.name)}
+                                                        disabled={isBusy} title="Delete">🗑
+                                                </button>
+                                            </td>
                                         </tr>
-                                    );
-                                })
-                            )}
-                            </tbody>
-                        </table>
-                    )}
-                    {tab === "backups" && (
-                        <table className="images-table">
-                            <thead>
-                            <tr>
-                                <th className="checkbox-col">
-                                    <input type="checkbox"
-                                           checked={filteredBackups.length > 0 && filteredBackups.every((b) => selectedBackups.has(b.path))}
-                                           onChange={() => {
-                                               const paths = filteredBackups.map((b) => b.path);
-                                               const all = paths.every((p) => selectedBackups.has(p));
-                                               setSelectedBackups((p) => {
-                                                   const n = new Set(p);
-                                                   paths.forEach((path) => (all ? n.delete(path) : n.add(path)));
-                                                   return n;
-                                               });
-                                           }}/>
-                                </th>
-                                <th className="sortable"
-                                    onClick={() => setBackupSort((s) => sortToggle(s, "image_name"))}>
-                                    {t("table.image")}{sortIndicator(backupSort.field === "image_name", backupSort.dir)}
-                                </th>
-                                <th className="sortable" onClick={() => setBackupSort((s) => sortToggle(s, "name"))}>
-                                    {t("table.file")}{sortIndicator(backupSort.field === "name", backupSort.dir)}
-                                </th>
-                                <th className="sortable" onClick={() => setBackupSort((s) => sortToggle(s, "size_mb"))}>
-                                    {t("table.sizeMB")}{sortIndicator(backupSort.field === "size_mb", backupSort.dir)}
-                                </th>
-                                <th className="sortable"
-                                    onClick={() => setBackupSort((s) => sortToggle(s, "modified"))}>
-                                    {t("table.modified")}{sortIndicator(backupSort.field === "modified", backupSort.dir)}
-                                </th>
-                                <th className="actions-col">{t("table.actions")}</th>
-                            </tr>
-                            </thead>
-                            <tbody>
-                            {filteredBackups.length === 0 ? (
+                                    ))
+                                )}
+                                </tbody>
+                            </table>
+                        )}
+                        {tab === "volumes" && (
+                            <table className="images-table">
+                                <thead>
                                 <tr>
-                                    <td colSpan={6} className="empty-cell">
-                                        {q ? t("empty.noSearchResults") : t("empty.noBackups")}
-                                    </td>
+                                    <th>{t("volumes.title")}</th>
+                                    <th className="actions-col">{t("table.actions")}</th>
                                 </tr>
-                            ) : (
-                                filteredBackups.map((b) => (
-                                    <tr key={b.path} className={selectedBackups.has(b.path) ? "row-selected" : ""}
+                                </thead>
+                                <tbody>
+                                {volumes.length === 0 ? (
+                                    <tr>
+                                        <td colSpan={2}>
+                                            <EmptyState
+                                                iconNode={<HardDrive size={36}/>}
+                                                title={t("volumes.noVolumes")}
+                                                hint={t("empty.noVolumesHint")}
+                                            />
+                                        </td>
+                                    </tr>
+                                ) : volumes.map((v) => (
+                                    <tr key={v}
                                         onContextMenu={(e) => {
                                             e.preventDefault();
                                             setCtxMenu({
                                                 x: e.clientX, y: e.clientY,
                                                 items: [
-                                                    {label: "📥 Load", onClick: () => loadSingleFile(b.path, b.name)},
-                                                    {
-                                                        label: "📂 Show in folder",
-                                                        onClick: () => openFileLocation(b.path)
-                                                    },
-                                                    {
-                                                        label: "📋 Copy path",
-                                                        onClick: () => copyToClipboard(b.path, "Path")
-                                                    },
-                                                    {
-                                                        label: "🗑 Delete",
-                                                        onClick: () => deleteSingleBackup(b.path, b.name),
-                                                        danger: true
-                                                    },
+                                                    {label: "📋 Copy name", onClick: () => copyToClipboard(v, "Name")},
+                                                    {label: "💾 Backup volume", onClick: () => backupVolume(v)},
                                                 ],
                                             });
                                         }}>
-                                        <td className="checkbox-col"><input type="checkbox"
-                                                                            checked={selectedBackups.has(b.path)}
-                                                                            onChange={() => toggleBackup(b.path)}/></td>
-                                        <td className="ltr-cell">
-                                            {b.image_name ? <code>{b.image_name}</code> :
-                                                <span className="muted">—</span>}
-                                            {b.sha256 && <span className="checksum-badge" title={b.sha256}> 🔒</span>}
-                                        </td>
-                                        <td className="ltr-cell">{b.name}</td>
-                                        <td className="ltr-cell">{b.size_mb.toFixed(1)}</td>
-                                        <td className="ltr-cell">{new Date(b.modified * 1000).toLocaleString(i18n.language)}</td>
+                                        <td className="ltr-cell">{v}</td>
                                         <td className="actions-col">
-                                            <button className="mini-btn" onClick={() => loadSingleFile(b.path, b.name)}
-                                                    disabled={isBusy} title="Load">📥
-                                            </button>
-                                            <button className="mini-btn danger"
-                                                    onClick={() => deleteSingleBackup(b.path, b.name)} disabled={isBusy}
-                                                    title="Delete">🗑
-                                            </button>
+                                            <button className="mini-btn" onClick={() => backupVolume(v)}
+                                                    disabled={isBusy}>💾 {t("volumes.backup")}</button>
                                         </td>
                                     </tr>
-                                ))
-                            )}
-                            </tbody>
-                        </table>
-                    )}
-                    {tab === "volumes" && (
-                        <table className="images-table">
-                            <thead>
-                            <tr>
-                                <th>{t("volumes.title")}</th>
-                                <th className="actions-col">{t("table.actions")}</th>
-                            </tr>
-                            </thead>
-                            <tbody>
-                            {volumes.length === 0 ? (
-                                <tr>
-                                    <td colSpan={2} className="empty-cell">{t("volumes.noVolumes")}</td>
-                                </tr>
-                            ) : volumes.map((v) => (
-                                <tr key={v}
-                                    onContextMenu={(e) => {
-                                        e.preventDefault();
-                                        setCtxMenu({
-                                            x: e.clientX, y: e.clientY,
-                                            items: [
-                                                {label: "📋 Copy name", onClick: () => copyToClipboard(v, "Name")},
-                                                {label: "💾 Backup volume", onClick: () => backupVolume(v)},
-                                            ],
-                                        });
-                                    }}>
-                                    <td className="ltr-cell">{v}</td>
-                                    <td className="actions-col">
-                                        <button className="mini-btn" onClick={() => backupVolume(v)}
-                                                disabled={isBusy}>💾 {t("volumes.backup")}</button>
-                                    </td>
-                                </tr>
-                            ))}
-                            </tbody>
-                        </table>
-                    )}
-                </div>
+                                ))}
+                                </tbody>
+                            </table>
+                        )}
+                    </div>
+                )}
 
-                <div className="log-panel">
-                    <div className="log-header">{t("log.title")}</div>
-                    <div className="log-body">
+                {/* SETTINGS TAB */}
+                {tab === "settings" && settingsDraft && (
+                    <div className="settings-page">
+                        <div className="settings-inner">
+                            <h2 className="settings-header">
+                                <SettingsIcon size={20}/>
+                                <span>{t("settings.title")}</span>
+                            </h2>
+
+                            {/* General */}
+                            <section className="settings-section">
+                                <h3>{t("settings.sections.general")}</h3>
+                                <div className="settings-row">
+                                    <div className="settings-label">
+                                        <div className="settings-label-title">{t("settings.backupDir")}</div>
+                                        <div className="settings-label-desc">{t("settings.backupDirDesc")}</div>
+                                    </div>
+                                    <div className="settings-control">
+                                        <input className="text-input" value={settingsDraft.backup_dir} readOnly
+                                               style={{width: 300}} dir="ltr"/>
+                                        <button className="btn btn-secondary" onClick={pickBackupDir}>
+                                            <FolderOpen size={14}/>
+                                            <span>{t("settings.changeDir")}</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </section>
+
+                            {/* Automation */}
+                            <section className="settings-section">
+                                <h3>{t("settings.sections.automation")}</h3>
+                                <div className="settings-row">
+                                    <div className="settings-label">
+                                        <div className="settings-label-title">{t("settings.autoBackupEnabled")}</div>
+                                        <div className="settings-label-desc">{t("settings.autoBackupDesc")}</div>
+                                    </div>
+                                    <Toggle value={settingsDraft.auto_backup_enabled}
+                                            onChange={(v) => setSettingsDraft({
+                                                ...settingsDraft,
+                                                auto_backup_enabled: v
+                                            })}/>
+                                </div>
+                                {settingsDraft.auto_backup_enabled && (
+                                    <div className="settings-row settings-subrow">
+                                        <div className="settings-label">
+                                            <div className="settings-label-title">{t("settings.interval")}</div>
+                                        </div>
+                                        <input className="text-input" type="number" min={1} style={{width: 120}}
+                                               dir="ltr"
+                                               value={settingsDraft.auto_backup_interval_minutes}
+                                               onChange={(e) => setSettingsDraft({
+                                                   ...settingsDraft,
+                                                   auto_backup_interval_minutes: Math.max(1, Number(e.target.value))
+                                               })}/>
+                                    </div>
+                                )}
+                                <div className="settings-row">
+                                    <div className="settings-label">
+                                        <div className="settings-label-title">{t("settings.autoBackupOnPull")}</div>
+                                        <div className="settings-label-desc">{t("settings.autoBackupOnPullDesc")}</div>
+                                    </div>
+                                    <Toggle value={settingsDraft.auto_backup_on_pull}
+                                            onChange={(v) => setSettingsDraft({
+                                                ...settingsDraft,
+                                                auto_backup_on_pull: v
+                                            })}/>
+                                </div>
+                            </section>
+
+                            {/* Backup options */}
+                            <section className="settings-section">
+                                <h3>{t("settings.sections.backupOptions")}</h3>
+                                <div className="settings-row">
+                                    <div className="settings-label">
+                                        <div className="settings-label-title">{t("settings.compress")}</div>
+                                        <div className="settings-label-desc">{t("settings.compressDesc")}</div>
+                                    </div>
+                                    <Toggle value={settingsDraft.compress_backups} onChange={(v) => setSettingsDraft({
+                                        ...settingsDraft,
+                                        compress_backups: v
+                                    })}/>
+                                </div>
+                                <div className="settings-row">
+                                    <div className="settings-label">
+                                        <div className="settings-label-title">{t("settings.compareIds")}</div>
+                                        <div className="settings-label-desc">{t("settings.compareIdsDesc")}</div>
+                                    </div>
+                                    <Toggle value={settingsDraft.compare_image_ids} onChange={(v) => setSettingsDraft({
+                                        ...settingsDraft,
+                                        compare_image_ids: v
+                                    })}/>
+                                </div>
+                                <div className="settings-row">
+                                    <div className="settings-label">
+                                        <div className="settings-label-title">{t("settings.verifyChecksums")}</div>
+                                        <div className="settings-label-desc">{t("settings.verifyChecksumsDesc")}</div>
+                                    </div>
+                                    <Toggle value={settingsDraft.verify_checksums} onChange={(v) => setSettingsDraft({
+                                        ...settingsDraft,
+                                        verify_checksums: v
+                                    })}/>
+                                </div>
+                                <div className="settings-row">
+                                    <div className="settings-label">
+                                        <div className="settings-label-title">{t("settings.confirmLoad")}</div>
+                                        <div className="settings-label-desc">{t("settings.confirmLoadDesc")}</div>
+                                    </div>
+                                    <Toggle value={settingsDraft.confirm_load}
+                                            onChange={(v) => setSettingsDraft({...settingsDraft, confirm_load: v})}/>
+                                </div>
+                            </section>
+
+                            {/* System */}
+                            <section className="settings-section">
+                                <h3>{t("settings.sections.system")}</h3>
+                                <div className="settings-row">
+                                    <div className="settings-label">
+                                        <div className="settings-label-title">{t("settings.closeToTray")}</div>
+                                        <div className="settings-label-desc">{t("settings.closeToTrayDesc")}</div>
+                                    </div>
+                                    <Toggle value={settingsDraft.close_to_tray}
+                                            onChange={(v) => setSettingsDraft({...settingsDraft, close_to_tray: v})}/>
+                                </div>
+                                <div className="settings-row">
+                                    <div className="settings-label">
+                                        <div className="settings-label-title">{t("settings.keepLast")}</div>
+                                        <div className="settings-label-desc">{t("settings.keepLastDesc")}</div>
+                                    </div>
+                                    <input className="text-input" type="number" min={0} style={{width: 120}} dir="ltr"
+                                           value={settingsDraft.keep_last_backups}
+                                           onChange={(e) => setSettingsDraft({
+                                               ...settingsDraft,
+                                               keep_last_backups: Math.max(0, Number(e.target.value))
+                                           })}/>
+                                </div>
+                                <div className="settings-row">
+                                    <div className="settings-label">
+                                        <div className="settings-label-title">{t("settings.staleHours")}</div>
+                                        <div className="settings-label-desc">{t("settings.staleHoursDesc")}</div>
+                                    </div>
+                                    <input className="text-input" type="number" min={1} style={{width: 120}} dir="ltr"
+                                           value={settingsDraft.stale_hours}
+                                           onChange={(e) => setSettingsDraft({
+                                               ...settingsDraft,
+                                               stale_hours: Math.max(1, Number(e.target.value))
+                                           })}/>
+                                </div>
+                            </section>
+
+                            {/* Actions */}
+                            <div className="settings-actions">
+                                <button className="btn btn-secondary" onClick={exportSettingsFn}>
+                                    <Download size={14}/> <span>{t("settings.export")}</span>
+                                </button>
+                                <button className="btn btn-secondary" onClick={importSettingsFn}>
+                                    <Download size={14}/> <span>{t("settings.import")}</span>
+                                </button>
+                                <div style={{flex: 1}}/>
+                                {settingsDirty && <span className="unsaved-badge">{t("settings.unsavedChanges")}</span>}
+                                <button className="btn btn-secondary" onClick={discardSettings}
+                                        disabled={!settingsDirty}>
+                                    {t("settings.discard")}
+                                </button>
+                                <button className="btn btn-primary" onClick={saveSettingsFn} disabled={!settingsDirty}>
+                                    <Save size={14}/> <span>{t("settings.saveChanges")}</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+            </div>
+
+            {/* ACTIVITY DRAWER */}
+            <div className={`activity-drawer ${logDrawerOpen ? "open" : ""}`}>
+                <button className="activity-header" onClick={toggleActivityDrawer}>
+                    {logDrawerOpen ? <ChevronDown size={14}/> : <ChevronUp size={14}/>}
+                    <span className="activity-title">{t("activity.title")}</span>
+                    {!logDrawerOpen && newLogCount > 0 && (
+                        <span className="activity-badge">{newLogCount}</span>
+                    )}
+                    {logDrawerOpen && <span className="activity-count">({logs.length})</span>}
+                    <span style={{flex: 1}}/>
+                    {logDrawerOpen && logs.length > 0 && (
+                        <span
+                            className="activity-clear"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                setLogs([]);
+                            }}
+                            role="button"
+                        >
+              {t("activity.clear")}
+            </span>
+                    )}
+                </button>
+                {logDrawerOpen && (
+                    <div className="activity-body">
                         {logs.length === 0 ? (
                             <div className="log-empty">{t("empty.noActivity")}</div>
                         ) : logs.map((l, i) => (
@@ -1567,19 +2024,15 @@ function App() {
                             </div>
                         ))}
                     </div>
-                </div>
+                )}
             </div>
 
+            {/* STATUS BAR */}
             <footer className="status-bar">
-                <span>{q ? t("status.showing", {
-                    current: filteredImages.length,
-                    total: totalInTab
-                }) : t("status.items", {count: totalInTab})}</span>
-                <span className="sep">•</span>
                 <span>{t("status.images", {count: images.length})}</span>
-                <span className="sep">•</span>
+                <span className="sep">·</span>
                 <span>{t("status.files", {count: backups.length, size: totalBackupMB.toFixed(1)})}</span>
-                <span className="sep">•</span>
+                <span className="sep">·</span>
                 <span className={isStale ? "stale-warning" : ""}>
           {lastBackupTs > 0
               ? (isStale ? t("status.stale", {when: formatRelative(lastBackupTs)}) : t("status.lastBackup", {when: formatRelative(lastBackupTs)}))
@@ -1592,115 +2045,57 @@ function App() {
                     <span className="sel-info">{t("status.selected", {count: selectedBackups.size})}</span>}
             </footer>
 
-            {/* ==================== ALL MODALS (unchanged from Phase D) ==================== */}
-            {showSettings && settingsDraft && (
-                <div className="modal-overlay" onClick={() => setShowSettings(false)}>
-                    <div className="modal modal-settings" onClick={(e) => e.stopPropagation()}>
-                        <h2>⚙ {t("settings.title")}</h2>
-                        <div className="form-group">
-                            <label>{t("settings.backupDir")}</label>
-                            <div style={{display: "flex", gap: 8}}>
-                                <input className="text-input" value={settingsDraft.backup_dir} readOnly
-                                       style={{flex: 1}} dir="ltr"/>
-                                <button className="mini-btn" onClick={pickBackupDir}>{t("settings.changeDir")}</button>
-                            </div>
+            {/* COMMAND PALETTE */}
+            {showCommandPalette && (
+                <div className="cmd-overlay" onClick={() => setShowCommandPalette(false)}>
+                    <div className="cmd-modal" onClick={(e) => e.stopPropagation()}>
+                        <div className="cmd-search">
+                            <Search size={16} className="cmd-search-icon"/>
+                            <input
+                                className="cmd-input"
+                                value={commandQuery}
+                                onChange={(e) => {
+                                    setCommandQuery(e.target.value);
+                                    setCommandIndex(0);
+                                }}
+                                placeholder={t("cmdPalette.placeholder")}
+                                autoFocus
+                                onKeyDown={(e) => {
+                                    if (e.key === "ArrowDown") {
+                                        e.preventDefault();
+                                        setCommandIndex(i => Math.min(i + 1, filteredCommands.length - 1));
+                                    } else if (e.key === "ArrowUp") {
+                                        e.preventDefault();
+                                        setCommandIndex(i => Math.max(i - 1, 0));
+                                    } else if (e.key === "Enter") {
+                                        e.preventDefault();
+                                        if (filteredCommands[commandIndex]) runCommand(filteredCommands[commandIndex]);
+                                    }
+                                }}
+                            />
                         </div>
-                        <div className="form-group">
-                            <label><input type="checkbox" checked={settingsDraft.auto_backup_enabled}
-                                          onChange={(e) => setSettingsDraft({
-                                              ...settingsDraft,
-                                              auto_backup_enabled: e.target.checked
-                                          })}/>{" "}
-                                {t("settings.autoBackupEnabled")}</label>
+                        <div className="cmd-list">
+                            {filteredCommands.length === 0 ? (
+                                <div className="cmd-empty">{t("cmdPalette.noResults")}</div>
+                            ) : filteredCommands.map((cmd, i) => (
+                                <button
+                                    key={cmd.id}
+                                    className={`cmd-item ${i === commandIndex ? "selected" : ""} ${cmd.disabled ? "disabled" : ""}`}
+                                    onClick={() => runCommand(cmd)}
+                                    onMouseEnter={() => setCommandIndex(i)}
+                                    disabled={cmd.disabled}
+                                >
+                                    <cmd.icon size={14} className="cmd-item-icon"/>
+                                    <span>{cmd.label}</span>
+                                </button>
+                            ))}
                         </div>
-                        {settingsDraft.auto_backup_enabled && (
-                            <div className="form-group">
-                                <label>{t("settings.interval")}</label>
-                                <input className="text-input" type="number" min={1}
-                                       value={settingsDraft.auto_backup_interval_minutes}
-                                       onChange={(e) => setSettingsDraft({
-                                           ...settingsDraft,
-                                           auto_backup_interval_minutes: Math.max(1, Number(e.target.value))
-                                       })} dir="ltr"/>
-                            </div>
-                        )}
-                        <div className="form-group">
-                            <label><input type="checkbox" checked={settingsDraft.auto_backup_on_pull}
-                                          onChange={(e) => setSettingsDraft({
-                                              ...settingsDraft,
-                                              auto_backup_on_pull: e.target.checked
-                                          })}/>{" "}
-                                {t("settings.autoBackupOnPull")}</label>
-                        </div>
-                        <div className="form-group">
-                            <label><input type="checkbox" checked={settingsDraft.compress_backups}
-                                          onChange={(e) => setSettingsDraft({
-                                              ...settingsDraft,
-                                              compress_backups: e.target.checked
-                                          })}/>{" "}
-                                {t("settings.compress")}</label>
-                        </div>
-                        <div className="form-group">
-                            <label><input type="checkbox" checked={settingsDraft.compare_image_ids}
-                                          onChange={(e) => setSettingsDraft({
-                                              ...settingsDraft,
-                                              compare_image_ids: e.target.checked
-                                          })}/>{" "}
-                                {t("settings.compareIds")}</label>
-                        </div>
-                        <div className="form-group">
-                            <label><input type="checkbox" checked={settingsDraft.verify_checksums}
-                                          onChange={(e) => setSettingsDraft({
-                                              ...settingsDraft,
-                                              verify_checksums: e.target.checked
-                                          })}/>{" "}
-                                Verify checksums on load</label>
-                        </div>
-                        <div className="form-group">
-                            <label><input type="checkbox" checked={settingsDraft.confirm_load}
-                                          onChange={(e) => setSettingsDraft({
-                                              ...settingsDraft,
-                                              confirm_load: e.target.checked
-                                          })}/>{" "}
-                                {t("settings.confirmLoad")}</label>
-                        </div>
-                        <div className="form-group">
-                            <label><input type="checkbox" checked={settingsDraft.close_to_tray}
-                                          onChange={(e) => setSettingsDraft({
-                                              ...settingsDraft,
-                                              close_to_tray: e.target.checked
-                                          })}/>{" "}
-                                {t("settings.closeToTray")}</label>
-                        </div>
-                        <div className="form-group">
-                            <label>{t("settings.keepLast")}</label>
-                            <input className="text-input" type="number" min={0}
-                                   value={settingsDraft.keep_last_backups}
-                                   onChange={(e) => setSettingsDraft({
-                                       ...settingsDraft,
-                                       keep_last_backups: Math.max(0, Number(e.target.value))
-                                   })} dir="ltr"/>
-                        </div>
-                        <div className="form-group">
-                            <label>{t("settings.staleHours")}</label>
-                            <input className="text-input" type="number" min={1}
-                                   value={settingsDraft.stale_hours}
-                                   onChange={(e) => setSettingsDraft({
-                                       ...settingsDraft,
-                                       stale_hours: Math.max(1, Number(e.target.value))
-                                   })} dir="ltr"/>
-                        </div>
-                        <div className="modal-actions">
-                            <button onClick={exportSettingsFn}>📤 {t("settings.export")}</button>
-                            <button onClick={importSettingsFn}>📥 {t("settings.import")}</button>
-                            <span style={{flex: 1}}/>
-                            <button onClick={() => setShowSettings(false)}>{t("preview.cancel")}</button>
-                            <button className="btn-primary" onClick={saveSettingsFn}>{t("settings.saved")}</button>
-                        </div>
+                        <div className="cmd-hint">{t("cmdPalette.hint")}</div>
                     </div>
                 </div>
             )}
 
+            {/* MODALS (Preview, Confirm, Disk, Compose, Profiles, Compare, Dashboard) */}
             {confirmState && (
                 <div className="modal-overlay" onClick={() => setConfirmState(null)}>
                     <div className="modal modal-confirm" onClick={(e) => e.stopPropagation()}>

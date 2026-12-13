@@ -219,6 +219,46 @@
     "never": "Never"
   },
   "settings": {
-    "autoBackupOnPull": "Auto-backup images after pull"
+    "autoBackupOnPull": "Auto-backup images after pull",
+    "sections": {
+      "general": "General",
+      "automation": "Automation",
+      "backupOptions": "Backup options",
+      "system": "System"
+    },
+    "backupDirDesc": "Where .tar files are saved",
+    "autoBackupDesc": "Automatically save all images at a set interval",
+    "autoBackupOnPullDesc": "Save an image immediately after pulling it",
+    "compressDesc": "Save as .tar.gz (smaller, slower)",
+    "compareIdsDesc": "Re-save if image tag matches but ID differs",
+    "verifyChecksums": "Verify checksums on load",
+    "verifyChecksumsDesc": "Check file integrity before loading",
+    "confirmLoadDesc": "Ask before loading images that already exist",
+    "closeToTrayDesc": "Hide to system tray instead of quitting",
+    "keepLastDesc": "0 = keep all backups",
+    "staleHoursDesc": "Warn if no backup in this many hours",
+    "saveChanges": "Save changes",
+    "discard": "Discard",
+    "unsavedChanges": "Unsaved changes"
+  },
+  "activity": {
+    "title": "Activity Log",
+    "clear": "Clear",
+    "expand": "Show logs",
+    "collapse": "Hide logs"
+  },
+  "cmdPalette": {
+    "placeholder": "Type a command...",
+    "noResults": "No commands found",
+    "hint": "↑↓ Navigate · Enter to run · Esc to close"
+  },
+  "empty": {
+    "noImagesHint": "Pull an image from a registry to get started",
+    "noBackupsHint": "Save all images to create your first backup",
+    "noSearchHint": "Try a different search term",
+    "noVolumesHint": "Create a Docker volume to see it here",
+    "pullImage": "Pull an image",
+    "saveAll": "Save all images"
   }
 }
+
