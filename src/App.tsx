@@ -231,6 +231,23 @@ function Toggle({value, onChange}: { value: boolean; onChange: (v: boolean) => v
     );
 }
 
+function SkeletonRows({cols, count = 6}: { cols: number; count?: number }) {
+    const widths = ["w-60", "w-40", "w-20", "w-20", "w-20", "w-40"];
+    return (
+        <>
+            {Array.from({length: count}).map((_, i) => (
+                <tr key={i} className="skeleton-row">
+                    {Array.from({length: cols}).map((__, j) => (
+                        <td key={j}>
+                            <div className={`skeleton-cell ${widths[j] || "w-40"}`}/>
+                        </td>
+                    ))}
+                </tr>
+            ))}
+        </>
+    );
+}
+
 function App() {
     const {t, i18n} = useTranslation();
 
@@ -1350,18 +1367,20 @@ function App() {
                         <span>{i18n.language.startsWith("fa") ? "FA" : "EN"}</span>
                     </button>
                     <button className="icon-btn" onClick={refreshAll} disabled={loading || isBusy}
-                            title={t("app.refresh")}>
+                            title={t("app.refresh")} aria-label={t("app.refresh")}>
                         <RefreshCw size={16} className={loading ? "spin" : ""}/>
                     </button>
                     <button className="icon-btn" onClick={() => setDarkMode((d) => !d)}
-                            title={darkMode ? t("theme.light") : t("theme.dark")}>
+                            title={darkMode ? t("theme.light") : t("theme.dark")}
+                            aria-label={darkMode ? t("theme.light") : t("theme.dark")}>
                         {darkMode ? <Sun size={16}/> : <Moon size={16}/>}
                     </button>
                     <div className="menu-wrap">
                         <button className="icon-btn" onClick={(e) => {
                             e.stopPropagation();
                             setShowMainMenu((v) => !v);
-                        }} title="More">
+                        }}
+                                title="More" aria-label="More options">
                             <MoreVertical size={16}/>
                         </button>
                         {showMainMenu && (
@@ -1562,8 +1581,9 @@ function App() {
             <div className="content">
                 {tab !== "settings" && (
                     <div className="table-container">
-                        {tab === "images" && (
-                            <table className="images-table">
+                        <div className="tab-content" key={tab}>
+                            {tab === "images" && (
+                                <table className="images-table">
                                 <thead>
                                 <tr>
                                     <th className="checkbox-col">
@@ -1596,16 +1616,15 @@ function App() {
                                 </thead>
                                 <tbody>
                                 {filteredImages.length === 0 ? (
-                                    <tr>
-                                        <td colSpan={5}>
-                                            {loading ? (
-                                                <div className="empty-state">
-                                                    <div className="empty-title">{t("empty.noImagesLoading")}</div>
-                                                </div>
-                                            ) : q ? (
-                                                <EmptyState iconNode={<SearchX size={36}/>}
-                                                            title={t("empty.noSearchResults")}
-                                                            hint={t("empty.noSearchHint")}/>
+                                    loading ? (
+                                        <SkeletonRows cols={5} count={6}/>
+                                    ) : (
+                                        <tr>
+                                            <td colSpan={5}>
+                                                {q ? (
+                                                    <EmptyState iconNode={<SearchX size={36}/>}
+                                                                title={t("empty.noSearchResults")}
+                                                                hint={t("empty.noSearchHint")}/>
                                             ) : (
                                                 <EmptyState
                                                     iconNode={<Package size={36}/>}
@@ -1615,8 +1634,9 @@ function App() {
                                                     onAction={pullImage}
                                                 />
                                             )}
-                                        </td>
-                                    </tr>
+                                            </td>
+                                        </tr>
+                                    )
                                 ) : (
                                     filteredImages.map((img) => {
                                         const key = `${img.repository}:${img.tag}`;
@@ -1817,6 +1837,7 @@ function App() {
                             </table>
                         )}
                     </div>
+                    </div>
                 )}
 
                 {/* SETTINGS TAB */}
@@ -1992,40 +2013,42 @@ function App() {
             </div>
 
             {/* ACTIVITY DRAWER */}
-            <div className={`activity-drawer ${logDrawerOpen ? "open" : ""}`}>
-                <button className="activity-header" onClick={toggleActivityDrawer}>
-                    {logDrawerOpen ? <ChevronDown size={14}/> : <ChevronUp size={14}/>}
-                    <span className="activity-title">{t("activity.title")}</span>
-                    {!logDrawerOpen && newLogCount > 0 && (
-                        <span className="activity-badge">{newLogCount}</span>
+            {tab !== "settings" && (logs.length > 0 || newLogCount > 0 || logDrawerOpen) && (
+                <div className={`activity-drawer ${logDrawerOpen ? "open" : ""}`}>
+                    <button className="activity-header" onClick={toggleActivityDrawer}>
+                        {logDrawerOpen ? <ChevronDown size={14}/> : <ChevronUp size={14}/>}
+                        <span className="activity-title">{t("activity.title")}</span>
+                        {!logDrawerOpen && newLogCount > 0 && (
+                            <span className="activity-badge">{newLogCount}</span>
+                        )}
+                        {logDrawerOpen && <span className="activity-count">({logs.length})</span>}
+                        <span style={{flex: 1}}/>
+                        {logDrawerOpen && logs.length > 0 && (
+                            <span
+                                className="activity-clear"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    setLogs([]);
+                                }}
+                                role="button"
+                            >
+                {t("activity.clear")}
+              </span>
+                        )}
+                    </button>
+                    {logDrawerOpen && (
+                        <div className="activity-body">
+                            {logs.length === 0 ? (
+                                <div className="log-empty">{t("empty.noActivity")}</div>
+                            ) : logs.map((l, i) => (
+                                <div key={i} className={`log-entry log-${l.kind}`}>
+                                    <span className="log-time">[{l.time}]</span> {l.text}
+                                </div>
+                            ))}
+                        </div>
                     )}
-                    {logDrawerOpen && <span className="activity-count">({logs.length})</span>}
-                    <span style={{flex: 1}}/>
-                    {logDrawerOpen && logs.length > 0 && (
-                        <span
-                            className="activity-clear"
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                setLogs([]);
-                            }}
-                            role="button"
-                        >
-              {t("activity.clear")}
-            </span>
-                    )}
-                </button>
-                {logDrawerOpen && (
-                    <div className="activity-body">
-                        {logs.length === 0 ? (
-                            <div className="log-empty">{t("empty.noActivity")}</div>
-                        ) : logs.map((l, i) => (
-                            <div key={i} className={`log-entry log-${l.kind}`}>
-                                <span className="log-time">[{l.time}]</span> {l.text}
-                            </div>
-                        ))}
-                    </div>
-                )}
-            </div>
+                </div>
+            )}
 
             {/* STATUS BAR */}
             <footer className="status-bar">
@@ -2409,10 +2432,10 @@ function App() {
 
             {renderContextMenu()}
 
-            <div className="toast-container">
+            <div className="toast-container" aria-live="polite" aria-atomic="true">
                 {toasts.map((tt) => (
-                    <div key={tt.id} className={`toast toast-${tt.kind}`}>
-            <span className="toast-icon">
+                    <div key={tt.id} className={`toast toast-${tt.kind}`} role="status">
+                        <span className="toast-icon">
               {tt.kind === "success" && "✓"}
                 {tt.kind === "error" && "✗"}
                 {tt.kind === "warn" && "⚠"}

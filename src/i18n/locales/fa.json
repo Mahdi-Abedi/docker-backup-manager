@@ -46,9 +46,15 @@
   "empty": {
     "noImages": "ایمیجی یافت نشد",
     "noImagesLoading": "در حال بارگذاری ایمیج‌ها...",
-    "noBackups": "هنوز فایل بک‌آپی وجود ندارد — از تب ایمیج‌ها Save All بزنید",
+    "noBackups": "هنوز فایل بک‌آپی وجود ندارد",
     "noSearchResults": "نتیجه‌ای برای جستجو یافت نشد",
-    "noActivity": "هنوز فعالیتی ثبت نشده"
+    "noActivity": "هنوز فعالیتی ثبت نشده",
+    "noImagesHint": "برای شروع، یک ایمیج از رجیستری دریافت کنید",
+    "noBackupsHint": "همه‌ی ایمیج‌ها را ذخیره کنید تا اولین بک‌آپ ساخته شود",
+    "noSearchHint": "عبارت جستجوی دیگری را امتحان کنید",
+    "noVolumesHint": "یک والیوم داکر بسازید تا اینجا نمایش داده شود",
+    "pullImage": "دریافت ایمیج",
+    "saveAll": "ذخیره‌ی همه"
   },
   "log": {
     "title": "گزارش فعالیت",
@@ -96,19 +102,40 @@
   "settings": {
     "title": "تنظیمات",
     "backupDir": "پوشه بک‌آپ",
+    "backupDirDesc": "محل ذخیره‌ی فایل‌های .tar",
     "changeDir": "تغییر...",
     "autoBackup": "بک‌آپ خودکار",
     "autoBackupEnabled": "فعال‌سازی بک‌آپ خودکار",
+    "autoBackupDesc": "در بازه‌های زمانی مشخص، همه‌ی ایمیج‌ها را ذخیره کن",
     "interval": "فاصله (دقیقه)",
-    "compress": "فشرده‌سازی بک‌آپ‌ها (.tar.gz)",
-    "compareIds": "مقایسه شناسه ایمیج‌ها هنگام بارگذاری",
-    "confirmLoad": "پرسش قبل از بارگذاری (وقتی ایمیج موجود است)",
-    "keepLast": "نگه‌داشتن N بک‌آپ آخر هر ایمیج (۰ = نگه‌داشتن همه)",
-    "staleHours": "هشدار اگر N ساعت بک‌آپ نگرفته‌ایم",
-    "closeToTray": "کوچک شدن به system tray به‌جای خروج",
+    "autoBackupOnPull": "بک‌آپ خودکار بعد از pull",
+    "autoBackupOnPullDesc": "بعد از pull هر ایمیج، بلافاصله بک‌آپ بگیر",
+    "compress": "فشرده‌سازی بک‌آپ‌ها",
+    "compressDesc": "ذخیره به‌صورت .tar.gz (حجم کمتر، زمان بیشتر)",
+    "compareIds": "مقایسه‌ی شناسه‌ی ایمیج‌ها",
+    "compareIdsDesc": "اگر تگ یکسان ولی ID متفاوت باشد، بازنویسی شود",
+    "verifyChecksums": "بررسی checksum هنگام بارگذاری",
+    "verifyChecksumsDesc": "صحت فایل را قبل از لود تأیید می‌کند",
+    "confirmLoad": "پرسش قبل از بارگذاری",
+    "confirmLoadDesc": "قبل از بارگذاری ایمیج‌های موجود، تأیید بگیر",
+    "closeToTray": "بستن به system tray",
+    "closeToTrayDesc": "به‌جای بستن، پنجره در tray پنهان شود",
+    "keepLast": "نگه‌داشتن N بک‌آپ آخر",
+    "keepLastDesc": "۰ = نگه‌داشتن همه",
+    "staleHours": "هشدار کهنگی (ساعت)",
+    "staleHoursDesc": "اگر بیشتر از این مدت بک‌آپ نگیری، هشدار می‌دهد",
     "export": "خروجی تنظیمات",
     "import": "ورود تنظیمات",
-    "saved": "تنظیمات ذخیره شد"
+    "saved": "تنظیمات ذخیره شد",
+    "sections": {
+      "general": "عمومی",
+      "automation": "خودکارسازی",
+      "backupOptions": "گزینه‌های بک‌آپ",
+      "system": "سیستم"
+    },
+    "saveChanges": "ذخیره تغییرات",
+    "discard": "انصراف",
+    "unsavedChanges": "تغییرات ذخیره نشده"
   },
   "volumes": {
     "title": "والیوم‌ها",
@@ -148,7 +175,7 @@
     "active": "فعال",
     "size": "حجم",
     "reclaimable": "قابل آزادسازی",
-    "open": "نمایش مصرف دیسک",
+    "open": "مصرف دیسک",
     "refresh": "بروزرسانی",
     "close": "بستن"
   },
@@ -218,29 +245,6 @@
     "close": "بستن",
     "never": "هرگز"
   },
-  "settings": {
-    "autoBackupOnPull": "بک‌آپ خودکار ایمیج بعد از pull",
-    "sections": {
-      "general": "عمومی",
-      "automation": "خودکارسازی",
-      "backupOptions": "گزینه‌های بک‌آپ",
-      "system": "سیستم"
-    },
-    "backupDirDesc": "محل ذخیره‌ی فایل‌های .tar",
-    "autoBackupDesc": "در بازه‌های زمانی مشخص، همه‌ی ایمیج‌ها را ذخیره کن",
-    "autoBackupOnPullDesc": "بعد از pull هر ایمیج، بلافاصله بک‌آپ بگیر",
-    "compressDesc": "ذخیره به‌صورت .tar.gz (حجم کمتر، زمان بیشتر)",
-    "compareIdsDesc": "اگر تگ یکسان ولی ID متفاوت باشد، بازنویسی شود",
-    "verifyChecksums": "بررسی checksum هنگام بارگذاری",
-    "verifyChecksumsDesc": "صحت فایل را قبل از لود تأیید می‌کند",
-    "confirmLoadDesc": "قبل از بارگذاری ایمیج‌های موجود، تأیید بگیر",
-    "closeToTrayDesc": "به‌جای بستن، پنجره در tray پنهان شود",
-    "keepLastDesc": "۰ = نگه‌داشتن همه",
-    "staleHoursDesc": "اگر بیشتر از این مدت بک‌آپ نگیری، هشدار می‌دهد",
-    "saveChanges": "ذخیره تغییرات",
-    "discard": "انصراف",
-    "unsavedChanges": "تغییرات ذخیره نشده"
-  },
   "activity": {
     "title": "گزارش فعالیت",
     "clear": "پاک کردن",
@@ -251,13 +255,5 @@
     "placeholder": "یک دستور تایپ کنید...",
     "noResults": "دستوری یافت نشد",
     "hint": "↑↓ حرکت · Enter اجرا · Esc بستن"
-  },
-  "empty": {
-    "noImagesHint": "برای شروع، یک ایمیج از رجیستری دریافت کنید",
-    "noBackupsHint": "همه‌ی ایمیج‌ها را ذخیره کنید تا اولین بک‌آپ ساخته شود",
-    "noSearchHint": "عبارت جستجوی دیگری را امتحان کنید",
-    "noVolumesHint": "یک والیوم داکر بسازید تا اینجا نمایش داده شود",
-    "pullImage": "دریافت ایمیج",
-    "saveAll": "ذخیره‌ی همه"
   }
 }

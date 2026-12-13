@@ -46,9 +46,15 @@
   "empty": {
     "noImages": "No images found",
     "noImagesLoading": "Loading images...",
-    "noBackups": "No backup files yet — go to Images tab and click Save All",
+    "noBackups": "No backup files yet",
     "noSearchResults": "No results for this search",
-    "noActivity": "No activity yet"
+    "noActivity": "No activity yet",
+    "noImagesHint": "Pull an image from a registry to get started",
+    "noBackupsHint": "Save all images to create your first backup",
+    "noSearchHint": "Try a different search term",
+    "noVolumesHint": "Create a Docker volume to see it here",
+    "pullImage": "Pull an image",
+    "saveAll": "Save all images"
   },
   "log": {
     "title": "Activity Log",
@@ -78,7 +84,7 @@
     "selected": "Selected: {{count}}",
     "lastBackup": "Last backup: {{when}}",
     "neverBackedUp": "Never backed up",
-    "stale": "⚠ Last backup was {{when}} ago"
+    "stale": "⚠ Last backup was {{when}}"
   },
   "confirm": {
     "deleteFile": "Delete this file?\n\n{{name}}"
@@ -96,19 +102,40 @@
   "settings": {
     "title": "Settings",
     "backupDir": "Backup Folder",
+    "backupDirDesc": "Where .tar files are saved",
     "changeDir": "Change...",
     "autoBackup": "Automatic Backup",
     "autoBackupEnabled": "Enable automatic backup",
+    "autoBackupDesc": "Automatically save all images at a set interval",
     "interval": "Interval (minutes)",
-    "compress": "Compress backups (.tar.gz)",
-    "compareIds": "Compare image IDs on load",
-    "confirmLoad": "Ask before loading (when images already exist)",
-    "keepLast": "Keep last N backups per image (0 = keep all)",
-    "staleHours": "Warn if no backup in N hours",
-    "closeToTray": "Minimize to system tray instead of quitting",
+    "autoBackupOnPull": "Auto-backup after pull",
+    "autoBackupOnPullDesc": "Save an image immediately after pulling it",
+    "compress": "Compress backups",
+    "compressDesc": "Save as .tar.gz (smaller, slower)",
+    "compareIds": "Compare image IDs",
+    "compareIdsDesc": "Re-save if image tag matches but ID differs",
+    "verifyChecksums": "Verify checksums on load",
+    "verifyChecksumsDesc": "Check file integrity before loading",
+    "confirmLoad": "Ask before loading",
+    "confirmLoadDesc": "Ask before loading images that already exist",
+    "closeToTray": "Close to system tray",
+    "closeToTrayDesc": "Hide to system tray instead of quitting",
+    "keepLast": "Keep last backups per image",
+    "keepLastDesc": "0 = keep all backups",
+    "staleHours": "Stale warning (hours)",
+    "staleHoursDesc": "Warn if no backup in this many hours",
     "export": "Export Settings",
     "import": "Import Settings",
-    "saved": "Settings saved"
+    "saved": "Settings saved",
+    "sections": {
+      "general": "General",
+      "automation": "Automation",
+      "backupOptions": "Backup options",
+      "system": "System"
+    },
+    "saveChanges": "Save changes",
+    "discard": "Discard",
+    "unsavedChanges": "Unsaved changes"
   },
   "volumes": {
     "title": "Volumes",
@@ -148,7 +175,7 @@
     "active": "Active",
     "size": "Size",
     "reclaimable": "Reclaimable",
-    "open": "Show Disk Usage",
+    "open": "Disk Usage",
     "refresh": "Refresh",
     "close": "Close"
   },
@@ -218,29 +245,6 @@
     "close": "Close",
     "never": "Never"
   },
-  "settings": {
-    "autoBackupOnPull": "Auto-backup images after pull",
-    "sections": {
-      "general": "General",
-      "automation": "Automation",
-      "backupOptions": "Backup options",
-      "system": "System"
-    },
-    "backupDirDesc": "Where .tar files are saved",
-    "autoBackupDesc": "Automatically save all images at a set interval",
-    "autoBackupOnPullDesc": "Save an image immediately after pulling it",
-    "compressDesc": "Save as .tar.gz (smaller, slower)",
-    "compareIdsDesc": "Re-save if image tag matches but ID differs",
-    "verifyChecksums": "Verify checksums on load",
-    "verifyChecksumsDesc": "Check file integrity before loading",
-    "confirmLoadDesc": "Ask before loading images that already exist",
-    "closeToTrayDesc": "Hide to system tray instead of quitting",
-    "keepLastDesc": "0 = keep all backups",
-    "staleHoursDesc": "Warn if no backup in this many hours",
-    "saveChanges": "Save changes",
-    "discard": "Discard",
-    "unsavedChanges": "Unsaved changes"
-  },
   "activity": {
     "title": "Activity Log",
     "clear": "Clear",
@@ -251,14 +255,5 @@
     "placeholder": "Type a command...",
     "noResults": "No commands found",
     "hint": "↑↓ Navigate · Enter to run · Esc to close"
-  },
-  "empty": {
-    "noImagesHint": "Pull an image from a registry to get started",
-    "noBackupsHint": "Save all images to create your first backup",
-    "noSearchHint": "Try a different search term",
-    "noVolumesHint": "Create a Docker volume to see it here",
-    "pullImage": "Pull an image",
-    "saveAll": "Save all images"
   }
 }
-
