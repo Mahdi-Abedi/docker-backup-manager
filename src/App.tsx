@@ -5,6 +5,30 @@ import {useTranslation} from "react-i18next";
 import {isRTL} from "./i18n";
 import {open, save} from "@tauri-apps/plugin-dialog";
 import {getCurrentWebview} from "@tauri-apps/api/webview";
+import {
+    AlertTriangle,
+    ChevronDown,
+    CloudDownload,
+    Download,
+    Eraser,
+    Eye,
+    FileText,
+    FolderOpen,
+    GitCompare,
+    Globe,
+    HardDrive,
+    Layers,
+    LayoutDashboard,
+    Moon,
+    MoreVertical,
+    RefreshCw,
+    Save,
+    Search,
+    Settings,
+    Sun,
+    Trash2,
+    X,
+} from "lucide-react";
 import "./App.css";
 
 // ==================== INTERFACES ====================
@@ -14,6 +38,7 @@ interface ImageInfo {
     id: string;
     size: string;
 }
+
 interface BackupFile {
     name: string;
     path: string;
@@ -158,11 +183,10 @@ function matchToLocal(name: string, dockerImages: ImageInfo[]): string | null {
     return null;
 }
 
-// ==================== COMPONENT ====================
 function App() {
     const {t, i18n} = useTranslation();
 
-    // ---------- Core state ----------
+    // Core state
     const [tab, setTab] = useState<Tab>("images");
     const [images, setImages] = useState<ImageInfo[]>([]);
     const [backups, setBackups] = useState<BackupFile[]>([]);
@@ -187,7 +211,7 @@ function App() {
     const [imageSort, setImageSort] = useState<SortState<ImageSortField>>({field: "repository", dir: "asc"});
     const [backupSort, setBackupSort] = useState<SortState<BackupSortField>>({field: "name", dir: "asc"});
 
-    // ---------- Phase C state ----------
+    // Phase C
     const [showDiskUsage, setShowDiskUsage] = useState(false);
     const [diskUsage, setDiskUsage] = useState<DiskUsageRow[]>([]);
     const [showCompose, setShowCompose] = useState(false);
@@ -198,10 +222,14 @@ function App() {
     const [newProfileName, setNewProfileName] = useState("");
     const [compareResult, setCompareResult] = useState<CompareResult | null>(null);
 
-    // ---------- Phase D state ----------
+    // Phase D
     const [showDashboard, setShowDashboard] = useState(false);
     const [dockerContext, setDockerContext] = useState<string>("");
     const [contextBannerDismissed, setContextBannerDismissed] = useState(false);
+
+    // Session 1: dropdown menus
+    const [showMainMenu, setShowMainMenu] = useState(false);
+    const [showActionsMenu, setShowActionsMenu] = useState(false);
 
     const toastIdRef = useRef(0);
     const searchRef = useRef<HTMLInputElement>(null);
@@ -310,12 +338,10 @@ function App() {
         }
     };
 
-    // Phase D: load docker context
     const loadDockerContext = async () => {
         try {
-            const ctx = await invoke<string>("get_docker_context");
-            setDockerContext(ctx);
-        } catch (e) { /* ignore */
+            setDockerContext(await invoke<string>("get_docker_context"));
+        } catch {
         }
     };
 
@@ -324,7 +350,6 @@ function App() {
         loadDockerContext();
     };
 
-    // ==================== INITIAL LOAD ====================
     useEffect(() => {
         refreshAll();
         loadSettingsFn();
@@ -453,6 +478,17 @@ function App() {
             unlisten?.();
         };
     }, [addLog, showToast]);
+
+    // Close dropdowns on outside click
+    useEffect(() => {
+        if (!showMainMenu && !showActionsMenu) return;
+        const close = () => {
+            setShowMainMenu(false);
+            setShowActionsMenu(false);
+        };
+        window.addEventListener("click", close);
+        return () => window.removeEventListener("click", close);
+    }, [showMainMenu, showActionsMenu]);
 
     // ==================== SAVE / LOAD ====================
     const runSaveAll = async (imagesList: string[] | null) => {
@@ -686,7 +722,6 @@ function App() {
             addLog("success", `✓ Pulled ${name}`);
             showToast("success", `Pulled ${name}.`, 4000);
             await loadImages();
-            // Phase D: if auto_backup_on_pull is on, the backend handles it — refresh backups too
             if (settings?.auto_backup_on_pull) await loadBackups();
         } catch (e) {
             const msg = String(e).split("\n")[0];
@@ -747,7 +782,7 @@ function App() {
         }
     };
 
-    // ==================== PHASE C: DISK USAGE ====================
+    // ==================== PHASE C ====================
     const openDiskUsage = async () => {
         try {
             const rows = await invoke<DiskUsageRow[]>("get_disk_usage");
@@ -766,7 +801,6 @@ function App() {
         }
     };
 
-    // ==================== PHASE C: PRUNE ====================
     const runPrune = () => {
         if (busyOp) return;
         setConfirmState({
@@ -790,19 +824,12 @@ function App() {
         });
     };
 
-    // ==================== PHASE C: COMPOSE ====================
     const openCompose = async () => {
-        const path = await open({
-            multiple: false,
-            filters: [{name: "Compose", extensions: ["yml", "yaml"]}],
-        });
+        const path = await open({multiple: false, filters: [{name: "Compose", extensions: ["yml", "yaml"]}]});
         if (!path || typeof path !== "string") return;
         try {
             const names = await invoke<string[]>("parse_compose_file", {path});
-            const items: ComposeItem[] = names.map((n) => ({
-                name: n,
-                dockerMatch: matchToLocal(n, images),
-            }));
+            const items: ComposeItem[] = names.map((n) => ({name: n, dockerMatch: matchToLocal(n, images)}));
             setComposeImages(items);
             setComposeSelected(new Set(items.map((i) => i.name)));
             setShowCompose(true);
@@ -813,11 +840,9 @@ function App() {
     };
 
     const composeAddSelection = () => {
-        const valid = composeImages
-            .filter((i) => composeSelected.has(i.name) && i.dockerMatch)
-            .map((i) => i.dockerMatch!);
+        const valid = composeImages.filter((i) => composeSelected.has(i.name) && i.dockerMatch).map((i) => i.dockerMatch!);
         if (valid.length === 0) {
-            showToast("warn", "None of the selected images are available locally (pull them first)");
+            showToast("warn", "None of the selected images are available locally");
             return;
         }
         setSelectedImages((prev) => {
@@ -830,18 +855,15 @@ function App() {
     };
 
     const composeSaveThese = async () => {
-        const valid = composeImages
-            .filter((i) => composeSelected.has(i.name) && i.dockerMatch)
-            .map((i) => i.dockerMatch!);
+        const valid = composeImages.filter((i) => composeSelected.has(i.name) && i.dockerMatch).map((i) => i.dockerMatch!);
         if (valid.length === 0) {
-            showToast("warn", "None of the selected images are available locally (pull them first)");
+            showToast("warn", "None of the selected images are available locally");
             return;
         }
         setShowCompose(false);
         await runSaveAll(valid);
     };
 
-    // ==================== PHASE C: PROFILES ====================
     const openProfiles = async () => {
         try {
             setProfiles(await invoke<Profile[]>("list_profiles"));
@@ -879,8 +901,7 @@ function App() {
         }
         try {
             await invoke("save_profile", {name: newProfileName.trim(), images: Array.from(selectedImages)});
-            const updated = await invoke<Profile[]>("list_profiles");
-            setProfiles(updated);
+            setProfiles(await invoke<Profile[]>("list_profiles"));
             showToast("success", t("profiles.saved", {name: newProfileName.trim()}));
             setNewProfileName("");
         } catch (e) {
@@ -888,12 +909,9 @@ function App() {
         }
     };
 
-    // ==================== PHASE D: MANIFEST / DASHBOARD ====================
+    // ==================== PHASE D ====================
     const exportManifestFn = async () => {
-        const path = await save({
-            defaultPath: "dbm-manifest.json",
-            filters: [{name: "JSON", extensions: ["json"]}],
-        });
+        const path = await save({defaultPath: "dbm-manifest.json", filters: [{name: "JSON", extensions: ["json"]}]});
         if (path && typeof path === "string") {
             try {
                 await invoke("export_backup_manifest", {path});
@@ -908,10 +926,7 @@ function App() {
     };
 
     const importManifestFn = async () => {
-        const path = await open({
-            multiple: false,
-            filters: [{name: "JSON", extensions: ["json"]}],
-        });
+        const path = await open({multiple: false, filters: [{name: "JSON", extensions: ["json"]}]});
         if (path && typeof path === "string") {
             try {
                 const count = await invoke<number>("import_backup_manifest", {path});
@@ -927,7 +942,6 @@ function App() {
     };
 
     const openDashboard = async () => {
-        // بارگذاری اطلاعات تازه هنگام باز شدن داشبورد
         try {
             setDiskUsage(await invoke<DiskUsageRow[]>("get_disk_usage"));
         } catch {
@@ -952,6 +966,8 @@ function App() {
                 setShowProfiles(false);
                 setCompareResult(null);
                 setShowDashboard(false);
+                setShowMainMenu(false);
+                setShowActionsMenu(false);
                 return;
             }
             if (inInput) return;
@@ -1095,7 +1111,6 @@ function App() {
         );
     };
 
-    // Compose summary
     const composeAvailable = composeImages.filter((i) => i.dockerMatch).length;
     const composeSelectedValid = composeImages.filter((i) => composeSelected.has(i.name) && i.dockerMatch).length;
     const composeSelectedTotal = composeSelected.size;
@@ -1103,30 +1118,76 @@ function App() {
     // ==================== RENDER ====================
     return (
         <div className="app">
+            {/* ==================== HEADER ==================== */}
             <header className="app-header">
-                <h1>🐳 {t("app.title")}</h1>
+                <div className="app-brand">
+                    <span className="brand-icon">🐳</span>
+                    <h1>{t("app.title")}</h1>
+                </div>
                 <div className="header-actions">
-                    <select className="lang-select" value={i18n.language.startsWith("fa") ? "fa" : "en"}
-                            onChange={(e) => i18n.changeLanguage(e.target.value)}>
-                        <option value="en">🌐 EN</option>
-                        <option value="fa">🌐 FA</option>
-                    </select>
-                    <button className="theme-btn" onClick={() => setDarkMode((d) => !d)}>
-                        {darkMode ? t("theme.light") : t("theme.dark")}
+                    <button
+                        className="icon-btn lang-btn"
+                        onClick={() => i18n.changeLanguage(i18n.language.startsWith("fa") ? "en" : "fa")}
+                        title={t("lang.label")}
+                    >
+                        <Globe size={16}/>
+                        <span>{i18n.language.startsWith("fa") ? "FA" : "EN"}</span>
                     </button>
-                    <button onClick={openDashboard} title={t("dashboard.open")}>🏠</button>
-                    <button onClick={openDiskUsage} title={t("diskUsage.open")}>📊</button>
-                    <button onClick={() => {
-                        setShowSettings(true);
-                        setSettingsDraft(settings);
-                    }}>⚙ {t("settings.title")}</button>
-                    <button onClick={refreshAll} disabled={loading || isBusy}>
-                        {loading ? t("toolbar.loading") : `🔄 ${t("app.refresh")}`}
+                    <button
+                        className="icon-btn"
+                        onClick={refreshAll}
+                        disabled={loading || isBusy}
+                        title={t("app.refresh")}
+                    >
+                        <RefreshCw size={16} className={loading ? "spin" : ""}/>
                     </button>
+                    <button
+                        className="icon-btn"
+                        onClick={() => setDarkMode((d) => !d)}
+                        title={darkMode ? t("theme.light") : t("theme.dark")}
+                    >
+                        {darkMode ? <Sun size={16}/> : <Moon size={16}/>}
+                    </button>
+                    <div className="menu-wrap">
+                        <button
+                            className="icon-btn"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                setShowMainMenu((v) => !v);
+                            }}
+                            title="More"
+                        >
+                            <MoreVertical size={16}/>
+                        </button>
+                        {showMainMenu && (
+                            <div className="dropdown-menu" onClick={(e) => e.stopPropagation()}>
+                                <button className="dropdown-item" onClick={() => {
+                                    setShowMainMenu(false);
+                                    openDashboard();
+                                }}>
+                                    <LayoutDashboard size={14}/> <span>{t("dashboard.open")}</span>
+                                </button>
+                                <button className="dropdown-item" onClick={() => {
+                                    setShowMainMenu(false);
+                                    openDiskUsage();
+                                }}>
+                                    <HardDrive size={14}/> <span>{t("diskUsage.open")}</span>
+                                </button>
+                                <div className="dropdown-sep"/>
+                                <button className="dropdown-item" onClick={() => {
+                                    setShowMainMenu(false);
+                                    setShowSettings(true);
+                                    setSettingsDraft(settings);
+                                }}>
+                                    <Settings size={14}/> <span>{t("settings.title")}</span>
+                                </button>
+                            </div>
+                        )}
+                    </div>
                 </div>
             </header>
 
-            {/* Phase D: context warning banner */}
+            {/* Context warning banner */}
             {dockerContext && dockerContext !== "default" && dockerContext !== "desktop-linux" && !contextBannerDismissed && (
                 <div className="context-banner">
                     <span>{t("context.warning", {name: dockerContext})}</span>
@@ -1134,74 +1195,143 @@ function App() {
                 </div>
             )}
 
+            {/* ==================== TABS ==================== */}
             <div className="tabs">
                 <button className={tab === "images" ? "tab active" : "tab"} onClick={() => {
                     setTab("images");
                     setSearchQuery("");
                 }}>
-                    🐳 {t("tabs.images")} ({images.length})
+                    🐳 {t("tabs.images")} <span className="tab-count">{images.length}</span>
                 </button>
                 <button className={tab === "backups" ? "tab active" : "tab"} onClick={() => {
                     setTab("backups");
                     setSearchQuery("");
                 }}>
-                    📁 {t("tabs.backups")} ({backups.length})
+                    📁 {t("tabs.backups")} <span className="tab-count">{backups.length}</span>
                 </button>
                 <button className={tab === "volumes" ? "tab active" : "tab"} onClick={() => {
                     setTab("volumes");
                     setSearchQuery("");
                 }}>
-                    💾 {t("volumes.title")} ({volumes.length})
+                    💾 {t("volumes.title")} <span className="tab-count">{volumes.length}</span>
                 </button>
                 <div className="backup-dir" dir="ltr" title={settings?.backup_dir}>
                     📂 <span className="dir-text">{settings?.backup_dir || "..."}</span>
                 </div>
             </div>
 
+            {/* ==================== TOOLBAR ==================== */}
             <div className="toolbar">
                 {tab === "images" && (
                     <>
-                        <button className="btn-primary" onClick={saveAll} disabled={isBusy || images.length === 0}>
-                            {busyOp === "save" ? t("toolbar.saving") : `💾 ${t("toolbar.saveAll")}`}
+                        <button className="btn btn-primary" onClick={saveAll} disabled={isBusy || images.length === 0}>
+                            <Save size={14}/>
+                            <span>{busyOp === "save" ? t("toolbar.saving") : t("toolbar.saveAll")}</span>
                         </button>
-                        <button onClick={() => previewSave(selectedImages.size > 0 ? Array.from(selectedImages) : null)}
+                        <button className="btn btn-secondary"
+                                onClick={() => previewSave(selectedImages.size > 0 ? Array.from(selectedImages) : null)}
                                 disabled={isBusy || images.length === 0}>
-                            👁 {t("toolbar.previewSave")}
+                            <Eye size={14}/>
+                            <span>{t("toolbar.previewSave")}</span>
                         </button>
-                        <button onClick={saveSelected} disabled={isBusy || selectedImages.size === 0}>
-                            💾 {t("toolbar.saveSelected")} ({selectedImages.size})
+                        <button className="btn btn-secondary" onClick={saveSelected}
+                                disabled={isBusy || selectedImages.size === 0}>
+                            <Save size={14}/>
+                            <span>{t("toolbar.saveSelected")} ({selectedImages.size})</span>
                         </button>
-                        <button onClick={openCompose} disabled={isBusy}>📄 {t("compose.button")}</button>
-                        <button onClick={openProfiles} disabled={isBusy}>📁 {t("profiles.button")}</button>
-                        <button onClick={pullImage} disabled={isBusy}>📦 {t("registry.pull")}</button>
-                        <button onClick={runPrune} disabled={isBusy}>🧹 {t("prune.button")}</button>
-                        <button onClick={compareSystem} disabled={isBusy}>🔍 {t("compare.title")}</button>
+                        <div className="menu-wrap">
+                            <button
+                                className="btn btn-secondary"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    setShowActionsMenu((v) => !v);
+                                }}
+                                disabled={isBusy}
+                            >
+                                <span>Actions</span>
+                                <ChevronDown size={12}/>
+                            </button>
+                            {showActionsMenu && (
+                                <div className="dropdown-menu" onClick={(e) => e.stopPropagation()}>
+                                    <button className="dropdown-item" onClick={() => {
+                                        setShowActionsMenu(false);
+                                        openCompose();
+                                    }}>
+                                        <FileText size={14}/> <span>{t("compose.button")}</span>
+                                    </button>
+                                    <button className="dropdown-item" onClick={() => {
+                                        setShowActionsMenu(false);
+                                        openProfiles();
+                                    }}>
+                                        <Layers size={14}/> <span>{t("profiles.button")}</span>
+                                    </button>
+                                    <button className="dropdown-item" onClick={() => {
+                                        setShowActionsMenu(false);
+                                        pullImage();
+                                    }}>
+                                        <CloudDownload size={14}/> <span>{t("registry.pull")}</span>
+                                    </button>
+                                    <button className="dropdown-item" onClick={() => {
+                                        setShowActionsMenu(false);
+                                        runPrune();
+                                    }}>
+                                        <Eraser size={14}/> <span>{t("prune.button")}</span>
+                                    </button>
+                                    <div className="dropdown-sep"/>
+                                    <button className="dropdown-item" onClick={() => {
+                                        setShowActionsMenu(false);
+                                        compareSystem();
+                                    }}>
+                                        <GitCompare size={14}/> <span>{t("compare.title")}</span>
+                                    </button>
+                                </div>
+                            )}
+                        </div>
                     </>
                 )}
                 {tab === "backups" && (
                     <>
-                        <button className="btn-primary" onClick={() => loadAll(false, null)}
+                        <button className="btn btn-primary" onClick={() => loadAll(false, null)}
                                 disabled={isBusy || backups.length === 0}>
-                            {busyOp === "load" ? t("toolbar.loading") : `📥 ${t("toolbar.loadAll")}`}
+                            <Download size={14}/>
+                            <span>{busyOp === "load" ? t("toolbar.loading") : t("toolbar.loadAll")}</span>
                         </button>
-                        <button onClick={() => loadAll(true, null)} disabled={isBusy || backups.length === 0}>
-                            ⚠ {t("toolbar.forceLoadAll")}
+                        <button className="btn btn-secondary" onClick={() => loadAll(true, null)}
+                                disabled={isBusy || backups.length === 0}>
+                            <AlertTriangle size={14}/>
+                            <span>{t("toolbar.forceLoadAll")}</span>
                         </button>
-                        <button onClick={loadSelected} disabled={isBusy || selectedBackups.size === 0}>
-                            📥 {t("toolbar.loadSelected")} ({selectedBackups.size})
+                        <button className="btn btn-secondary" onClick={loadSelected}
+                                disabled={isBusy || selectedBackups.size === 0}>
+                            <Download size={14}/>
+                            <span>{t("toolbar.loadSelected")} ({selectedBackups.size})</span>
                         </button>
-                        <button onClick={deleteSelectedBackups} disabled={isBusy || selectedBackups.size === 0}>
-                            🗑 Delete ({selectedBackups.size})
+                        <button className="btn btn-danger-outline" onClick={deleteSelectedBackups}
+                                disabled={isBusy || selectedBackups.size === 0}>
+                            <Trash2 size={14}/>
+                            <span>Delete ({selectedBackups.size})</span>
                         </button>
-                        <button onClick={openFolder}>📂 {t("toolbar.openFolder")}</button>
+                        <button className="btn btn-secondary" onClick={openFolder}>
+                            <FolderOpen size={14}/>
+                            <span>{t("toolbar.openFolder")}</span>
+                        </button>
                     </>
                 )}
-                {tab === "volumes" && <button onClick={loadVolumes} disabled={isBusy}>🔄 Refresh Volumes</button>}
+                {tab === "volumes" && (
+                    <button className="btn btn-secondary" onClick={loadVolumes} disabled={isBusy}>
+                        <RefreshCw size={14}/>
+                        <span>Refresh Volumes</span>
+                    </button>
+                )}
                 <div className="search-wrap">
-                    <span className="search-icon">🔍</span>
+                    <Search size={14} className="search-icon"/>
                     <input ref={searchRef} className="search-input" type="text" value={searchQuery}
                            onChange={(e) => setSearchQuery(e.target.value)} placeholder={t("search.images")}/>
-                    {searchQuery && <button className="search-clear" onClick={() => setSearchQuery("")}>✕</button>}
+                    {searchQuery && (
+                        <button className="search-clear" onClick={() => setSearchQuery("")}>
+                            <X size={12}/>
+                        </button>
+                    )}
                 </div>
             </div>
 
@@ -1216,6 +1346,7 @@ function App() {
 
             {error && <div className="error">❌ {error}</div>}
 
+            {/* ==================== CONTENT (TABLE + LOG) ==================== */}
             <div className="content">
                 <div className="table-container">
                     {tab === "images" && (
@@ -1279,8 +1410,7 @@ function App() {
                                                         {label: "💾 Save this image", onClick: () => runSaveAll([key])},
                                                     ],
                                                 });
-                                            }}
-                                        >
+                                            }}>
                                             <td className="checkbox-col"><input type="checkbox"
                                                                                 checked={selectedImages.has(key)}
                                                                                 onChange={() => toggleImage(key)}/></td>
@@ -1362,8 +1492,7 @@ function App() {
                                                     },
                                                 ],
                                             });
-                                        }}
-                                    >
+                                        }}>
                                         <td className="checkbox-col"><input type="checkbox"
                                                                             checked={selectedBackups.has(b.path)}
                                                                             onChange={() => toggleBackup(b.path)}/></td>
@@ -1414,8 +1543,7 @@ function App() {
                                                 {label: "💾 Backup volume", onClick: () => backupVolume(v)},
                                             ],
                                         });
-                                    }}
-                                >
+                                    }}>
                                     <td className="ltr-cell">{v}</td>
                                     <td className="actions-col">
                                         <button className="mini-btn" onClick={() => backupVolume(v)}
@@ -1464,7 +1592,7 @@ function App() {
                     <span className="sel-info">{t("status.selected", {count: selectedBackups.size})}</span>}
             </footer>
 
-            {/* ==================== SETTINGS MODAL ==================== */}
+            {/* ==================== ALL MODALS (unchanged from Phase D) ==================== */}
             {showSettings && settingsDraft && (
                 <div className="modal-overlay" onClick={() => setShowSettings(false)}>
                     <div className="modal modal-settings" onClick={(e) => e.stopPropagation()}>
@@ -1573,7 +1701,6 @@ function App() {
                 </div>
             )}
 
-            {/* ==================== CONFIRM MODAL ==================== */}
             {confirmState && (
                 <div className="modal-overlay" onClick={() => setConfirmState(null)}>
                     <div className="modal modal-confirm" onClick={(e) => e.stopPropagation()}>
@@ -1585,15 +1712,13 @@ function App() {
                             <button className="btn-danger" onClick={() => {
                                 confirmState.onConfirm();
                                 setConfirmState(null);
-                            }}>
-                                OK
+                            }}>OK
                             </button>
                         </div>
                     </div>
                 </div>
             )}
 
-            {/* ==================== PREVIEW MODAL ==================== */}
             {previewState && (
                 <div className="modal-overlay" onClick={() => setPreviewState(null)}>
                     <div className="modal modal-preview" onClick={(e) => e.stopPropagation()}>
@@ -1633,7 +1758,6 @@ function App() {
                 </div>
             )}
 
-            {/* ==================== DISK USAGE MODAL ==================== */}
             {showDiskUsage && (
                 <div className="modal-overlay" onClick={() => setShowDiskUsage(false)}>
                     <div className="modal modal-disk" onClick={(e) => e.stopPropagation()}>
@@ -1673,7 +1797,6 @@ function App() {
                 </div>
             )}
 
-            {/* ==================== COMPOSE MODAL ==================== */}
             {showCompose && (
                 <div className="modal-overlay" onClick={() => setShowCompose(false)}>
                     <div className="modal modal-compose" onClick={(e) => e.stopPropagation()}>
@@ -1724,7 +1847,6 @@ function App() {
                 </div>
             )}
 
-            {/* ==================== PROFILES MODAL ==================== */}
             {showProfiles && (
                 <div className="modal-overlay" onClick={() => setShowProfiles(false)}>
                     <div className="modal modal-profiles" onClick={(e) => e.stopPropagation()}>
@@ -1763,7 +1885,6 @@ function App() {
                 </div>
             )}
 
-            {/* ==================== COMPARE MODAL ==================== */}
             {compareResult && (
                 <div className="modal-overlay" onClick={() => setCompareResult(null)}>
                     <div className="modal modal-compare" onClick={(e) => e.stopPropagation()}>
@@ -1811,7 +1932,6 @@ function App() {
                 </div>
             )}
 
-            {/* ==================== DASHBOARD MODAL (Phase D) ==================== */}
             {showDashboard && (() => {
                 const totalImageBytes = images.reduce((s, img) => s + parseSize(img.size), 0);
                 const totalImageMB = totalImageBytes / (1024 * 1024);
