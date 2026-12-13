@@ -673,16 +673,18 @@ body {
 }
 
 .actions-col {
-    width: 100px;
+    width: 120px;
+    min-width: 120px;
     text-align: center !important;
+    white-space: nowrap;
 }
 
 .mini-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 4px 8px;
-    margin: 0 2px;
+    padding: 4px 6px;
+    margin: 0 1px;
     border: 1px solid var(--border-strong);
     background: var(--bg);
     color: var(--fg);

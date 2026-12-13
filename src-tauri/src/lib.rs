@@ -9,7 +9,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
@@ -1344,19 +1344,166 @@ async fn delete_volume(name: String) -> Result<(), String> {
     run_docker(&["volume", "rm", &name]).map(|_| ())
 }
 
+// ==================== VOLUME BACKUP HELPERS ====================
+
+struct TempDockerContainer {
+    name: String,
+}
+
+impl Drop for TempDockerContainer {
+    fn drop(&mut self) {
+        let _ = run_docker(&["rm", "-f", &self.name]);
+    }
+}
+
+struct TempBackupDir {
+    path: PathBuf,
+}
+
+impl Drop for TempBackupDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.path);
+    }
+}
+
+// Find an image that is already available locally.
+// No image will be downloaded.
+fn get_local_helper_image() -> Result<String, String> {
+    let output = run_docker(&["image", "ls", "-q"])?;
+
+    output
+        .lines()
+        .map(str::trim)
+        .find(|id| !id.is_empty())
+        .map(String::from)
+        .ok_or_else(|| {
+            "No local Docker image found. At least one local image is required \
+             to create a temporary container.".to_string()
+        })
+}
+
+// Create a unique temporary directory on the host.
+fn create_temp_backup_dir(prefix: &str) -> Result<TempBackupDir, String> {
+    let timestamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|e| e.to_string())?
+        .as_nanos();
+
+    let path = std::env::temp_dir()
+        .join(format!("{}-{}", prefix, timestamp));
+
+    std::fs::create_dir_all(&path)
+        .map_err(|e| format!("Cannot create temporary directory: {}", e))?;
+
+    Ok(TempBackupDir { path })
+}
+
+// Create a temporary container with the requested volume mounted.
+// The container is NOT started.
+fn create_volume_container(
+    volume: &str,
+    read_only: bool,
+) -> Result<TempDockerContainer, String> {
+
+    let image = get_local_helper_image()?;
+
+    let timestamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|e| e.to_string())?
+        .as_nanos();
+
+    let container_name = format!("tauri-volume-backup-{}", timestamp);
+
+    let mount = if read_only {
+        format!(
+            "type=volume,source={},target=/volume,readonly",
+            volume
+        )
+    } else {
+        format!(
+            "type=volume,source={},target=/volume",
+            volume
+        )
+    };
+
+    run_docker(&[
+        "create",
+        "--name",
+        &container_name,
+        "--mount",
+        &mount,
+        &image,
+    ])?;
+
+    Ok(TempDockerContainer {
+        name: container_name,
+    })
+}
+
+// Execute the host tar command.
+fn run_tar_command(args: &[String]) -> Result<(), String> {
+    let mut cmd = Command::new("tar");
+
+    cmd.args(args);
+
+    #[cfg(windows)]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+
+    let output = cmd.output().map_err(|e| {
+        format!("Failed to execute tar command: {}", e)
+    })?;
+
+    if !output.status.success() {
+        return Err(format!(
+            "Tar command failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        ));
+    }
+
+    Ok(())
+}
+
+
+// ==================== COMMANDS: volume backup ====================
+
 #[tauri::command]
 async fn backup_volume(
     app: AppHandle,
     volume: String,
     compress: Option<bool>,
 ) -> Result<SaveResult, String> {
-    let compress = compress.unwrap_or(true);
-    let ext = if compress { ".tar.gz" } else { ".tar" };
-    let tar_flag = if compress { "czf" } else { "cf" };
 
+    let compress = compress.unwrap_or(true);
+
+    let ext = if compress {
+        ".tar.gz"
+    } else {
+        ".tar"
+    };
+
+    // 1. Check volume
+    if run_docker(&["volume", "inspect", &volume]).is_err() {
+        return Ok(SaveResult {
+            saved: 0,
+            skipped: 0,
+            failed: 1,
+            dir: format!("Volume '{}' does not exist", volume),
+            rotated: 0,
+        });
+    }
+
+    // 2. Get backup destination
     let dir = backup_dir(&app)?;
-    let fname = format!("volume_{}{}", sanitize_filename(&volume), ext);
+
+    let fname = format!(
+        "volume_{}{}",
+        sanitize_filename(&volume),
+        ext
+    );
+
     let fpath = dir.join(&fname);
+
+    // 3. Skip if backup already exists
     if fpath.exists() {
         return Ok(SaveResult {
             saved: 0,
@@ -1366,18 +1513,70 @@ async fn backup_volume(
             rotated: 0,
         });
     }
-    let dir_mount = format!("{}:/backup", dir.to_string_lossy());
-    let vol_mount = format!("{}:/volume", volume);
-    let target = format!("/backup/{}", fname);
-    let out = run_docker(&[
-        "run", "--rm",
-        "-v", &vol_mount,
-        "-v", &dir_mount,
-        "alpine", "tar", tar_flag, &target, "-C", "/volume", ".",
-    ]);
-    match out {
+
+    // 4. Perform backup
+    let backup_result = (|| -> Result<(), String> {
+
+        // Create temporary host directory
+        let temp_dir = create_temp_backup_dir("tauri-volume-backup")?;
+
+        // Create temporary container with readonly volume
+        let container = create_volume_container(&volume, true)?;
+
+        // Copy volume contents to host
+        let source = format!("{}:/volume/.", container.name);
+
+        let staging_path =
+            temp_dir.path.to_string_lossy().to_string();
+
+        run_docker(&[
+            "cp",
+            &source,
+            &staging_path,
+        ])?;
+
+        // Create tar archive on host
+        let archive_path =
+            fpath.to_string_lossy().to_string();
+
+        let tar_args = if compress {
+            vec![
+                "-czf".to_string(),
+                archive_path,
+                "-C".to_string(),
+                staging_path,
+                ".".to_string(),
+            ]
+        } else {
+            vec![
+                "-cf".to_string(),
+                archive_path,
+                "-C".to_string(),
+                staging_path,
+                ".".to_string(),
+            ]
+        };
+
+        if let Err(e) = run_tar_command(&tar_args) {
+            let _ = std::fs::remove_file(&fpath);
+            return Err(e);
+        }
+
+        // Temporary container and directory
+        // are automatically removed here.
+
+        Ok(())
+    })();
+
+    // 5. Handle result
+    match backup_result {
         Ok(_) => {
-            send_notification(&app, "Volume Backup", &format!("Volume {} backed up", volume));
+            send_notification(
+                &app,
+                "Volume Backup",
+                &format!("Volume {} backed up successfully", volume),
+            );
+
             Ok(SaveResult {
                 saved: 1,
                 skipped: 0,
@@ -1386,41 +1585,120 @@ async fn backup_volume(
                 rotated: 0,
             })
         }
-        Err(e) => Ok(SaveResult {
-            saved: 0,
-            skipped: 0,
-            failed: 1,
-            dir: e,
-            rotated: 0,
-        }),
+
+        Err(e) => {
+            let _ = std::fs::remove_file(&fpath);
+
+            Ok(SaveResult {
+                saved: 0,
+                skipped: 0,
+                failed: 1,
+                dir: e,
+                rotated: 0,
+            })
+        }
     }
 }
 
+
+// ==================== COMMANDS: volume restore ====================
+
 #[tauri::command]
-async fn restore_volume(volume: String, path: String) -> Result<(), String> {
-    let dir = Path::new(&path)
-        .parent()
-        .unwrap()
-        .to_string_lossy()
-        .to_string();
-    let fname = Path::new(&path)
+async fn restore_volume(
+    volume: String,
+    path: String,
+) -> Result<(), String> {
+
+    // 1. Check volume
+    if run_docker(&["volume", "inspect", &volume]).is_err() {
+        return Err(format!(
+            "Volume '{}' does not exist. Create it first.",
+            volume
+        ));
+    }
+
+    // 2. Check backup file
+    let backup_path = Path::new(&path);
+
+    if !backup_path.exists() {
+        return Err(format!(
+            "Backup file not found: {}",
+            path
+        ));
+    }
+
+    let fname = backup_path
         .file_name()
-        .unwrap()
+        .ok_or("Invalid backup file path")?
         .to_string_lossy()
         .to_string();
-    run_docker(&[
-        "run", "--rm",
-        "-v", &format!("{}:/volume", volume),
-        "-v", &format!("{}:/backup", dir),
-        "alpine",
-        "tar",
-        "xzf",
-        &format!("/backup/{}", fname),
-        "-C",
-        "/volume",
-    ])?;
-    Ok(())
+
+    let compressed = fname.ends_with(".tar.gz");
+
+    if !compressed && !fname.ends_with(".tar") {
+        return Err("Unsupported backup format".to_string());
+    }
+
+    // 3. Restore
+    let restore_result = (|| -> Result<(), String> {
+
+        // Create temporary directory
+        let temp_dir = create_temp_backup_dir("tauri-volume-restore")?;
+
+        let staging_path =
+            temp_dir.path.to_string_lossy().to_string();
+
+        // Extract archive on host
+        let archive_path =
+            backup_path.to_string_lossy().to_string();
+
+        let tar_args = if compressed {
+            vec![
+                "-xzf".to_string(),
+                archive_path,
+                "-C".to_string(),
+                staging_path.clone(),
+            ]
+        } else {
+            vec![
+                "-xf".to_string(),
+                archive_path,
+                "-C".to_string(),
+                staging_path.clone(),
+            ]
+        };
+
+        run_tar_command(&tar_args)?;
+
+        // Create temporary container with writable volume
+        let container = create_volume_container(&volume, false)?;
+
+        // Copy extracted files into Docker volume
+        let source = format!(
+            "{}{}.",
+            staging_path,
+            std::path::MAIN_SEPARATOR
+        );
+
+        let destination = format!(
+            "{}:/volume",
+            container.name
+        );
+
+        run_docker(&[
+            "cp",
+            &source,
+            &destination,
+        ])?;
+
+        Ok(())
+    })();
+
+    restore_result
 }
+
+
+
 
 // ==================== COMMANDS: log ====================
 #[tauri::command]
