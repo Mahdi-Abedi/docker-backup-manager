@@ -2152,3 +2152,17 @@ input:focus:not(:focus-visible) {
         transform: scale(1);
     }
 }
+
+/* ===================== VOLUMES TAB (extended) ===================== */
+.volume-backup-info {
+    color: var(--fg-muted);
+    font-size: var(--fs-sm);
+    font-variant-numeric: tabular-nums;
+}
+
+.volume-size {
+    font-family: "Cascadia Code", "SF Mono", Consolas, monospace;
+    font-size: var(--fs-sm);
+    color: var(--fg);
+    font-variant-numeric: tabular-nums;
+}

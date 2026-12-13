@@ -1251,10 +1251,111 @@ async fn list_volumes() -> Result<Vec<String>, String> {
         .collect())
 }
 
+#[derive(Serialize, Clone)]
+pub struct VolumeInfo {
+    pub name: String,
+    pub driver: String,
+    pub mountpoint: String,
+    pub size: String,
+}
+
+// ==================== COMMANDS: extended volumes ====================
+fn get_volume_sizes() -> HashMap<String, String> {
+    let mut sizes = HashMap::new();
+    if let Ok(out) = run_docker(&["system", "df", "-v"]) {
+        let mut in_volumes = false;
+        for line in out.lines() {
+            let trimmed = line.trim();
+            if trimmed.starts_with("Local Volumes space usage") {
+                in_volumes = true;
+                continue;
+            }
+            if in_volumes {
+                if trimmed.is_empty() {
+                    continue;
+                }
+                if trimmed.contains("space usage") {
+                    break;
+                }
+                if trimmed.starts_with("VOLUME NAME") {
+                    continue;
+                }
+                let parts: Vec<&str> = trimmed.split_whitespace().collect();
+                if parts.len() >= 3 {
+                    let name = parts[0].to_string();
+                    let size = parts[2..].join(" ");
+                    sizes.insert(name, size);
+                }
+            }
+        }
+    }
+    sizes
+}
+
 #[tauri::command]
-async fn backup_volume(app: AppHandle, volume: String) -> Result<SaveResult, String> {
+async fn list_volumes_details() -> Result<Vec<VolumeInfo>, String> {
+    let out = run_docker(&["volume", "ls", "--format", "{{.Name}}\t{{.Driver}}"])?;
+    let mut volumes = Vec::new();
+    for line in out.lines() {
+        let parts: Vec<&str> = line.split('\t').collect();
+        if parts.len() >= 2 {
+            volumes.push(VolumeInfo {
+                name: parts[0].to_string(),
+                driver: parts[1].to_string(),
+                mountpoint: String::new(),
+                size: String::new(),
+            });
+        }
+    }
+    if !volumes.is_empty() {
+        let mut args = vec!["volume", "inspect", "--format", "{{json .}}"];
+        for v in &volumes {
+            args.push(&v.name);
+        }
+        if let Ok(inspect_out) = run_docker(&args) {
+            for line in inspect_out.lines() {
+                if let Ok(v) = serde_json::from_str::<serde_json::Value>(line) {
+                    let name = v.get("Name").and_then(|n| n.as_str()).unwrap_or("");
+                    let mp = v.get("Mountpoint").and_then(|n| n.as_str()).unwrap_or("");
+                    if let Some(vol) = volumes.iter_mut().find(|x| x.name == name) {
+                        vol.mountpoint = mp.to_string();
+                    }
+                }
+            }
+        }
+    }
+    let sizes = get_volume_sizes();
+    for vol in &mut volumes {
+        if let Some(size) = sizes.get(&vol.name) {
+            vol.size = size.clone();
+        }
+    }
+    Ok(volumes)
+}
+
+#[tauri::command]
+async fn create_volume(name: String, driver: Option<String>) -> Result<(), String> {
+    let driver = driver.unwrap_or_else(|| "local".to_string());
+    run_docker(&["volume", "create", "--driver", &driver, &name]).map(|_| ())
+}
+
+#[tauri::command]
+async fn delete_volume(name: String) -> Result<(), String> {
+    run_docker(&["volume", "rm", &name]).map(|_| ())
+}
+
+#[tauri::command]
+async fn backup_volume(
+    app: AppHandle,
+    volume: String,
+    compress: Option<bool>,
+) -> Result<SaveResult, String> {
+    let compress = compress.unwrap_or(true);
+    let ext = if compress { ".tar.gz" } else { ".tar" };
+    let tar_flag = if compress { "czf" } else { "cf" };
+
     let dir = backup_dir(&app)?;
-    let fname = format!("volume_{}.tar.gz", sanitize_filename(&volume));
+    let fname = format!("volume_{}{}", sanitize_filename(&volume), ext);
     let fpath = dir.join(&fname);
     if fpath.exists() {
         return Ok(SaveResult {
@@ -1272,7 +1373,7 @@ async fn backup_volume(app: AppHandle, volume: String) -> Result<SaveResult, Str
         "run", "--rm",
         "-v", &vol_mount,
         "-v", &dir_mount,
-        "alpine", "tar", "czf", &target, "-C", "/volume", ".",
+        "alpine", "tar", tar_flag, &target, "-C", "/volume", ".",
     ]);
     match out {
         Ok(_) => {
@@ -1627,6 +1728,9 @@ pub fn run() {
             pull_from_registry,
             compare_with_manifest,
             list_volumes,
+            list_volumes_details,
+            create_volume,
+            delete_volume,
             backup_volume,
             restore_volume,
             append_user_log,
