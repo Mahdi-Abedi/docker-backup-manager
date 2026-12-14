@@ -1,0 +1,296 @@
+{
+  "app": {
+    "title": "Docker 备份管理器",
+    "refresh": "刷新"
+  },
+  "tabs": {
+    "images": "Docker 镜像",
+    "backups": "备份文件"
+  },
+  "toolbar": {
+    "saveAll": "保存全部",
+    "saving": "保存中...",
+    "saveSelected": "保存选中",
+    "previewSave": "预览保存",
+    "loadAll": "加载全部",
+    "loading": "加载中...",
+    "forceLoadAll": "强制加载全部",
+    "loadSelected": "加载选中",
+    "openFolder": "打开文件夹"
+  },
+  "search": {
+    "images": "搜索镜像...",
+    "backups": "搜索文件...",
+    "clear": "清除"
+  },
+  "theme": {
+    "dark": "🌙 深色",
+    "light": "☀ 浅色"
+  },
+  "lang": {
+    "label": "语言",
+    "toggle": "切换语言 → {{next}}"
+  },
+  "table": {
+    "repository": "仓库",
+    "tag": "标签",
+    "id": "ID",
+    "size": "大小",
+    "file": "文件",
+    "sizeMB": "大小 (MB)",
+    "modified": "修改时间",
+    "actions": "操作",
+    "load": "加载",
+    "delete": "删除",
+    "image": "镜像"
+  },
+  "empty": {
+    "noImages": "未找到镜像",
+    "noImagesLoading": "正在加载镜像...",
+    "noBackups": "还没有备份文件",
+    "noSearchResults": "没有找到匹配的结果",
+    "noActivity": "还没有活动记录",
+    "noImagesHint": "从仓库拉取一个镜像开始使用",
+    "noBackupsHint": "保存所有镜像以创建第一个备份",
+    "noSearchHint": "尝试其他搜索关键词",
+    "noVolumesHint": "创建一个 Docker 卷后即可在此显示",
+    "pullImage": "拉取镜像",
+    "saveAll": "保存所有镜像"
+  },
+  "log": {
+    "title": "活动日志",
+    "saving": "正在保存 {{image}}...",
+    "saved": "✓ 已保存 {{image}}",
+    "skippedExists": "⊘ 跳过 {{image}}（已存在）",
+    "saveFailed": "✗ 保存 {{image}} 失败：{{error}}",
+    "loading": "正在加载 {{file}}...",
+    "loaded": "✓ 已加载 {{file}}",
+    "skippedLoaded": "⊘ 跳过 {{file}}（镜像已存在）",
+    "loadFailed": "✗ 加载 {{file}} 失败：{{error}}",
+    "saveAllStart": "=== 开始保存全部 ===",
+    "saveSelectedStart": "=== 开始保存选中的 {{count}} 个 ===",
+    "loadAllStart": "=== 开始加载全部 ===",
+    "forceLoadAllStart": "=== 开始强制加载全部 ===",
+    "loadSelectedStart": "=== 开始加载选中的 {{count}} 个 ===",
+    "loadSingleStart": "=== 开始加载单个文件 ===",
+    "saveAllDone": "完成 → 已保存={{saved}} 跳过={{skipped}} 失败={{failed}}",
+    "loadAllDone": "完成 → 已加载={{loaded}} 跳过={{skipped}} 失败={{failed}}",
+    "deleted": "🗑 已删除 {{name}}"
+  },
+  "status": {
+    "showing": "显示 {{current}} / {{total}}",
+    "items": "{{count}} 项",
+    "images": "📦 {{count}} 个镜像",
+    "files": "📁 {{count}} 个文件 ({{size}} MB)",
+    "selected": "已选：{{count}}",
+    "lastBackup": "上次备份：{{when}}",
+    "neverBackedUp": "从未备份",
+    "stale": "⚠ 上次备份是在 {{when}}"
+  },
+  "confirm": {
+    "deleteFile": "确定删除此文件？\n\n{{name}}"
+  },
+  "errors": {
+    "dockerNotRunning": "Docker 未运行。\n\n请启动 Docker Desktop，等待其完全加载（鲸鱼图标停止动画）后，点击刷新。",
+    "dockerNotFound": "未找到 Docker CLI。\n\n请安装 Docker 并确保 'docker' 在系统 PATH 中。",
+    "permissionDenied": "权限被拒绝。\n\n请以管理员身份运行 Docker Desktop，或检查用户是否在 docker 用户组中。"
+  },
+  "tray": {
+    "show": "显示窗口",
+    "saveNow": "立即保存全部",
+    "quit": "退出"
+  },
+  "settings": {
+    "title": "设置",
+    "backupDir": "备份文件夹",
+    "backupDirDesc": ".tar 文件的保存位置",
+    "changeDir": "更改...",
+    "autoBackup": "自动备份",
+    "autoBackupEnabled": "启用自动备份",
+    "autoBackupDesc": "按设定间隔自动保存所有镜像",
+    "interval": "间隔（分钟）",
+    "autoBackupOnPull": "拉取后自动备份",
+    "autoBackupOnPullDesc": "拉取镜像后立即保存",
+    "compress": "压缩备份",
+    "compressDesc": "保存为 .tar.gz（体积更小，速度更慢）",
+    "compareIds": "比较镜像 ID",
+    "compareIdsDesc": "如果标签相同但 ID 不同，则重新保存",
+    "verifyChecksums": "加载时验证校验和",
+    "verifyChecksumsDesc": "加载前检查文件完整性",
+    "confirmLoad": "加载前询问",
+    "confirmLoadDesc": "加载已存在的镜像前先确认",
+    "closeToTray": "关闭到系统托盘",
+    "closeToTrayDesc": "隐藏到系统托盘而不是退出",
+    "keepLast": "每个镜像保留最后 N 个备份",
+    "keepLastDesc": "0 = 保留全部",
+    "staleHours": "过期警告（小时）",
+    "staleHoursDesc": "如果超过这个时间没有备份，则发出警告",
+    "export": "导出设置",
+    "import": "导入设置",
+    "saved": "设置已保存",
+    "sections": {
+      "general": "通用",
+      "automation": "自动化",
+      "backupOptions": "备份选项",
+      "system": "系统"
+    },
+    "saveChanges": "保存更改",
+    "discard": "放弃",
+    "unsavedChanges": "未保存的更改"
+  },
+  "volumes": {
+    "title": "卷",
+    "backup": "备份卷",
+    "restore": "恢复",
+    "noVolumes": "未找到卷",
+    "lastBackup": "上次备份",
+    "noBackup": "无备份",
+    "restoreTitle": "恢复卷",
+    "restoreConfirm": "将使用备份覆盖卷 \"{{volume}}\" 的内容。\n\n是否继续？",
+    "create": "创建卷",
+    "createTitle": "创建卷",
+    "createPrompt": "输入新卷的名称：",
+    "createSuccess": "卷 \"{{name}}\" 已创建",
+    "delete": "删除卷",
+    "deleteTitle": "删除卷",
+    "deleteConfirm": "永久删除卷 \"{{name}}\"？\n\n⚠ 其中的所有数据都将丢失，此操作无法撤销。",
+    "deleteSuccess": "卷 \"{{name}}\" 已删除",
+    "driver": "驱动",
+    "mountpoint": "挂载点",
+    "size": "大小",
+    "copyMountpoint": "复制挂载点",
+    "backupCompressed": "备份（压缩）",
+    "backupUncompressed": "备份（未压缩）",
+    "backupDone": "卷 \"{{name}}\" 已备份（{{size}} MB）",
+    "inUseError": "无法删除 — 卷可能正在被容器使用"
+  },
+  "registry": {
+    "pull": "从仓库拉取",
+    "prompt": "输入镜像名称（例如 nginx:latest）"
+  },
+  "compare": {
+    "title": "与另一系统比较",
+    "selectManifest": "选择 manifest 文件",
+    "missing": "缺失的镜像",
+    "none": "未发现差异"
+  },
+  "preview": {
+    "saveTitle": "预览：保存",
+    "loadTitle": "预览：加载",
+    "wouldSave": "将会保存",
+    "wouldSkip": "将会跳过",
+    "wouldLoad": "将会加载",
+    "proceed": "继续",
+    "cancel": "取消",
+    "nothing": "没有需要执行的操作",
+    "summary": "{{action}} {{count}} 个镜像"
+  },
+  "notifications": {
+    "saveComplete": "保存完成",
+    "loadComplete": "加载完成"
+  },
+  "diskUsage": {
+    "title": "磁盘使用情况",
+    "kind": "类型",
+    "total": "总计",
+    "active": "活跃",
+    "size": "大小",
+    "reclaimable": "可回收",
+    "open": "磁盘使用情况",
+    "refresh": "刷新",
+    "close": "关闭"
+  },
+  "prune": {
+    "button": "清理悬空镜像",
+    "confirm": "删除所有悬空（无标签）镜像？",
+    "done": "清理完成。已回收：{{size}}",
+    "failed": "清理失败：{{error}}"
+  },
+  "compose": {
+    "button": "从 Compose",
+    "title": "Docker Compose 镜像",
+    "pickFile": "选择一个 docker-compose 文件",
+    "selectAll": "全选",
+    "selectNone": "全不选",
+    "empty": "此 compose 文件中未找到镜像",
+    "addSelection": "添加到选中",
+    "saveThese": "保存这些镜像",
+    "close": "关闭",
+    "loaded": "从 compose 文件解析出 {{count}} 个镜像"
+  },
+  "profiles": {
+    "button": "配置文件",
+    "title": "备份配置文件",
+    "empty": "尚未保存任何配置文件",
+    "apply": "应用",
+    "delete": "删除",
+    "newProfilePlaceholder": "新配置文件名称...",
+    "saveCurrent": "将当前选择保存为配置文件",
+    "saved": "配置文件 '{{name}}' 已保存",
+    "deleted": "配置文件 '{{name}}' 已删除",
+    "applied": "配置文件 '{{name}}' 已应用（{{count}} 个镜像）",
+    "noSelection": "请先选择一些镜像",
+    "close": "关闭"
+  },
+  "checksum": {
+    "verified": "✓ 校验和已验证",
+    "mismatch": "✗ 校验和不匹配",
+    "noChecksum": "未存储校验和"
+  },
+  "manifest": {
+    "export": "导出 Manifest",
+    "import": "导入 Manifest",
+    "exported": "Manifest 已导出",
+    "imported": "已导入 {{count}} 条新记录",
+    "empty": "Manifest 为空"
+  },
+  "context": {
+    "warning": "⚠ 您已连接到 Docker 上下文 '{{name}}'。备份将针对此上下文。",
+    "dismiss": "关闭"
+  },
+  "dashboard": {
+    "title": "仪表板",
+    "open": "仪表板",
+    "imagesCount": "镜像",
+    "imagesSize": "镜像总大小",
+    "backupsCount": "备份",
+    "backupsSize": "备份总大小",
+    "lastBackup": "上次备份",
+    "autoBackup": "自动备份",
+    "enabled": "已启用",
+    "disabled": "已禁用",
+    "intervalMin": "每 {{n}} 分钟",
+    "context": "Docker 上下文",
+    "diskFree": "可回收",
+    "refresh": "刷新",
+    "close": "关闭",
+    "never": "从未"
+  },
+  "activity": {
+    "title": "活动日志",
+    "clear": "清除",
+    "expand": "显示日志",
+    "collapse": "隐藏日志"
+  },
+  "cmdPalette": {
+    "placeholder": "输入命令...",
+    "noResults": "未找到命令",
+    "hint": "↑↓ 导航 · Enter 执行 · Esc 关闭"
+  },
+  "common": {
+    "copyName": "复制名称",
+    "copyId": "复制 ID",
+    "copyPath": "复制路径",
+    "copyMountpoint": "复制挂载点",
+    "load": "加载",
+    "delete": "删除",
+    "more": "更多",
+    "moreOptions": "更多选项",
+    "showInFolder": "在文件夹中显示",
+    "saveThisImage": "保存此镜像",
+    "previewSave": "预览保存",
+    "backupVolume": "备份卷",
+    "restoreFromBackup": "从备份恢复",
+    "showBackupInFolder": "在文件夹中显示备份"
+  }
+}

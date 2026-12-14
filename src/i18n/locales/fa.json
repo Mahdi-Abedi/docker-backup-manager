@@ -28,7 +28,8 @@
     "light": "☀ روشن"
   },
   "lang": {
-    "label": "زبان"
+    "label": "زبان",
+    "toggle": "تغییر زبان ← {{next}}"
   },
   "table": {
     "repository": "مخزن",
@@ -275,5 +276,21 @@
     "placeholder": "یک دستور تایپ کنید...",
     "noResults": "دستوری یافت نشد",
     "hint": "↑↓ حرکت · Enter اجرا · Esc بستن"
+  },
+  "common": {
+    "copyName": "کپی نام",
+    "copyId": "کپی شناسه",
+    "copyPath": "کپی مسیر",
+    "copyMountpoint": "کپی مسیر نصب",
+    "load": "بارگذاری",
+    "delete": "حذف",
+    "more": "بیشتر",
+    "moreOptions": "گزینه‌های بیشتر",
+    "showInFolder": "نمایش در پوشه",
+    "saveThisImage": "ذخیره‌ی این ایمیج",
+    "previewSave": "پیش‌نمایش ذخیره",
+    "backupVolume": "بک‌آپ والیوم",
+    "restoreFromBackup": "بازیابی از بک‌آپ",
+    "showBackupInFolder": "نمایش بک‌آپ در پوشه"
   }
 }

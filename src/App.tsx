@@ -3,7 +3,7 @@ import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {invoke} from "@tauri-apps/api/core";
 import {listen, UnlistenFn} from "@tauri-apps/api/event";
 import {useTranslation} from "react-i18next";
-import {isRTL} from "./i18n";
+import {getLangMeta, isRTL, LANGS} from "./i18n";
 import {open, save} from "@tauri-apps/plugin-dialog";
 import {getCurrentWebview} from "@tauri-apps/api/webview";
 import {
@@ -302,6 +302,7 @@ function App() {
     // Menus
     const [showMainMenu, setShowMainMenu] = useState(false);
     const [showActionsMenu, setShowActionsMenu] = useState(false);
+    const [showLangMenu, setShowLangMenu] = useState(false);
 
     // Session 2: Activity drawer
     const [logDrawerOpen, setLogDrawerOpen] = useState(false);
@@ -569,14 +570,15 @@ function App() {
 
     // Close dropdowns on outside click
     useEffect(() => {
-        if (!showMainMenu && !showActionsMenu) return;
+        if (!showMainMenu && !showActionsMenu && !showLangMenu) return;
         const close = () => {
             setShowMainMenu(false);
             setShowActionsMenu(false);
+            setShowLangMenu(false);
         };
         window.addEventListener("click", close);
         return () => window.removeEventListener("click", close);
-    }, [showMainMenu, showActionsMenu]);
+    }, [showMainMenu, showActionsMenu, showLangMenu]);
 
     // ==================== SAVE / LOAD ====================
     const runSaveAll = async (imagesList: string[] | null) => {
@@ -1205,10 +1207,20 @@ function App() {
         },
         {
             id: "lang",
-            label: "Toggle Language",
+            label: t("lang.switchTo", {
+                next: (() => {
+                    const idx = LANGS.findIndex((l) => i18n.language.startsWith(l.code));
+                    const next = LANGS[(idx + 1) % LANGS.length];
+                    return next.nativeName;
+                })(),
+            }),
             icon: Globe,
-            action: () => i18n.changeLanguage(i18n.language.startsWith("fa") ? "en" : "fa"),
-            keywords: "language english farsi persian"
+            action: () => {
+                const idx = LANGS.findIndex((l) => i18n.language.startsWith(l.code));
+                const next = LANGS[(idx + 1) % LANGS.length];
+                i18n.changeLanguage(next.code);
+            },
+            keywords: "language lang english farsi persian chinese mandarin zh 语言 中文 波斯语 فارسی زبان",
         },
     ];
 
@@ -1261,6 +1273,7 @@ function App() {
                 setShowDashboard(false);
                 setShowMainMenu(false);
                 setShowActionsMenu(false);
+                setShowLangMenu(false);
                 setShowCommandPalette(false);
                 return;
             }
@@ -1299,11 +1312,9 @@ function App() {
         if (!ctxMenu) return;
         const close = () => setCtxMenu(null);
         window.addEventListener("click", close);
-        window.addEventListener("contextmenu", close);
         window.addEventListener("scroll", close, true);
         return () => {
             window.removeEventListener("click", close);
-            window.removeEventListener("contextmenu", close);
             window.removeEventListener("scroll", close, true);
         };
     }, [ctxMenu]);
@@ -1392,7 +1403,8 @@ function App() {
         if (!ctxMenu) return null;
         return (
             <div className="context-menu" style={{left: ctxMenu.x, top: ctxMenu.y}}
-                 onClick={(e) => e.stopPropagation()}>
+                 onClick={(e) => e.stopPropagation()}
+                 onContextMenu={(e) => e.stopPropagation()}>
                 {ctxMenu.items.map((item, i) => (
                     <button key={i} className={`context-menu-item ${item.danger ? "danger" : ""}`}
                             onClick={() => {
@@ -1427,14 +1439,41 @@ function App() {
                     <h1>{t("app.title")}</h1>
                 </div>
                 <div className="header-actions">
-                    <button
-                        className="icon-btn lang-btn"
-                        onClick={() => i18n.changeLanguage(i18n.language.startsWith("fa") ? "en" : "fa")}
-                        title={t("lang.label")}
-                    >
-                        <Globe size={16}/>
-                        <span>{i18n.language.startsWith("fa") ? "FA" : "EN"}</span>
-                    </button>
+                    <div className="menu-wrap">
+                        <button
+                            className="icon-btn lang-btn"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                setShowLangMenu((v) => !v);
+                            }}
+                            title={t("lang.label")}
+                            aria-label={t("lang.label")}
+                        >
+                            <Globe size={16}/>
+                            <span>{getLangMeta(i18n.language)?.code.toUpperCase() || "EN"}</span>
+                        </button>
+                        {showLangMenu && (
+                            <div className="dropdown-menu lang-menu" onClick={(e) => e.stopPropagation()}>
+                                {LANGS.map((lang) => {
+                                    const isActive = i18n.language.startsWith(lang.code);
+                                    return (
+                                        <button
+                                            key={lang.code}
+                                            className={`dropdown-item ${isActive ? "active" : ""}`}
+                                            onClick={() => {
+                                                i18n.changeLanguage(lang.code);
+                                                setShowLangMenu(false);
+                                            }}
+                                        >
+                                            {lang.flag && <span className="lang-flag">{lang.flag}</span>}
+                                            <span className="lang-native">{lang.nativeName}</span>
+                                            {isActive && <span className="lang-check">✓</span>}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </div>
                     <button className="icon-btn" onClick={refreshAll} disabled={loading || isBusy}
                             title={t("app.refresh")} aria-label={t("app.refresh")}>
                         <RefreshCw size={16} className={loading ? "spin" : ""}/>
@@ -1449,7 +1488,7 @@ function App() {
                             e.stopPropagation();
                             setShowMainMenu((v) => !v);
                         }}
-                                title="More" aria-label="More options">
+                                title={t("common.more")} aria-label={t("common.moreOptions")}>
                             <MoreVertical size={16}/>
                         </button>
                         {showMainMenu && (
@@ -1723,23 +1762,24 @@ function App() {
                                                     className={selectedImages.has(key) ? "row-selected" : ""}
                                                     onContextMenu={(e) => {
                                                         e.preventDefault();
+                                                        e.stopPropagation();
                                                         setCtxMenu({
                                                             x: e.clientX, y: e.clientY,
                                                             items: [
                                                                 {
-                                                                    label: "📋 Copy ID",
+                                                                    label: `📋 ${t("common.copyId")}`,
                                                                     onClick: () => copyToClipboard(img.id, "ID")
                                                                 },
                                                                 {
-                                                                    label: "📋 Copy Name",
+                                                                    label: `📋 ${t("common.copyName")}`,
                                                                     onClick: () => copyToClipboard(key, "Name")
                                                                 },
                                                                 {
-                                                                    label: "👁 Preview save",
+                                                                    label: `👁 ${t("common.previewSave")}`,
                                                                     onClick: () => previewSave([key])
                                                                 },
                                                                 {
-                                                                    label: "💾 Save this image",
+                                                                    label: `💾 ${t("common.saveThisImage")}`,
                                                                     onClick: () => runSaveAll([key])
                                                                 },
                                                             ],
@@ -1823,23 +1863,24 @@ function App() {
                                                 className={selectedBackups.has(b.path) ? "row-selected" : ""}
                                                 onContextMenu={(e) => {
                                                     e.preventDefault();
+                                                    e.stopPropagation();
                                                     setCtxMenu({
                                                         x: e.clientX, y: e.clientY,
                                                         items: [
                                                             {
-                                                                label: "📥 Load",
+                                                                label: `📥 ${t("common.load")}`,
                                                                 onClick: () => loadSingleFile(b.path, b.name)
                                                             },
                                                             {
-                                                                label: "📂 Show in folder",
+                                                                label: `📂 ${t("common.showInFolder")}`,
                                                                 onClick: () => openFileLocation(b.path)
                                                             },
                                                             {
-                                                                label: "📋 Copy path",
+                                                                label: `📋 ${t("common.copyPath")}`,
                                                                 onClick: () => copyToClipboard(b.path, "Path")
                                                             },
                                                             {
-                                                                label: "🗑 Delete",
+                                                                label: `🗑 ${t("common.delete")}`,
                                                                 onClick: () => deleteSingleBackup(b.path, b.name),
                                                                 danger: true
                                                             },
@@ -1862,12 +1903,11 @@ function App() {
                                                 <td className="actions-col">
                                                     <button className="mini-btn"
                                                             onClick={() => loadSingleFile(b.path, b.name)}
-                                                            disabled={isBusy}
-                                                            title="Load">📥
+                                                            disabled={isBusy} title={t("common.load")}>📥
                                                     </button>
                                                     <button className="mini-btn danger"
                                                             onClick={() => deleteSingleBackup(b.path, b.name)}
-                                                            disabled={isBusy} title="Delete">🗑
+                                                            disabled={isBusy} title={t("common.delete")}>🗑
                                                     </button>
                                                 </td>
                                             </tr>
@@ -1891,13 +1931,13 @@ function App() {
                                     {volumes.length === 0 ? (
                                         <tr>
                                             <td colSpan={5}>
-                                            <EmptyState
-                                                iconNode={<HardDrive size={36}/>}
-                                                title={t("volumes.noVolumes")}
-                                                hint={t("empty.noVolumesHint")}
-                                                actionLabel={t("volumes.create")}
-                                                onAction={createVolume}
-                                            />
+                                                <EmptyState
+                                                    iconNode={<HardDrive size={36}/>}
+                                                    title={t("volumes.noVolumes")}
+                                                    hint={t("empty.noVolumesHint")}
+                                                    actionLabel={t("volumes.create")}
+                                                    onAction={createVolume}
+                                                />
                                             </td>
                                         </tr>
                                     ) : volumes.map((v) => {
@@ -1921,30 +1961,30 @@ function App() {
                                                     ];
                                                     if (v.mountpoint) {
                                                         items.push({
-                                                            label: "📋 " + t("volumes.copyMountpoint"),
+                                                            label: `📋 ${t("common.copyMountpoint")}`,
                                                             onClick: () => copyToClipboard(v.mountpoint, "Mountpoint")
                                                         });
                                                     }
                                                     items.push({
-                                                        label: "💾 " + t("volumes.backupCompressed"),
+                                                        label: `💾 ${t("volumes.backupCompressed")}`,
                                                         onClick: () => backupVolumeWithCompression(v.name, true)
                                                     });
                                                     items.push({
-                                                        label: "💾 " + t("volumes.backupUncompressed"),
+                                                        label: `💾 ${t("volumes.backupUncompressed")}`,
                                                         onClick: () => backupVolumeWithCompression(v.name, false)
                                                     });
                                                     if (backupFile) {
                                                         items.push({
-                                                            label: "📥 " + t("volumes.restore"),
+                                                            label: `📥 ${t("volumes.restore")}`,
                                                             onClick: () => restoreVolume(v.name, backupFile.path)
                                                         });
                                                         items.push({
-                                                            label: "📂 Show backup in folder",
+                                                            label: `📂 ${t("common.showBackupInFolder")}`,
                                                             onClick: () => openFileLocation(backupFile.path)
                                                         });
                                                     }
                                                     items.push({
-                                                        label: "🗑 " + t("volumes.delete"),
+                                                        label: `🗑 ${t("common.delete")}`,
                                                         onClick: () => deleteVolume(v.name),
                                                         danger: true
                                                     });

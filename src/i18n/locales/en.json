@@ -28,7 +28,8 @@
     "light": "☀ Light"
   },
   "lang": {
-    "label": "Language"
+    "label": "Language",
+    "toggle": "Switch language → {{next}}"
   },
   "table": {
     "repository": "Repository",
@@ -275,5 +276,21 @@
     "placeholder": "Type a command...",
     "noResults": "No commands found",
     "hint": "↑↓ Navigate · Enter to run · Esc to close"
+  },
+  "common": {
+    "copyName": "Copy name",
+    "copyId": "Copy ID",
+    "copyPath": "Copy path",
+    "copyMountpoint": "Copy mountpoint",
+    "load": "Load",
+    "delete": "Delete",
+    "more": "More",
+    "moreOptions": "More options",
+    "showInFolder": "Show in folder",
+    "saveThisImage": "Save this image",
+    "previewSave": "Preview save",
+    "backupVolume": "Backup volume",
+    "restoreFromBackup": "Restore from backup",
+    "showBackupInFolder": "Show backup in folder"
   }
 }

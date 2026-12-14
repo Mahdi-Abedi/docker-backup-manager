@@ -2168,3 +2168,37 @@ input:focus:not(:focus-visible) {
     color: var(--fg);
     font-variant-numeric: tabular-nums;
 }
+
+/* ===================== LANGUAGE DROPDOWN ===================== */
+.lang-menu {
+    min-width: 180px;
+}
+
+.dropdown-item.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.dropdown-item.active .lang-check {
+    color: var(--accent);
+    font-weight: 700;
+}
+
+.lang-flag {
+    font-size: 16px;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+.lang-native {
+    flex: 1;
+    text-align: start;
+}
+
+.lang-check {
+    font-size: 14px;
+    color: var(--success);
+    margin-inline-start: auto;
+    flex-shrink: 0;
+}
