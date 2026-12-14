@@ -8,12 +8,19 @@ import {open, save} from "@tauri-apps/plugin-dialog";
 import {getCurrentWebview} from "@tauri-apps/api/webview";
 import {
     AlertTriangle,
+    Battery,
+    BatteryCharging,
+    BatteryLow,
+    Camera,
+    CheckCircle,
     ChevronDown,
     ChevronUp,
+    Clock,
     CloudDownload,
     Download,
     Eraser,
     Eye,
+    FileSpreadsheet,
     FileText,
     FolderOpen,
     GitCompare,
@@ -21,6 +28,7 @@ import {
     HardDrive,
     Layers,
     LayoutDashboard,
+    Lock,
     Moon,
     MoreVertical,
     Package,
@@ -29,9 +37,13 @@ import {
     Search,
     SearchX,
     Settings as SettingsIcon,
+    Sparkles,
+    Square,
     Sun,
     Terminal,
     Trash2,
+    Unlock,
+    Usb,
     X,
 } from "lucide-react";
 import "./App.css";
@@ -52,6 +64,7 @@ interface BackupFile {
     image_name: string | null;
     image_id: string | null;
     sha256: string | null;
+    encrypted: boolean;
 }
 
 interface VolumeInfo {
@@ -73,6 +86,11 @@ interface Settings {
     close_to_tray: boolean;
     verify_checksums: boolean;
     auto_backup_on_pull: boolean;
+    versioned_filenames: boolean;
+    encrypt_backups: boolean;
+    smart_schedule: boolean;
+    min_battery_percent: number;
+    watch_folder: boolean;
 }
 
 interface SaveProgress {
@@ -145,6 +163,39 @@ interface ComposeItem {
     dockerMatch: string | null;
 }
 
+interface ValidationResult {
+    valid: boolean;
+    message: string;
+    image_count: number;
+    blob_count_expected: number;
+    blob_count_found: number;
+}
+
+interface SnapshotInfo {
+    name: string;
+    path: string;
+    created_at: string;
+    image_count: number;
+    size_mb: number;
+}
+
+interface CleanupSuggestion {
+    kind: string;
+    message: string;
+    images: string[];
+}
+
+interface BatteryInfo {
+    has_battery: boolean;
+    percent: number;
+    charging: boolean;
+}
+
+interface TimelineGroup {
+    date: string;
+    entries: BackupFile[];
+}
+
 type LogKind = "info" | "success" | "warn" | "error";
 
 interface LogEntry {
@@ -153,8 +204,8 @@ interface LogEntry {
     text: string;
 }
 
-type Tab = "images" | "backups" | "volumes" | "settings";
-type BusyOp = "save" | "load" | "volume" | "pull" | "compare" | "prune" | null;
+type Tab = "images" | "backups" | "volumes" | "timeline" | "settings";
+type BusyOp = "save" | "load" | "volume" | "pull" | "compare" | "prune" | "snapshot" | null;
 
 interface Toast {
     id: number;
@@ -178,6 +229,12 @@ interface ContextMenuState {
     x: number;
     y: number;
     items: { label: string; onClick: () => void; danger?: boolean }[];
+}
+
+interface VolumeRestoreState {
+    volume: string;
+    path: string;
+    containers: string[];
 }
 
 type ImageSortField = "repository" | "tag" | "id" | "size";
@@ -207,11 +264,8 @@ function matchToLocal(name: string, dockerImages: ImageInfo[]): string | null {
 }
 
 function EmptyState({iconNode, title, hint, actionLabel, onAction}: {
-    iconNode: ReactNode;
-    title: string;
-    hint?: string;
-    actionLabel?: string;
-    onAction?: () => void;
+    iconNode: ReactNode; title: string; hint?: string;
+    actionLabel?: string; onAction?: () => void;
 }) {
     return (
         <div className="empty-state">
@@ -256,10 +310,11 @@ function SkeletonRows({cols, count = 6}: { cols: number; count?: number }) {
     );
 }
 
+// ==================== APP ====================
 function App() {
     const {t, i18n} = useTranslation();
 
-    // Core
+    // Core state
     const [tab, setTab] = useState<Tab>("images");
     const [images, setImages] = useState<ImageInfo[]>([]);
     const [backups, setBackups] = useState<BackupFile[]>([]);
@@ -283,7 +338,7 @@ function App() {
     const [imageSort, setImageSort] = useState<SortState<ImageSortField>>({field: "repository", dir: "asc"});
     const [backupSort, setBackupSort] = useState<SortState<BackupSortField>>({field: "name", dir: "asc"});
 
-    // Phase C
+    // Phase C state
     const [showDiskUsage, setShowDiskUsage] = useState(false);
     const [diskUsage, setDiskUsage] = useState<DiskUsageRow[]>([]);
     const [showCompose, setShowCompose] = useState(false);
@@ -294,7 +349,7 @@ function App() {
     const [newProfileName, setNewProfileName] = useState("");
     const [compareResult, setCompareResult] = useState<CompareResult | null>(null);
 
-    // Phase D
+    // Phase D state
     const [showDashboard, setShowDashboard] = useState(false);
     const [dockerContext, setDockerContext] = useState<string>("");
     const [contextBannerDismissed, setContextBannerDismissed] = useState(false);
@@ -304,7 +359,7 @@ function App() {
     const [showActionsMenu, setShowActionsMenu] = useState(false);
     const [showLangMenu, setShowLangMenu] = useState(false);
 
-    // Session 2: Activity drawer
+    // Activity drawer
     const [logDrawerOpen, setLogDrawerOpen] = useState(false);
     const [newLogCount, setNewLogCount] = useState(0);
     const logDrawerOpenRef = useRef(false);
@@ -312,10 +367,41 @@ function App() {
         logDrawerOpenRef.current = logDrawerOpen;
     }, [logDrawerOpen]);
 
-    // Session 2: Command palette
+    // Command palette
     const [showCommandPalette, setShowCommandPalette] = useState(false);
     const [commandQuery, setCommandQuery] = useState("");
     const [commandIndex, setCommandIndex] = useState(0);
+
+    // Batch 1
+    const [logSearch, setLogSearch] = useState("");
+    const [validating, setValidating] = useState<Set<string>>(new Set());
+    const [validationResults, setValidationResults] = useState<Record<string, ValidationResult>>({});
+
+    // Batch 2
+    const [batteryInfo, setBatteryInfo] = useState<BatteryInfo | null>(null);
+    const [pendingFileFromWatcher, setPendingFileFromWatcher] = useState<string | null>(null);
+
+    // Batch 3
+    const [showEncryptionModal, setShowEncryptionModal] = useState(false);
+    const [hasSessionPassword, setHasSessionPassword] = useState(false);
+    const [passwordDraft, setPasswordDraft] = useState("");
+    const [passwordConfirmDraft, setPasswordConfirmDraft] = useState("");
+    const [showSnapshots, setShowSnapshots] = useState(false);
+    const [snapshots, setSnapshots] = useState<SnapshotInfo[]>([]);
+
+    // Batch 4
+    const [cleanupSuggestions, setCleanupSuggestions] = useState<CleanupSuggestion[]>([]);
+    const [showCleanup, setShowCleanup] = useState(false);
+    const [showReportModal, setShowReportModal] = useState(false);
+    const [reportFormat, setReportFormat] = useState<"html" | "markdown">("html");
+    const [showPortableModal, setShowPortableModal] = useState(false);
+
+    // Timeline
+    const [timelineData, setTimelineData] = useState<TimelineGroup[]>([]);
+    const [timelineLoading, setTimelineLoading] = useState(false);
+
+    // Volume restore safety
+    const [pendingVolumeRestore, setPendingVolumeRestore] = useState<VolumeRestoreState | null>(null);
 
     const toastIdRef = useRef(0);
     const searchRef = useRef<HTMLInputElement>(null);
@@ -346,9 +432,7 @@ function App() {
         const fileKind = kind === "success" ? "info" : kind;
         invoke("append_user_log", {kind: fileKind, message: text}).catch(() => {
         });
-        if (!logDrawerOpenRef.current) {
-            setNewLogCount((c) => c + 1);
-        }
+        if (!logDrawerOpenRef.current) setNewLogCount((c) => c + 1);
     }, []);
 
     const translateError = useCallback((msg: string): string => {
@@ -434,6 +518,32 @@ function App() {
         }
     };
 
+    const loadSessionPasswordStatus = async () => {
+        try {
+            const has = await invoke<boolean>("has_session_password");
+            setHasSessionPassword(has);
+        } catch {
+        }
+    };
+
+    const loadBattery = async () => {
+        try {
+            setBatteryInfo(await invoke<BatteryInfo>("get_battery_info"));
+        } catch {
+        }
+    };
+
+    const loadTimeline = async () => {
+        setTimelineLoading(true);
+        try {
+            setTimelineData(await invoke<TimelineGroup[]>("get_timeline_data"));
+        } catch (e) {
+            console.error(e);
+        } finally {
+            setTimelineLoading(false);
+        }
+    };
+
     const refreshAll = async () => {
         await Promise.all([loadImages(), loadBackups(), loadVolumes()]);
         loadDockerContext();
@@ -444,6 +554,8 @@ function App() {
         loadSettingsFn();
         loadRecentLogs();
         loadDockerContext();
+        loadSessionPasswordStatus();
+        loadBattery();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
@@ -457,6 +569,25 @@ function App() {
         return () => clearInterval(id);
     }, []);
 
+    useEffect(() => {
+        const id = setInterval(loadBattery, 300000);
+        return () => clearInterval(id);
+    }, []);
+
+    useEffect(() => {
+        if (tab === "timeline") loadTimeline();
+    }, [tab]);
+
+    // File watcher lifecycle
+    useEffect(() => {
+        if (!settings) return;
+        if (settings.watch_folder) {
+            invoke("start_file_watcher").catch((e) => console.error("start watcher", e));
+        } else {
+            invoke("stop_file_watcher").catch((e) => console.error("stop watcher", e));
+        }
+    }, [settings?.watch_folder]);
+
     // ==================== LISTENERS ====================
     useEffect(() => {
         let un: UnlistenFn | undefined;
@@ -468,6 +599,7 @@ function App() {
                 if (p.status === "saving") addLog("info", t("log.saving", {image: p.image}));
                 else if (p.status === "saved") addLog("success", t("log.saved", {image: p.image}));
                 else if (p.status === "skipped") addLog("warn", t("log.skippedExists", {image: p.image}));
+                else if (p.status === "cancelled") addLog("warn", t("log.cancelled"));
                 else if (p.status.startsWith("failed|"))
                     addLog("error", t("log.saveFailed", {
                         image: p.image,
@@ -495,6 +627,7 @@ function App() {
                 if (p.status === "loading") addLog("info", t("log.loading", {file: p.file}));
                 else if (p.status === "loaded") addLog("success", t("log.loaded", {file: p.file}));
                 else if (p.status === "skipped") addLog("warn", t("log.skippedLoaded", {file: p.file}));
+                else if (p.status === "cancelled") addLog("warn", t("log.cancelled"));
                 else if (p.status.startsWith("failed|"))
                     addLog("error", t("log.loadFailed", {
                         file: p.file,
@@ -532,6 +665,62 @@ function App() {
         };
     }, [addLog, showToast]);
 
+    // Tray listeners
+    useEffect(() => {
+        let un1: UnlistenFn | undefined;
+        let un2: UnlistenFn | undefined;
+        let un3: UnlistenFn | undefined;
+        let cancelled = false;
+        (async () => {
+            un1 = await listen("tray-save-selected", () => {
+                if (selectedImages.size > 0) {
+                    runSaveAll(Array.from(selectedImages));
+                } else {
+                    showToast("warn", "No images selected in the window");
+                }
+            });
+            un2 = await listen("open-dashboard", () => {
+                openDashboard();
+            });
+            un3 = await listen("open-settings", () => {
+                setTab("settings");
+            });
+            if (cancelled) {
+                un1?.();
+                un2?.();
+                un3?.();
+            }
+        })();
+        return () => {
+            cancelled = true;
+            un1?.();
+            un2?.();
+            un3?.();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [selectedImages]);
+
+    // File watcher event
+    useEffect(() => {
+        let un: UnlistenFn | undefined;
+        let cancelled = false;
+        (async () => {
+            un = await listen<string>("file-watcher-detected", (evt) => {
+                const name = evt.payload;
+                setPendingFileFromWatcher(name);
+                addLog("info", t("fileWatcher.newFileDetected", {name}));
+            });
+            if (cancelled) {
+                un?.();
+            }
+        })();
+        return () => {
+            cancelled = true;
+            un?.();
+        };
+    }, [addLog, t]);
+
+    // Drag & Drop
     useEffect(() => {
         let unlisten: UnlistenFn | undefined;
         let cancelled = false;
@@ -539,7 +728,7 @@ function App() {
             const webview = getCurrentWebview();
             unlisten = await webview.onDragDropEvent((event) => {
                 if (event.payload.type === "drop") {
-                    const paths = event.payload.paths.filter((p) => p.endsWith(".tar") || p.endsWith(".tar.gz"));
+                    const paths = event.payload.paths.filter((p) => p.endsWith(".tar") || p.endsWith(".tar.gz") || p.endsWith(".enc"));
                     if (paths.length === 0) return;
                     addLog("info", `Dropped ${paths.length} file(s)`);
                     (async () => {
@@ -568,7 +757,7 @@ function App() {
         };
     }, [addLog, showToast]);
 
-    // Close dropdowns on outside click
+    // Close dropdowns
     useEffect(() => {
         if (!showMainMenu && !showActionsMenu && !showLangMenu) return;
         const close = () => {
@@ -580,7 +769,7 @@ function App() {
         return () => window.removeEventListener("click", close);
     }, [showMainMenu, showActionsMenu, showLangMenu]);
 
-    // ==================== SAVE / LOAD ====================
+    // ==================== ACTIONS ====================
     const runSaveAll = async (imagesList: string[] | null) => {
         setBusyOp("save");
         setProgress({current: 0, total: imagesList?.length ?? images.length});
@@ -753,6 +942,10 @@ function App() {
 
     const saveSettingsFn = async () => {
         if (!settingsDraft) return;
+        if (settingsDraft.encrypt_backups && !hasSessionPassword) {
+            setShowEncryptionModal(true);
+            return;
+        }
         try {
             await invoke("update_settings", {settings: settingsDraft});
             setSettings(settingsDraft);
@@ -808,7 +1001,7 @@ function App() {
         }
     };
 
-    // ==================== REGISTRY / COMPARE / VOLUME ====================
+    // ==================== REGISTRY / COMPARE ====================
     const pullImage = async () => {
         if (busyOp) return;
         const name = window.prompt(t("registry.prompt"));
@@ -846,8 +1039,7 @@ function App() {
         }
     };
 
-    // const backupVolume = (vol: string) => backupVolumeWithCompression(vol, true);
-
+    // ==================== VOLUME ACTIONS ====================
     const createVolume = () => {
         const name = window.prompt(t("volumes.createPrompt"));
         if (!name || !name.trim()) return;
@@ -911,26 +1103,33 @@ function App() {
         }
     };
 
-    const restoreVolume = (volume: string, path: string) => {
-        setConfirmState({
-            title: t("volumes.restoreTitle"),
-            message: t("volumes.restoreConfirm", {volume}),
-            onConfirm: async () => {
-                setBusyOp("volume");
-                addLog("info", `Restoring volume ${volume}...`);
-                try {
-                    await invoke("restore_volume", {volume, path});
-                    addLog("success", `Volume ${volume} restored`);
-                    showToast("success", `Volume ${volume} restored`);
-                } catch (e) {
-                    const msg = String(e).split("\n")[0];
-                    addLog("error", msg);
-                    showToast("error", msg);
-                } finally {
-                    setBusyOp(null);
-                }
-            },
-        });
+    const doRestoreVolume = async (volume: string, path: string, stopContainers: boolean) => {
+        setBusyOp("volume");
+        addLog("info", `Restoring volume ${volume}...`);
+        try {
+            await invoke("restore_volume", {volume, path, stopContainers});
+            addLog("success", `Volume ${volume} restored`);
+            showToast("success", `Volume ${volume} restored`);
+        } catch (e) {
+            const msg = String(e).split("\n")[0];
+            addLog("error", msg);
+            showToast("error", msg);
+        } finally {
+            setBusyOp(null);
+        }
+    };
+
+    const restoreVolume = async (volume: string, path: string) => {
+        try {
+            const containers = await invoke<string[]>("find_volume_containers", {volume});
+            if (containers.length > 0) {
+                setPendingVolumeRestore({volume, path, containers});
+                return;
+            }
+        } catch (e) {
+            console.error(e);
+        }
+        await doRestoreVolume(volume, path, false);
     };
 
     const openFileLocation = async (path: string) => {
@@ -941,7 +1140,7 @@ function App() {
         }
     };
 
-    // ==================== PHASE C ====================
+    // ==================== DISK / PRUNE ====================
     const openDiskUsage = async () => {
         try {
             const rows = await invoke<DiskUsageRow[]>("get_disk_usage");
@@ -983,6 +1182,7 @@ function App() {
         });
     };
 
+    // ==================== COMPOSE ====================
     const openCompose = async () => {
         const path = await open({multiple: false, filters: [{name: "Compose", extensions: ["yml", "yaml"]}]});
         if (!path || typeof path !== "string") return;
@@ -1023,6 +1223,7 @@ function App() {
         await runSaveAll(valid);
     };
 
+    // ==================== PROFILES ====================
     const openProfiles = async () => {
         try {
             setProfiles(await invoke<Profile[]>("list_profiles"));
@@ -1068,7 +1269,7 @@ function App() {
         }
     };
 
-    // ==================== PHASE D ====================
+    // ==================== MANIFEST ====================
     const exportManifestFn = async () => {
         const path = await save({defaultPath: "dbm-manifest.json", filters: [{name: "JSON", extensions: ["json"]}]});
         if (path && typeof path === "string") {
@@ -1107,6 +1308,278 @@ function App() {
         }
         loadDockerContext();
         setShowDashboard(true);
+    };
+
+    // ==================== BATCH 1: CANCEL + VALIDATE ====================
+    const cancelOperation = async () => {
+        try {
+            await invoke("cancel_operation");
+            showToast("warn", t("cancel.cancelling"));
+        } catch (e) {
+            console.error(e);
+        }
+    };
+
+    const validateBackup = async (path: string, name: string) => {
+        setValidating((prev) => new Set(prev).add(path));
+        addLog("info", `Validating ${name}...`);
+        try {
+            const r = await invoke<ValidationResult>("validate_backup_file", {path});
+            setValidationResults((prev) => ({...prev, [path]: r}));
+            if (r.valid) {
+                addLog("success", `✓ ${name}: ${r.message}`);
+                showToast("success", `${name}: ${r.message}`);
+            } else {
+                const friendly = r.message.includes("password required") ? t("encryption.passwordRequiredValidate") : r.message;
+                addLog("error", `✗ ${name}: ${friendly}`);
+                showToast("error", `${name}: ${friendly}`);
+            }
+        } catch (e) {
+            const msg = String(e).split("\n")[0];
+            addLog("error", msg);
+            showToast("error", msg);
+        } finally {
+            setValidating((prev) => {
+                const n = new Set(prev);
+                n.delete(path);
+                return n;
+            });
+        }
+    };
+
+    // ==================== BATCH 2: BATTERY + WATCHER ====================
+    const handleWatcherLoadNow = async () => {
+        if (!pendingFileFromWatcher) return;
+        const dir = settings?.backup_dir || "";
+        // construct full path — try to load by invoking load_single_file with the known path
+        // Since backend emits only filename, we look it up in backups list
+        const match = backups.find((b) => b.name === pendingFileFromWatcher);
+        if (match) {
+            await loadSingleFile(match.path, match.name);
+        } else {
+            await loadBackups();
+            const fresh = (await invoke<BackupFile[]>("list_backup_files")).find((b) => b.name === pendingFileFromWatcher);
+            if (fresh) await loadSingleFile(fresh.path, fresh.name);
+            else showToast("error", `File not found: ${pendingFileFromWatcher}`);
+        }
+        setPendingFileFromWatcher(null);
+        void dir;
+    };
+
+    // ==================== BATCH 3: ENCRYPTION ====================
+    const openEncryptionModal = () => {
+        setPasswordDraft("");
+        setPasswordConfirmDraft("");
+        setShowEncryptionModal(true);
+    };
+
+    const saveEncryptionPassword = async () => {
+        if (passwordDraft.length < 4) {
+            showToast("warn", t("encryption.passwordTooShort"));
+            return;
+        }
+        if (passwordDraft !== passwordConfirmDraft) {
+            showToast("warn", t("encryption.passwordMismatch"));
+            return;
+        }
+        try {
+            await invoke("set_session_password", {password: passwordDraft});
+            setHasSessionPassword(true);
+            setShowEncryptionModal(false);
+            setPasswordDraft("");
+            setPasswordConfirmDraft("");
+            addLog("success", t("encryption.passwordSet"));
+            showToast("success", t("encryption.passwordSet"));
+        } catch (e) {
+            showToast("error", String(e).split("\n")[0]);
+        }
+    };
+
+    const clearEncryptionPassword = async () => {
+        try {
+            await invoke("clear_session_password");
+            setHasSessionPassword(false);
+            setShowEncryptionModal(false);
+            addLog("info", t("encryption.passwordCleared"));
+            showToast("info", t("encryption.passwordCleared"));
+        } catch (e) {
+            showToast("error", String(e).split("\n")[0]);
+        }
+    };
+
+    // ==================== BATCH 3: SNAPSHOTS ====================
+    const loadSnapshots = async () => {
+        try {
+            setSnapshots(await invoke<SnapshotInfo[]>("list_snapshots"));
+        } catch (e) {
+            console.error(e);
+        }
+    };
+
+    const openSnapshots = async () => {
+        await loadSnapshots();
+        setShowSnapshots(true);
+    };
+
+    const createSnapshot = () => {
+        const name = window.prompt(t("snapshots.createPrompt"), "");
+        if (name === null) return;
+        (async () => {
+            try {
+                const info = await invoke<SnapshotInfo>("create_snapshot", {name: name || ""});
+                addLog("success", t("snapshots.created", {name: info.name, count: info.image_count}));
+                showToast("success", t("snapshots.created", {name: info.name, count: info.image_count}));
+                await loadSnapshots();
+            } catch (e) {
+                const msg = String(e).split("\n")[0];
+                addLog("error", msg);
+                showToast("error", msg);
+            }
+        })();
+    };
+
+    const restoreSnapshot = (name: string) => {
+        setConfirmState({
+            title: t("snapshots.restore"),
+            message: t("snapshots.restoreConfirm", {name}),
+            onConfirm: async () => {
+                setBusyOp("snapshot");
+                try {
+                    const r = await invoke<LoadResult>("restore_snapshot", {name});
+                    addLog("success", t("snapshots.restored", {name}));
+                    showToast("success", t("snapshots.restored", {name}));
+                    void r;
+                    await loadImages();
+                } catch (e) {
+                    const msg = String(e).split("\n")[0];
+                    addLog("error", msg);
+                    showToast("error", msg);
+                } finally {
+                    setBusyOp(null);
+                }
+            },
+        });
+    };
+
+    const deleteSnapshotFn = (name: string) => {
+        setConfirmState({
+            title: t("snapshots.delete"),
+            message: t("snapshots.deleteConfirm", {name}),
+            onConfirm: async () => {
+                try {
+                    await invoke("delete_snapshot", {name});
+                    addLog("warn", t("snapshots.deleted", {name}));
+                    showToast("success", t("snapshots.deleted", {name}));
+                    await loadSnapshots();
+                } catch (e) {
+                    const msg = String(e).split("\n")[0];
+                    addLog("error", msg);
+                    showToast("error", msg);
+                }
+            },
+        });
+    };
+
+    // ==================== BATCH 3: PORTABLE BACKUP ====================
+    const exportPortable = async () => {
+        const target = await open({directory: true});
+        if (!target || typeof target !== "string") return;
+        try {
+            const count = await invoke<number>("export_portable_backup", {targetDir: target});
+            addLog("success", t("portable.exported", {count}));
+            showToast("success", t("portable.exported", {count}));
+        } catch (e) {
+            const msg = String(e).split("\n")[0];
+            addLog("error", msg);
+            showToast("error", msg);
+        }
+    };
+
+    const importPortable = async () => {
+        const source = await open({directory: true});
+        if (!source || typeof source !== "string") return;
+        try {
+            const count = await invoke<number>("import_portable_backup", {sourceDir: source});
+            addLog("success", t("portable.imported", {count}));
+            showToast("success", t("portable.imported", {count}));
+            await loadBackups();
+        } catch (e) {
+            const msg = String(e).split("\n")[0];
+            addLog("error", msg);
+            showToast("error", msg);
+        }
+    };
+
+    // ==================== BATCH 4: CLEANUP ====================
+    const loadCleanup = async () => {
+        try {
+            setCleanupSuggestions(await invoke<CleanupSuggestion[]>("get_cleanup_suggestions"));
+        } catch (e) {
+            console.error(e);
+        }
+    };
+
+    const openCleanup = async () => {
+        await loadCleanup();
+        setShowCleanup(true);
+    };
+
+    const applyCleanup = (suggestion: CleanupSuggestion) => {
+        if (suggestion.kind === "prune") {
+            runPrune();
+            setShowCleanup(false);
+        } else if (suggestion.kind === "backup") {
+            runSaveAll(suggestion.images);
+            setShowCleanup(false);
+        } else if (suggestion.kind === "delete_old") {
+            setConfirmState({
+                title: t("cleanup.kindDeleteOld"),
+                message: t("cleanup.applyConfirm"),
+                onConfirm: async () => {
+                    try {
+                        // delete via delete_backup_files — but need full paths
+                        const dir = settings?.backup_dir || "";
+                        const paths = suggestion.images.map((f) => `${dir}/${f}`);
+                        const n = await invoke<number>("delete_backup_files", {paths});
+                        addLog("warn", `Deleted ${n} file(s)`);
+                        showToast("success", t("cleanup.applied"));
+                        await loadBackups();
+                        await loadCleanup();
+                    } catch (e) {
+                        showToast("error", String(e).split("\n")[0]);
+                    }
+                },
+            });
+            setShowCleanup(false);
+        }
+    };
+
+    // ==================== BATCH 4: REPORT ====================
+    const generateReportFn = async () => {
+        const path = await save({
+            defaultPath: `dbm-report-${new Date().toISOString().slice(0, 10)}.${reportFormat === "html" ? "html" : "md"}`,
+            filters: reportFormat === "html"
+                ? [{name: "HTML", extensions: ["html"]}]
+                : [{name: "Markdown", extensions: ["md"]}],
+        });
+        if (!path || typeof path !== "string") return;
+        try {
+            await invoke("generate_report", {path, format: reportFormat});
+            addLog("success", t("report.exported"));
+            showToast("success", t("report.exported"));
+            setShowReportModal(false);
+        } catch (e) {
+            const msg = String(e).split("\n")[0];
+            addLog("error", t("report.failed", {error: msg}));
+            showToast("error", t("report.failed", {error: msg}));
+        }
+    };
+
+    // ==================== TIMELINE ====================
+    const loadTimelineGroup = async (group: TimelineGroup) => {
+        const files = group.entries.map((e) => e.path);
+        if (files.length === 0) return;
+        await runLoadAll(false, files);
     };
 
     // ==================== COMMAND PALETTE ====================
@@ -1199,11 +1672,39 @@ function App() {
             keywords: "compare diff another system"
         },
         {
-            id: "theme",
-            label: darkMode ? t("theme.light") : t("theme.dark"),
-            icon: darkMode ? Sun : Moon,
-            action: () => setDarkMode(d => !d),
-            keywords: "theme dark light mode"
+            id: "snapshots",
+            label: t("snapshots.open"),
+            icon: Camera,
+            action: () => openSnapshots(),
+            keywords: "snapshot save state timeline"
+        },
+        {
+            id: "cleanup",
+            label: t("cleanup.open"),
+            icon: Sparkles,
+            action: () => openCleanup(),
+            keywords: "cleanup cleanup suggestions"
+        },
+        {
+            id: "report",
+            label: t("report.open"),
+            icon: FileSpreadsheet,
+            action: () => setShowReportModal(true),
+            keywords: "report export html markdown"
+        },
+        {
+            id: "portable",
+            label: t("portable.open"),
+            icon: Usb,
+            action: () => setShowPortableModal(true),
+            keywords: "portable backup usb export import"
+        },
+        {
+            id: "timeline",
+            label: t("timeline.title"),
+            icon: Clock,
+            action: () => setTab("timeline"),
+            keywords: "timeline history dates"
         },
         {
             id: "lang",
@@ -1222,14 +1723,19 @@ function App() {
             },
             keywords: "language lang english farsi persian chinese mandarin zh 语言 中文 波斯语 فارسی زبان",
         },
+        {
+            id: "theme",
+            label: darkMode ? t("theme.light") : t("theme.dark"),
+            icon: darkMode ? Sun : Moon,
+            action: () => setDarkMode(d => !d),
+            keywords: "theme dark light mode"
+        },
     ];
 
     const filteredCommands = useMemo(() => {
         const q = commandQuery.trim().toLowerCase();
         if (!q) return commandList;
-        return commandList.filter(c =>
-            c.label.toLowerCase().includes(q) || c.keywords.toLowerCase().includes(q)
-        );
+        return commandList.filter(c => c.label.toLowerCase().includes(q) || c.keywords.toLowerCase().includes(q));
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [commandQuery, darkMode, images.length, selectedImages.size, backups.length, i18n.language, t]);
 
@@ -1254,7 +1760,6 @@ function App() {
             const inInput = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
             const mod = e.ctrlKey || e.metaKey;
 
-            // Ctrl+K works even in inputs
             if (mod && e.key.toLowerCase() === "k") {
                 e.preventDefault();
                 openCommandPalette();
@@ -1275,6 +1780,12 @@ function App() {
                 setShowActionsMenu(false);
                 setShowLangMenu(false);
                 setShowCommandPalette(false);
+                setShowEncryptionModal(false);
+                setShowSnapshots(false);
+                setShowCleanup(false);
+                setShowReportModal(false);
+                setShowPortableModal(false);
+                setPendingVolumeRestore(null);
                 return;
             }
             if (inInput) return;
@@ -1421,9 +1932,8 @@ function App() {
     const composeSelectedTotal = composeSelected.size;
 
     const toggleActivityDrawer = () => {
-        if (logDrawerOpen) {
-            setLogDrawerOpen(false);
-        } else {
+        if (logDrawerOpen) setLogDrawerOpen(false);
+        else {
             setLogDrawerOpen(true);
             setNewLogCount(0);
         }
@@ -1432,7 +1942,7 @@ function App() {
     // ==================== RENDER ====================
     return (
         <div className="app">
-            {/* HEADER */}
+            {/* ==================== HEADER ==================== */}
             <header className="app-header">
                 <div className="app-brand">
                     <span className="brand-icon">🐳</span>
@@ -1484,10 +1994,11 @@ function App() {
                         {darkMode ? <Sun size={16}/> : <Moon size={16}/>}
                     </button>
                     <div className="menu-wrap">
-                        <button className="icon-btn" onClick={(e) => {
-                            e.stopPropagation();
-                            setShowMainMenu((v) => !v);
-                        }}
+                        <button className="icon-btn"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    setShowMainMenu((v) => !v);
+                                }}
                                 title={t("common.more")} aria-label={t("common.moreOptions")}>
                             <MoreVertical size={16}/>
                         </button>
@@ -1508,6 +2019,38 @@ function App() {
                                 <div className="dropdown-sep"/>
                                 <button className="dropdown-item" onClick={() => {
                                     setShowMainMenu(false);
+                                    openSnapshots();
+                                }}>
+                                    <Camera size={14}/> <span>{t("snapshots.open")}</span>
+                                </button>
+                                <button className="dropdown-item" onClick={() => {
+                                    setShowMainMenu(false);
+                                    openCleanup();
+                                }}>
+                                    <Sparkles size={14}/> <span>{t("cleanup.open")}</span>
+                                </button>
+                                <button className="dropdown-item" onClick={() => {
+                                    setShowMainMenu(false);
+                                    setShowReportModal(true);
+                                }}>
+                                    <FileSpreadsheet size={14}/> <span>{t("report.open")}</span>
+                                </button>
+                                <button className="dropdown-item" onClick={() => {
+                                    setShowMainMenu(false);
+                                    setShowPortableModal(true);
+                                }}>
+                                    <Usb size={14}/> <span>{t("portable.open")}</span>
+                                </button>
+                                <div className="dropdown-sep"/>
+                                <button className="dropdown-item" onClick={() => {
+                                    setShowMainMenu(false);
+                                    openEncryptionModal();
+                                }}>
+                                    {hasSessionPassword ? <Lock size={14}/> : <Unlock size={14}/>}
+                                    <span>{t("encryption.title")} {hasSessionPassword && "✓"}</span>
+                                </button>
+                                <button className="dropdown-item" onClick={() => {
+                                    setShowMainMenu(false);
                                     openCommandPalette();
                                 }}>
                                     <Terminal size={14}/> <span>Command Palette</span>
@@ -1519,6 +2062,7 @@ function App() {
                 </div>
             </header>
 
+            {/* Context banner */}
             {dockerContext && dockerContext !== "default" && dockerContext !== "desktop-linux" && !contextBannerDismissed && (
                 <div className="context-banner">
                     <span>{t("context.warning", {name: dockerContext})}</span>
@@ -1526,7 +2070,21 @@ function App() {
                 </div>
             )}
 
-            {/* TABS */}
+            {/* File watcher notification */}
+            {pendingFileFromWatcher && (
+                <div className="watcher-banner">
+                    <span>{t("fileWatcher.newFileDetected", {name: pendingFileFromWatcher})}</span>
+                    <button className="btn btn-primary" onClick={handleWatcherLoadNow}
+                            style={{marginInlineStart: "auto"}}>
+                        {t("fileWatcher.loadNow")}
+                    </button>
+                    <button className="btn btn-secondary" onClick={() => setPendingFileFromWatcher(null)}>
+                        {t("fileWatcher.ignore")}
+                    </button>
+                </div>
+            )}
+
+            {/* ==================== TABS ==================== */}
             <div className="tabs">
                 <button className={tab === "images" ? "tab active" : "tab"} onClick={() => {
                     setTab("images");
@@ -1546,6 +2104,12 @@ function App() {
                 }}>
                     💾 {t("volumes.title")} <span className="tab-count">{volumes.length}</span>
                 </button>
+                <button className={tab === "timeline" ? "tab active" : "tab"} onClick={() => {
+                    setTab("timeline");
+                    setSearchQuery("");
+                }}>
+                    <Clock size={14}/> {t("tabs.timeline")}
+                </button>
                 <button className={tab === "settings" ? "tab active" : "tab"} onClick={() => {
                     setTab("settings");
                     setSearchQuery("");
@@ -1558,8 +2122,8 @@ function App() {
                 </div>
             </div>
 
-            {/* TOOLBAR - hidden on settings tab */}
-            {tab !== "settings" && (
+            {/* ==================== TOOLBAR ==================== */}
+            {tab !== "settings" && tab !== "timeline" && (
                 <div className="toolbar">
                     {tab === "images" && (
                         <>
@@ -1584,7 +2148,7 @@ function App() {
                                     e.stopPropagation();
                                     setShowActionsMenu((v) => !v);
                                 }} disabled={isBusy}>
-                                    <span>Actions</span>
+                                    <span>{t("actions.menu")}</span>
                                     <ChevronDown size={12}/>
                                 </button>
                                 {showActionsMenu && (
@@ -1619,6 +2183,18 @@ function App() {
                                             compareSystem();
                                         }}>
                                             <GitCompare size={14}/> <span>{t("compare.title")}</span>
+                                        </button>
+                                        <button className="dropdown-item" onClick={() => {
+                                            setShowActionsMenu(false);
+                                            openSnapshots();
+                                        }}>
+                                            <Camera size={14}/> <span>{t("snapshots.open")}</span>
+                                        </button>
+                                        <button className="dropdown-item" onClick={() => {
+                                            setShowActionsMenu(false);
+                                            openCleanup();
+                                        }}>
+                                            <Sparkles size={14}/> <span>{t("cleanup.open")}</span>
                                         </button>
                                     </div>
                                 )}
@@ -1680,20 +2256,26 @@ function App() {
                 </div>
             )}
 
+            {/* Progress with cancel */}
             {isBusy && progress.total > 0 && (
                 <div className="progress-wrap">
                     <div className="progress-bar">
                         <div className="progress-fill" style={{width: `${pct}%`}}/>
                     </div>
                     <div className="progress-text">{progress.current} / {progress.total} ({Math.round(pct)}%)</div>
+                    <button className="btn btn-secondary cancel-btn" onClick={cancelOperation}
+                            title={t("cancel.operation")}>
+                        <Square size={12}/>
+                        <span>{t("toolbar.cancel")}</span>
+                    </button>
                 </div>
             )}
 
             {error && <div className="error">❌ {error}</div>}
 
-            {/* CONTENT */}
+            {/* ==================== CONTENT ==================== */}
             <div className="content">
-                {tab !== "settings" && (
+                {tab !== "settings" && tab !== "timeline" && (
                     <div className="table-container">
                         <div className="tab-content" key={tab}>
                             {tab === "images" && (
@@ -1872,6 +2454,10 @@ function App() {
                                                                 onClick: () => loadSingleFile(b.path, b.name)
                                                             },
                                                             {
+                                                                label: `✓ ${t("common.validate")}`,
+                                                                onClick: () => validateBackup(b.path, b.name)
+                                                            },
+                                                            {
                                                                 label: `📂 ${t("common.showInFolder")}`,
                                                                 onClick: () => openFileLocation(b.path)
                                                             },
@@ -1896,6 +2482,8 @@ function App() {
                                                         <span className="muted">—</span>}
                                                     {b.sha256 &&
                                                         <span className="checksum-badge" title={b.sha256}> 🔒</span>}
+                                                    {b.encrypted && <span className="encrypted-badge"
+                                                                          title={t("encryption.encryptedBadge")}> 🔐</span>}
                                                 </td>
                                                 <td className="ltr-cell">{b.name}</td>
                                                 <td className="ltr-cell">{b.size_mb.toFixed(1)}</td>
@@ -1904,6 +2492,14 @@ function App() {
                                                     <button className="mini-btn"
                                                             onClick={() => loadSingleFile(b.path, b.name)}
                                                             disabled={isBusy} title={t("common.load")}>📥
+                                                    </button>
+                                                    <button
+                                                        className={`mini-btn ${validationResults[b.path]?.valid === false ? "danger" : ""}`}
+                                                        onClick={() => validateBackup(b.path, b.name)}
+                                                        disabled={isBusy || validating.has(b.path)}
+                                                        title={validationResults[b.path]?.message || t("common.validate")}
+                                                    >
+                                                        {validating.has(b.path) ? "…" : validationResults[b.path] ? (validationResults[b.path].valid ? "✓" : "✗") : "✓"}
                                                     </button>
                                                     <button className="mini-btn danger"
                                                             onClick={() => deleteSingleBackup(b.path, b.name)}
@@ -1949,19 +2545,20 @@ function App() {
                                             <tr key={v.name}
                                                 onContextMenu={(e) => {
                                                     e.preventDefault();
+                                                    e.stopPropagation();
                                                     const items: {
                                                         label: string;
                                                         onClick: () => void;
                                                         danger?: boolean
                                                     }[] = [
                                                         {
-                                                            label: "📋 Copy name",
+                                                            label: `📋 ${t("common.copyName")}`,
                                                             onClick: () => copyToClipboard(v.name, "Name")
                                                         },
                                                     ];
                                                     if (v.mountpoint) {
                                                         items.push({
-                                                            label: `📋 ${t("common.copyMountpoint")}`,
+                                                            label: `📋 ${t("volumes.copyMountpoint")}`,
                                                             onClick: () => copyToClipboard(v.mountpoint, "Mountpoint")
                                                         });
                                                     }
@@ -1984,7 +2581,7 @@ function App() {
                                                         });
                                                     }
                                                     items.push({
-                                                        label: `🗑 ${t("common.delete")}`,
+                                                        label: `🗑 ${t("volumes.delete")}`,
                                                         onClick: () => deleteVolume(v.name),
                                                         danger: true
                                                     });
@@ -2000,9 +2597,9 @@ function App() {
                                                 <td className="ltr-cell">
                                                     {backupFile ? (
                                                         <span className="volume-backup-info">
-                  {new Date(backupFile.modified * 1000).toLocaleDateString(i18n.language)}
+                                                                {new Date(backupFile.modified * 1000).toLocaleDateString(i18n.language)}
                                                             {" · "}{backupFile.size_mb.toFixed(1)} MB
-                </span>
+                                                            </span>
                                                     ) : (
                                                         <span className="muted">{t("volumes.noBackup")}</span>
                                                     )}
@@ -2010,20 +2607,17 @@ function App() {
                                                 <td className="actions-col">
                                                     <button className="mini-btn"
                                                             onClick={() => backupVolumeWithCompression(v.name, true)}
-                                                            disabled={isBusy} title={t("volumes.backup")}>
-                                                        💾
+                                                            disabled={isBusy} title={t("volumes.backup")}>💾
                                                     </button>
                                                     {backupFile && (
                                                         <button className="mini-btn"
                                                                 onClick={() => restoreVolume(v.name, backupFile.path)}
-                                                                disabled={isBusy} title={t("volumes.restore")}>
-                                                            📥
-                                                        </button>
+                                                                disabled={isBusy}
+                                                                title={t("volumes.restore")}>📥</button>
                                                     )}
                                                     <button className="mini-btn danger"
-                                                            onClick={() => deleteVolume(v.name)}
-                                                            disabled={isBusy} title={t("volumes.delete")}>
-                                                        🗑
+                                                            onClick={() => deleteVolume(v.name)} disabled={isBusy}
+                                                            title={t("volumes.delete")}>🗑
                                                     </button>
                                                 </td>
                                             </tr>
@@ -2031,6 +2625,53 @@ function App() {
                                     })}
                                     </tbody>
                                 </table>
+                            )}
+                        </div>
+                    </div>
+                )}
+
+                {/* TIMELINE TAB */}
+                {tab === "timeline" && (
+                    <div className="timeline-page">
+                        <div className="timeline-inner">
+                            <h2 className="settings-header">
+                                <Clock size={20}/>
+                                <span>{t("timeline.title")}</span>
+                            </h2>
+                            {timelineLoading ? (
+                                <div className="empty-state">
+                                    <div className="empty-title">{t("toolbar.loading")}</div>
+                                </div>
+                            ) : timelineData.length === 0 ? (
+                                <EmptyState iconNode={<Clock size={36}/>} title={t("timeline.empty")}
+                                            hint={t("timeline.emptyHint")}/>
+                            ) : (
+                                timelineData.map((group) => (
+                                    <div key={group.date} className="timeline-group">
+                                        <div className="timeline-date">
+                                            <strong>{group.date}</strong>
+                                            <span
+                                                className="muted">{t("timeline.count", {count: group.entries.length})}</span>
+                                            <button className="btn btn-secondary mini"
+                                                    onClick={() => loadTimelineGroup(group)} disabled={isBusy}>
+                                                <Download size={12}/>
+                                                <span>{t("timeline.loadAll")}</span>
+                                            </button>
+                                        </div>
+                                        <div className="timeline-entries">
+                                            {group.entries.map((b) => (
+                                                <div key={b.path} className="timeline-entry">
+                                                    <code className="ltr-cell">{b.name}</code>
+                                                    <span className="muted ltr-cell">{b.size_mb.toFixed(1)} MB</span>
+                                                    <button className="mini-btn"
+                                                            onClick={() => loadSingleFile(b.path, b.name)}
+                                                            disabled={isBusy} title={t("common.load")}>📥
+                                                    </button>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                ))
                             )}
                         </div>
                     </div>
@@ -2045,7 +2686,6 @@ function App() {
                                 <span>{t("settings.title")}</span>
                             </h2>
 
-                            {/* General */}
                             <section className="settings-section">
                                 <h3>{t("settings.sections.general")}</h3>
                                 <div className="settings-row">
@@ -2057,14 +2697,12 @@ function App() {
                                         <input className="text-input" value={settingsDraft.backup_dir} readOnly
                                                style={{width: 300}} dir="ltr"/>
                                         <button className="btn btn-secondary" onClick={pickBackupDir}>
-                                            <FolderOpen size={14}/>
-                                            <span>{t("settings.changeDir")}</span>
+                                            <FolderOpen size={14}/> <span>{t("settings.changeDir")}</span>
                                         </button>
                                     </div>
                                 </div>
                             </section>
 
-                            {/* Automation */}
                             <section className="settings-section">
                                 <h3>{t("settings.sections.automation")}</h3>
                                 <div className="settings-row">
@@ -2103,9 +2741,30 @@ function App() {
                                                 auto_backup_on_pull: v
                                             })}/>
                                 </div>
+                                <div className="settings-row">
+                                    <div className="settings-label">
+                                        <div className="settings-label-title">{t("settings.smartSchedule")}</div>
+                                        <div className="settings-label-desc">{t("settings.smartScheduleDesc")}</div>
+                                    </div>
+                                    <Toggle value={settingsDraft.smart_schedule}
+                                            onChange={(v) => setSettingsDraft({...settingsDraft, smart_schedule: v})}/>
+                                </div>
+                                {settingsDraft.smart_schedule && (
+                                    <div className="settings-row settings-subrow">
+                                        <div className="settings-label">
+                                            <div className="settings-label-title">{t("settings.minBattery")}</div>
+                                        </div>
+                                        <input className="text-input" type="number" min={1} max={100}
+                                               style={{width: 120}} dir="ltr"
+                                               value={settingsDraft.min_battery_percent}
+                                               onChange={(e) => setSettingsDraft({
+                                                   ...settingsDraft,
+                                                   min_battery_percent: Math.min(100, Math.max(1, Number(e.target.value)))
+                                               })}/>
+                                    </div>
+                                )}
                             </section>
 
-                            {/* Backup options */}
                             <section className="settings-section">
                                 <h3>{t("settings.sections.backupOptions")}</h3>
                                 <div className="settings-row">
@@ -2146,9 +2805,59 @@ function App() {
                                     <Toggle value={settingsDraft.confirm_load}
                                             onChange={(v) => setSettingsDraft({...settingsDraft, confirm_load: v})}/>
                                 </div>
+                                <div className="settings-row">
+                                    <div className="settings-label">
+                                        <div className="settings-label-title">{t("settings.versionedFilenames")}</div>
+                                        <div
+                                            className="settings-label-desc">{t("settings.versionedFilenamesDesc")}</div>
+                                    </div>
+                                    <Toggle value={settingsDraft.versioned_filenames}
+                                            onChange={(v) => setSettingsDraft({
+                                                ...settingsDraft,
+                                                versioned_filenames: v
+                                            })}/>
+                                </div>
+                                <div className="settings-row">
+                                    <div className="settings-label">
+                                        <div className="settings-label-title">{t("settings.watchFolder")}</div>
+                                        <div className="settings-label-desc">{t("settings.watchFolderDesc")}</div>
+                                    </div>
+                                    <Toggle value={settingsDraft.watch_folder}
+                                            onChange={(v) => setSettingsDraft({...settingsDraft, watch_folder: v})}/>
+                                </div>
                             </section>
 
-                            {/* System */}
+                            <section className="settings-section">
+                                <h3>{t("settings.sections.security")}</h3>
+                                <div className="settings-row">
+                                    <div className="settings-label">
+                                        <div className="settings-label-title">{t("settings.encryptBackups")}</div>
+                                        <div className="settings-label-desc">{t("settings.encryptBackupsDesc")}</div>
+                                    </div>
+                                    <Toggle value={settingsDraft.encrypt_backups}
+                                            onChange={(v) => setSettingsDraft({...settingsDraft, encrypt_backups: v})}/>
+                                </div>
+                                <div className="settings-row">
+                                    <div className="settings-label">
+                                        <div className="settings-label-title">
+                                            {hasSessionPassword ?
+                                                <Lock size={14} style={{display: "inline", marginInlineEnd: 4}}/> :
+                                                <Unlock size={14} style={{display: "inline", marginInlineEnd: 4}}/>}
+                                            {t("encryption.title")}
+                                        </div>
+                                        <div className="settings-label-desc">
+                                            {hasSessionPassword ? t("encryption.sessionActive") : t("encryption.sessionInactive")}
+                                        </div>
+                                    </div>
+                                    <div className="settings-control">
+                                        <button className="btn btn-secondary" onClick={openEncryptionModal}>
+                                            {hasSessionPassword ? <Lock size={14}/> : <Unlock size={14}/>}
+                                            <span>{hasSessionPassword ? t("encryption.changePassword") : t("encryption.setPassword")}</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </section>
+
                             <section className="settings-section">
                                 <h3>{t("settings.sections.system")}</h3>
                                 <div className="settings-row">
@@ -2185,7 +2894,6 @@ function App() {
                                 </div>
                             </section>
 
-                            {/* Actions */}
                             <div className="settings-actions">
                                 <button className="btn btn-secondary" onClick={exportSettingsFn}>
                                     <Download size={14}/> <span>{t("settings.export")}</span>
@@ -2208,55 +2916,76 @@ function App() {
                 )}
             </div>
 
-            {/* ACTIVITY DRAWER */}
-            {tab !== "settings" && (logs.length > 0 || newLogCount > 0 || logDrawerOpen) && (
+            {/* ==================== ACTIVITY DRAWER ==================== */}
+            {tab !== "settings" && tab !== "timeline" && (logs.length > 0 || newLogCount > 0 || logDrawerOpen) && (
                 <div className={`activity-drawer ${logDrawerOpen ? "open" : ""}`}>
                     <button className="activity-header" onClick={toggleActivityDrawer}>
                         {logDrawerOpen ? <ChevronDown size={14}/> : <ChevronUp size={14}/>}
                         <span className="activity-title">{t("activity.title")}</span>
-                        {!logDrawerOpen && newLogCount > 0 && (
-                            <span className="activity-badge">{newLogCount}</span>
-                        )}
+                        {!logDrawerOpen && newLogCount > 0 && <span className="activity-badge">{newLogCount}</span>}
                         {logDrawerOpen && <span className="activity-count">({logs.length})</span>}
                         <span style={{flex: 1}}/>
                         {logDrawerOpen && logs.length > 0 && (
-                            <span
-                                className="activity-clear"
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    setLogs([]);
-                                }}
-                                role="button"
-                            >
-                {t("activity.clear")}
-              </span>
+                            <span className="activity-clear" onClick={(e) => {
+                                e.stopPropagation();
+                                setLogs([]);
+                            }} role="button">
+                                {t("activity.clear")}
+                            </span>
                         )}
                     </button>
                     {logDrawerOpen && (
-                        <div className="activity-body">
-                            {logs.length === 0 ? (
-                                <div className="log-empty">{t("empty.noActivity")}</div>
-                            ) : logs.map((l, i) => (
-                                <div key={i} className={`log-entry log-${l.kind}`}>
-                                    <span className="log-time">[{l.time}]</span> {l.text}
-                                </div>
-                            ))}
-                        </div>
+                        <>
+                            <div className="activity-search">
+                                <Search size={12} className="activity-search-icon"/>
+                                <input type="text" className="activity-search-input" value={logSearch}
+                                       onChange={(e) => setLogSearch(e.target.value)}
+                                       placeholder={t("log.filterPlaceholder")}/>
+                                {logSearch && <button className="activity-search-clear"
+                                                      onClick={() => setLogSearch("")}>✕</button>}
+                            </div>
+                            <div className="activity-body">
+                                {(() => {
+                                    const filtered = logSearch.trim()
+                                        ? logs.filter((l) => l.text.toLowerCase().includes(logSearch.toLowerCase()) || l.kind.toLowerCase().includes(logSearch.toLowerCase()))
+                                        : logs;
+                                    if (logs.length === 0) return <div
+                                        className="log-empty">{t("empty.noActivity")}</div>;
+                                    if (filtered.length === 0) return <div className="log-empty">No matches</div>;
+                                    return filtered.map((l, i) => (
+                                        <div key={i} className={`log-entry log-${l.kind}`}>
+                                            <span className="log-time">[{l.time}]</span> {l.text}
+                                        </div>
+                                    ));
+                                })()}
+                            </div>
+                        </>
                     )}
                 </div>
             )}
 
-            {/* STATUS BAR */}
+            {/* ==================== STATUS BAR ==================== */}
             <footer className="status-bar">
                 <span>{t("status.images", {count: images.length})}</span>
                 <span className="sep">·</span>
                 <span>{t("status.files", {count: backups.length, size: totalBackupMB.toFixed(1)})}</span>
                 <span className="sep">·</span>
                 <span className={isStale ? "stale-warning" : ""}>
-          {lastBackupTs > 0
-              ? (isStale ? t("status.stale", {when: formatRelative(lastBackupTs)}) : t("status.lastBackup", {when: formatRelative(lastBackupTs)}))
-              : t("status.neverBackedUp")}
-        </span>
+                    {lastBackupTs > 0
+                        ? (isStale ? t("status.stale", {when: formatRelative(lastBackupTs)}) : t("status.lastBackup", {when: formatRelative(lastBackupTs)}))
+                        : t("status.neverBackedUp")}
+                </span>
+                {batteryInfo?.has_battery && (
+                    <>
+                        <span className="sep">·</span>
+                        <span
+                            className={`battery-indicator ${batteryInfo.percent < (settings?.min_battery_percent ?? 20) && !batteryInfo.charging ? "battery-low" : ""}`}>
+                            {batteryInfo.charging ? <BatteryCharging size={12}/> : batteryInfo.percent < 20 ?
+                                <BatteryLow size={12}/> : <Battery size={12}/>}
+                            {" "}{batteryInfo.percent}%
+                        </span>
+                    </>
+                )}
                 <span className="spacer"/>
                 {tab === "images" && selectedImages.size > 0 &&
                     <span className="sel-info">{t("status.selected", {count: selectedImages.size})}</span>}
@@ -2264,57 +2993,7 @@ function App() {
                     <span className="sel-info">{t("status.selected", {count: selectedBackups.size})}</span>}
             </footer>
 
-            {/* COMMAND PALETTE */}
-            {showCommandPalette && (
-                <div className="cmd-overlay" onClick={() => setShowCommandPalette(false)}>
-                    <div className="cmd-modal" onClick={(e) => e.stopPropagation()}>
-                        <div className="cmd-search">
-                            <Search size={16} className="cmd-search-icon"/>
-                            <input
-                                className="cmd-input"
-                                value={commandQuery}
-                                onChange={(e) => {
-                                    setCommandQuery(e.target.value);
-                                    setCommandIndex(0);
-                                }}
-                                placeholder={t("cmdPalette.placeholder")}
-                                autoFocus
-                                onKeyDown={(e) => {
-                                    if (e.key === "ArrowDown") {
-                                        e.preventDefault();
-                                        setCommandIndex(i => Math.min(i + 1, filteredCommands.length - 1));
-                                    } else if (e.key === "ArrowUp") {
-                                        e.preventDefault();
-                                        setCommandIndex(i => Math.max(i - 1, 0));
-                                    } else if (e.key === "Enter") {
-                                        e.preventDefault();
-                                        if (filteredCommands[commandIndex]) runCommand(filteredCommands[commandIndex]);
-                                    }
-                                }}
-                            />
-                        </div>
-                        <div className="cmd-list">
-                            {filteredCommands.length === 0 ? (
-                                <div className="cmd-empty">{t("cmdPalette.noResults")}</div>
-                            ) : filteredCommands.map((cmd, i) => (
-                                <button
-                                    key={cmd.id}
-                                    className={`cmd-item ${i === commandIndex ? "selected" : ""} ${cmd.disabled ? "disabled" : ""}`}
-                                    onClick={() => runCommand(cmd)}
-                                    onMouseEnter={() => setCommandIndex(i)}
-                                    disabled={cmd.disabled}
-                                >
-                                    <cmd.icon size={14} className="cmd-item-icon"/>
-                                    <span>{cmd.label}</span>
-                                </button>
-                            ))}
-                        </div>
-                        <div className="cmd-hint">{t("cmdPalette.hint")}</div>
-                    </div>
-                </div>
-            )}
-
-            {/* MODALS (Preview, Confirm, Disk, Compose, Profiles, Compare, Dashboard) */}
+            {/* ==================== MODALS ==================== */}
             {confirmState && (
                 <div className="modal-overlay" onClick={() => setConfirmState(null)}>
                     <div className="modal modal-confirm" onClick={(e) => e.stopPropagation()}>
@@ -2346,17 +3025,17 @@ function App() {
                                 <div className="preview-empty">{t("preview.nothing")}</div>
                             ) : previewState.items.map((item, i) => (
                                 <div key={i} className={`preview-item preview-${item.action}`}>
-                  <span className="preview-badge">
-                    {item.action === "save" && "💾"}
-                      {item.action === "load" && "📥"}
-                      {item.action === "skip" && "⊘"}
-                  </span>
+                                    <span className="preview-badge">
+                                        {item.action === "save" && "💾"}
+                                        {item.action === "load" && "📥"}
+                                        {item.action === "skip" && "⊘"}
+                                    </span>
                                     <span className="preview-name">{item.name}</span>
                                     <span className="preview-reason">
-                    {item.action === "save" && t("preview.wouldSave")}
+                                        {item.action === "save" && t("preview.wouldSave")}
                                         {item.action === "load" && t("preview.wouldLoad")}
                                         {item.action === "skip" && (item.reason || t("preview.wouldSkip"))}
-                  </span>
+                                    </span>
                                 </div>
                             ))}
                         </div>
@@ -2447,12 +3126,19 @@ function App() {
                             <div className="spacer"/>
                             <div className="compose-btn-group">
                                 <button onClick={() => setShowCompose(false)}>{t("compose.close")}</button>
-                                <button onClick={composeAddSelection} disabled={composeSelectedValid === 0}
-                                        title={`${composeSelectedValid} of ${composeSelectedTotal} selected images are available`}>
+                                <button
+                                    onClick={composeAddSelection}
+                                    disabled={composeSelectedValid === 0}
+                                    title={`${composeSelectedValid} of ${composeSelectedTotal} selected images are available locally`}
+                                >
                                     ➕ {t("compose.addSelection")} ({composeSelectedValid})
                                 </button>
-                                <button className="btn-primary" onClick={composeSaveThese}
-                                        disabled={composeSelectedValid === 0}>
+                                <button
+                                    className="btn-primary"
+                                    onClick={composeSaveThese}
+                                    disabled={composeSelectedValid === 0}
+                                    title={`${composeSelectedValid} of ${composeSelectedTotal} selected images are available locally`}
+                                >
                                     💾 {t("compose.saveThese")} ({composeSelectedValid})
                                 </button>
                             </div>
@@ -2626,17 +3312,261 @@ function App() {
                 );
             })()}
 
+            {/* Encryption modal */}
+            {showEncryptionModal && (
+                <div className="modal-overlay" onClick={() => setShowEncryptionModal(false)}>
+                    <div className="modal modal-encryption" onClick={(e) => e.stopPropagation()}>
+                        <h2>🔐 {t("encryption.title")}</h2>
+                        <p className="confirm-message" style={{marginBottom: 16}}>{t("settings.encryptBackupsDesc")}</p>
+                        <div className="form-group">
+                            <label>{t("encryption.password")}</label>
+                            <input className="text-input" type="password" value={passwordDraft}
+                                   onChange={(e) => setPasswordDraft(e.target.value)}
+                                   placeholder={t("encryption.passwordPlaceholder")} autoFocus/>
+                        </div>
+                        <div className="form-group">
+                            <label>{t("encryption.confirmPassword")}</label>
+                            <input className="text-input" type="password" value={passwordConfirmDraft}
+                                   onChange={(e) => setPasswordConfirmDraft(e.target.value)}/>
+                        </div>
+                        <div className="modal-actions">
+                            {hasSessionPassword && (
+                                <button className="btn-danger" onClick={clearEncryptionPassword}>
+                                    <Unlock size={14}/> <span>{t("encryption.clearPassword")}</span>
+                                </button>
+                            )}
+                            <span style={{flex: 1}}/>
+                            <button onClick={() => setShowEncryptionModal(false)}>{t("preview.cancel")}</button>
+                            <button className="btn-primary" onClick={saveEncryptionPassword}
+                                    disabled={!passwordDraft || !passwordConfirmDraft}>
+                                <Lock size={14}/> <span>{t("encryption.setPassword")}</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Snapshots modal */}
+            {showSnapshots && (
+                <div className="modal-overlay" onClick={() => setShowSnapshots(false)}>
+                    <div className="modal modal-snapshots" onClick={(e) => e.stopPropagation()}>
+                        <h2>📸 {t("snapshots.title")}</h2>
+                        {snapshots.length === 0 ? (
+                            <EmptyState iconNode={<Camera size={36}/>} title={t("snapshots.empty")}/>
+                        ) : (
+                            <div className="snapshot-list">
+                                {snapshots.map((s) => (
+                                    <div key={s.name} className="snapshot-row">
+                                        <div className="snapshot-info">
+                                            <div className="snapshot-name">{s.name}</div>
+                                            <div className="snapshot-meta">
+                                                {t("snapshots.created")}: {s.created_at} · {s.image_count} {t("snapshots.images")} · {s.size_mb.toFixed(1)} MB
+                                            </div>
+                                        </div>
+                                        <div className="snapshot-actions">
+                                            <button className="mini-btn" onClick={() => restoreSnapshot(s.name)}
+                                                    disabled={isBusy} title={t("snapshots.restore")}>📥
+                                            </button>
+                                            <button className="mini-btn" onClick={() => openFileLocation(s.path)}
+                                                    title={t("common.showInFolder")}>📂
+                                            </button>
+                                            <button className="mini-btn danger" onClick={() => deleteSnapshotFn(s.name)}
+                                                    disabled={isBusy} title={t("snapshots.delete")}>🗑
+                                            </button>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                        <div className="modal-actions">
+                            <button className="btn-primary" onClick={createSnapshot}>
+                                <Camera size={14}/> <span>{t("snapshots.create")}</span>
+                            </button>
+                            <button onClick={loadSnapshots}>🔄 {t("snapshots.refresh")}</button>
+                            <span style={{flex: 1}}/>
+                            <button onClick={() => setShowSnapshots(false)}>{t("snapshots.close")}</button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Cleanup modal */}
+            {showCleanup && (
+                <div className="modal-overlay" onClick={() => setShowCleanup(false)}>
+                    <div className="modal modal-cleanup" onClick={(e) => e.stopPropagation()}>
+                        <h2><Sparkles size={18} style={{display: "inline", marginInlineEnd: 6}}/>{t("cleanup.title")}
+                        </h2>
+                        {cleanupSuggestions.length === 0 ? (
+                            <EmptyState iconNode={<CheckCircle size={36}/>} title={t("cleanup.empty")}/>
+                        ) : (
+                            <div className="cleanup-list">
+                                {cleanupSuggestions.map((s, i) => (
+                                    <div key={i} className="cleanup-row">
+                                        <div className="cleanup-info">
+                                            <div className="cleanup-kind">
+                                                {s.kind === "prune" && t("cleanup.kindPrune")}
+                                                {s.kind === "backup" && t("cleanup.kindBackup")}
+                                                {s.kind === "delete_old" && t("cleanup.kindDeleteOld")}
+                                            </div>
+                                            <div className="cleanup-message">{s.message}</div>
+                                            {s.images.length > 0 && s.images.length <= 5 && (
+                                                <div className="cleanup-preview">
+                                                    {s.images.map((img, j) => <code key={j}
+                                                                                    style={{display: "block"}}>{img}</code>)}
+                                                </div>
+                                            )}
+                                        </div>
+                                        <div className="cleanup-actions">
+                                            <button className="btn btn-primary" onClick={() => applyCleanup(s)}
+                                                    disabled={isBusy}>
+                                                {s.kind === "backup" ? t("cleanup.backupNow") : s.kind === "delete_old" ? t("cleanup.deleteOld") : t("cleanup.apply")}
+                                            </button>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                        <div className="modal-actions">
+                            <button onClick={loadCleanup}>🔄 Refresh</button>
+                            <span style={{flex: 1}}/>
+                            <button onClick={() => setShowCleanup(false)}>{t("cleanup.close")}</button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Report modal */}
+            {showReportModal && (
+                <div className="modal-overlay" onClick={() => setShowReportModal(false)}>
+                    <div className="modal modal-report" onClick={(e) => e.stopPropagation()}>
+                        <h2>📊 {t("report.title")}</h2>
+                        <div className="form-group">
+                            <label>{t("report.format")}</label>
+                            <div style={{display: "flex", gap: 8}}>
+                                <button className={`btn ${reportFormat === "html" ? "btn-primary" : "btn-secondary"}`}
+                                        onClick={() => setReportFormat("html")}>{t("report.formatHtml")}</button>
+                                <button
+                                    className={`btn ${reportFormat === "markdown" ? "btn-primary" : "btn-secondary"}`}
+                                    onClick={() => setReportFormat("markdown")}>{t("report.formatMarkdown")}</button>
+                            </div>
+                        </div>
+                        <div className="modal-actions">
+                            <span style={{flex: 1}}/>
+                            <button onClick={() => setShowReportModal(false)}>{t("preview.cancel")}</button>
+                            <button className="btn-primary" onClick={generateReportFn}>
+                                <FileSpreadsheet size={14}/> <span>{t("report.generate")}</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Portable modal */}
+            {showPortableModal && (
+                <div className="modal-overlay" onClick={() => setShowPortableModal(false)}>
+                    <div className="modal modal-portable" onClick={(e) => e.stopPropagation()}>
+                        <h2><Usb size={18} style={{display: "inline", marginInlineEnd: 6}}/>{t("portable.title")}</h2>
+                        <p className="confirm-message" style={{marginBottom: 16}}>{t("portable.hint")}</p>
+                        <div className="modal-actions">
+                            <button className="btn-primary" onClick={exportPortable}>
+                                <Download size={14}/> <span>{t("portable.export")}</span>
+                            </button>
+                            <button className="btn-secondary" onClick={importPortable}>
+                                <Download size={14}/> <span>{t("portable.import")}</span>
+                            </button>
+                            <span style={{flex: 1}}/>
+                            <button onClick={() => setShowPortableModal(false)}>{t("portable.close")}</button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Volume restore safety */}
+            {pendingVolumeRestore && (
+                <div className="modal-overlay" onClick={() => setPendingVolumeRestore(null)}>
+                    <div className="modal modal-confirm" onClick={(e) => e.stopPropagation()}>
+                        <h2>⚠ {t("volumes.restoreTitle")}</h2>
+                        <p className="confirm-message">
+                            {t("volumes.restoreInUseDesc", {
+                                containers: pendingVolumeRestore.containers.map((c) => `• ${c}`).join("\n"),
+                                count: pendingVolumeRestore.containers.length
+                            })}
+                        </p>
+                        <div className="modal-actions">
+                            <button onClick={() => setPendingVolumeRestore(null)}>{t("preview.cancel")}</button>
+                            <button className="btn-secondary" onClick={() => {
+                                const p = pendingVolumeRestore;
+                                setPendingVolumeRestore(null);
+                                if (p) doRestoreVolume(p.volume, p.path, false);
+                            }}>
+                                {t("volumes.restoreWithoutStop")}
+                            </button>
+                            <button className="btn-primary" onClick={() => {
+                                const p = pendingVolumeRestore;
+                                setPendingVolumeRestore(null);
+                                if (p) doRestoreVolume(p.volume, p.path, true);
+                            }}>
+                                {t("volumes.restoreWithStop")}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* ==================== COMMAND PALETTE ==================== */}
+            {showCommandPalette && (
+                <div className="cmd-overlay" onClick={() => setShowCommandPalette(false)}>
+                    <div className="cmd-modal" onClick={(e) => e.stopPropagation()}>
+                        <div className="cmd-search">
+                            <Search size={16} className="cmd-search-icon"/>
+                            <input className="cmd-input" value={commandQuery}
+                                   onChange={(e) => {
+                                       setCommandQuery(e.target.value);
+                                       setCommandIndex(0);
+                                   }}
+                                   placeholder={t("cmdPalette.placeholder")} autoFocus
+                                   onKeyDown={(e) => {
+                                       if (e.key === "ArrowDown") {
+                                           e.preventDefault();
+                                           setCommandIndex(i => Math.min(i + 1, filteredCommands.length - 1));
+                                       } else if (e.key === "ArrowUp") {
+                                           e.preventDefault();
+                                           setCommandIndex(i => Math.max(i - 1, 0));
+                                       } else if (e.key === "Enter") {
+                                           e.preventDefault();
+                                           if (filteredCommands[commandIndex]) runCommand(filteredCommands[commandIndex]);
+                                       }
+                                   }}/>
+                        </div>
+                        <div className="cmd-list">
+                            {filteredCommands.length === 0 ? (
+                                <div className="cmd-empty">{t("cmdPalette.noResults")}</div>
+                            ) : filteredCommands.map((cmd, i) => (
+                                <button key={cmd.id}
+                                        className={`cmd-item ${i === commandIndex ? "selected" : ""} ${cmd.disabled ? "disabled" : ""}`}
+                                        onClick={() => runCommand(cmd)} onMouseEnter={() => setCommandIndex(i)}
+                                        disabled={cmd.disabled}>
+                                    <cmd.icon size={14} className="cmd-item-icon"/>
+                                    <span>{cmd.label}</span>
+                                </button>
+                            ))}
+                        </div>
+                        <div className="cmd-hint">{t("cmdPalette.hint")}</div>
+                    </div>
+                </div>
+            )}
+
             {renderContextMenu()}
 
             <div className="toast-container" aria-live="polite" aria-atomic="true">
                 {toasts.map((tt) => (
                     <div key={tt.id} className={`toast toast-${tt.kind}`} role="status">
                         <span className="toast-icon">
-              {tt.kind === "success" && "✓"}
+                            {tt.kind === "success" && "✓"}
                             {tt.kind === "error" && "✗"}
                             {tt.kind === "warn" && "⚠"}
                             {tt.kind === "info" && "ℹ"}
-            </span>
+                        </span>
                         <span className="toast-message">{tt.message}</span>
                     </div>
                 ))}

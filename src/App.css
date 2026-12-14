@@ -2202,3 +2202,446 @@ input:focus:not(:focus-visible) {
     margin-inline-start: auto;
     flex-shrink: 0;
 }
+
+/* ===================== BATCH: Watcher Banner ===================== */
+.watcher-banner {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-bottom: 1px solid var(--accent);
+    padding: var(--sp-2) var(--sp-4);
+    font-size: var(--fs-sm);
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    flex-shrink: 0;
+}
+
+[data-theme="dark"] .watcher-banner {
+    background: rgba(59, 130, 246, 0.15);
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+}
+
+.watcher-banner .btn {
+    padding: 4px 10px;
+    font-size: var(--fs-xs);
+    height: 26px;
+}
+
+/* ===================== BATCH: Battery Indicator ===================== */
+.battery-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-variant-numeric: tabular-nums;
+    color: var(--fg-muted);
+}
+
+.battery-indicator svg {
+    flex-shrink: 0;
+}
+
+.battery-indicator.battery-low {
+    color: var(--warn);
+    font-weight: 600;
+}
+
+/* ===================== BATCH: Encrypted Badge ===================== */
+.encrypted-badge {
+    font-size: var(--fs-xs);
+    color: var(--accent);
+    margin-inline-start: 2px;
+    cursor: help;
+}
+
+/* ===================== BATCH: Cancel Button ===================== */
+.cancel-btn {
+    padding: 4px 10px;
+    font-size: var(--fs-xs);
+    height: 26px;
+    flex-shrink: 0;
+}
+
+/* ===================== BATCH: Log Search ===================== */
+.activity-search {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    position: relative;
+    flex-shrink: 0;
+}
+
+.activity-search-icon {
+    position: absolute;
+    inset-inline-start: 20px;
+    color: var(--fg-muted);
+    pointer-events: none;
+}
+
+.activity-search-input {
+    width: 100%;
+    padding: 4px 24px 4px 28px;
+    border: 1px solid var(--border);
+    background: var(--bg-subtle);
+    color: var(--fg);
+    border-radius: 4px;
+    font-size: var(--fs-xs);
+    font-family: inherit;
+    outline: none;
+}
+
+.activity-search-input:focus {
+    border-color: var(--accent);
+}
+
+.activity-search-clear {
+    position: absolute;
+    inset-inline-end: 18px;
+    background: transparent;
+    border: none;
+    color: var(--fg-muted);
+    cursor: pointer;
+    font-size: 11px;
+    padding: 2px 4px;
+}
+
+/* ===================== BATCH: Timeline Page ===================== */
+.timeline-page {
+    flex: 1;
+    width: 100%;
+    height: 100%;
+    overflow-y: auto;
+    padding: var(--sp-5) var(--sp-4);
+}
+
+.timeline-inner {
+    max-width: 920px;
+    margin: 0 auto;
+}
+
+.timeline-group {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    padding: var(--sp-3) var(--sp-4);
+    margin-bottom: var(--sp-3);
+}
+
+.timeline-date {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    margin-bottom: var(--sp-2);
+    padding-bottom: var(--sp-2);
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+}
+
+.timeline-date strong {
+    font-size: var(--fs-md);
+    color: var(--fg);
+    font-weight: 600;
+}
+
+.timeline-date .muted {
+    font-size: var(--fs-xs);
+    color: var(--fg-muted);
+}
+
+.timeline-date .btn.mini {
+    padding: 3px 8px;
+    font-size: var(--fs-xs);
+    height: 24px;
+    margin-inline-start: auto;
+}
+
+.timeline-entries {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.timeline-entry {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: var(--fs-sm);
+}
+
+.timeline-entry:hover {
+    background: var(--bg-subtle);
+}
+
+.timeline-entry code {
+    flex: 1;
+    background: var(--code-bg);
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-family: "Cascadia Code", "SF Mono", Consolas, monospace;
+    font-size: var(--fs-xs);
+    direction: ltr;
+}
+
+.timeline-entry .muted {
+    font-size: var(--fs-xs);
+    color: var(--fg-muted);
+    font-variant-numeric: tabular-nums;
+    min-width: 80px;
+    text-align: end;
+}
+
+/* ===================== BATCH: Snapshots Modal ===================== */
+.modal-snapshots {
+    width: 700px;
+    max-width: 95vw;
+    max-height: 85vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.snapshot-list {
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    background: var(--bg-subtle);
+    padding: 4px;
+    max-height: 45vh;
+    overflow-y: auto;
+    margin-bottom: var(--sp-3);
+    flex: 1;
+}
+
+.snapshot-row {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    padding: 10px 12px;
+    border-radius: 4px;
+    border-bottom: 1px solid var(--border);
+}
+
+.snapshot-row:last-child {
+    border-bottom: none;
+}
+
+.snapshot-row:hover {
+    background: var(--bg);
+}
+
+.snapshot-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.snapshot-name {
+    font-weight: 600;
+    color: var(--fg);
+    font-size: var(--fs-md);
+    margin-bottom: 2px;
+    font-family: "Cascadia Code", Consolas, monospace;
+    direction: ltr;
+    text-align: start;
+}
+
+.snapshot-meta {
+    font-size: var(--fs-xs);
+    color: var(--fg-muted);
+}
+
+.snapshot-actions {
+    display: flex;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+/* ===================== BATCH: Cleanup Modal ===================== */
+.modal-cleanup {
+    width: 720px;
+    max-width: 95vw;
+    max-height: 85vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.cleanup-list {
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    background: var(--bg-subtle);
+    padding: 4px;
+    max-height: 50vh;
+    overflow-y: auto;
+    margin-bottom: var(--sp-3);
+    flex: 1;
+}
+
+.cleanup-row {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--sp-3);
+    padding: 12px;
+    border-radius: 4px;
+    border-bottom: 1px solid var(--border);
+}
+
+.cleanup-row:last-child {
+    border-bottom: none;
+}
+
+.cleanup-row:hover {
+    background: var(--bg);
+}
+
+.cleanup-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.cleanup-kind {
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    color: var(--accent);
+    margin-bottom: 4px;
+}
+
+.cleanup-message {
+    font-size: var(--fs-md);
+    color: var(--fg);
+    margin-bottom: 6px;
+}
+
+.cleanup-preview {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 6px 10px;
+    font-size: var(--fs-xs);
+    font-family: "Cascadia Code", Consolas, monospace;
+    color: var(--fg-muted);
+    direction: ltr;
+    text-align: start;
+    max-height: 100px;
+    overflow-y: auto;
+}
+
+.cleanup-preview code {
+    background: transparent;
+    padding: 0;
+    font-size: var(--fs-xs);
+}
+
+.cleanup-actions {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+}
+
+/* ===================== BATCH: Report Modal ===================== */
+.modal-report {
+    width: 480px;
+    max-width: 95vw;
+}
+
+/* ===================== BATCH: Portable Modal ===================== */
+.modal-portable {
+    width: 520px;
+    max-width: 95vw;
+}
+
+/* ===================== BATCH: Encryption Modal ===================== */
+.modal-encryption {
+    width: 480px;
+    max-width: 95vw;
+}
+
+/* ===================== BATCH: Actions menu enhancements ===================== */
+/* Actions dropdown already inherits .dropdown-menu styles */
+
+/* ===================== BATCH: Volume restore safety ===================== */
+/* Uses existing .modal-confirm styles */
+
+/* ===================== BATCH: Timeline tab in tabs bar ===================== */
+.tabs .tab svg {
+    flex-shrink: 0;
+}
+
+/* ===================== BATCH: Header with more items ===================== */
+/* Existing styles work; ensure dropdown doesn't overflow */
+
+.app-header .dropdown-menu {
+    max-height: 70vh;
+    overflow-y: auto;
+}
+
+/* ===================== BATCH: Cancel button in progress bar ===================== */
+.progress-wrap .cancel-btn {
+    flex-shrink: 0;
+    margin-inline-start: auto;
+}
+
+/* ===================== BATCH: Disabled select styling ===================== */
+/* Nothing extra needed */
+
+/* ===================== BATCH: Settings encryption row highlight ===================== */
+.settings-row .settings-label-title svg {
+    color: var(--fg-muted);
+    vertical-align: middle;
+}
+
+/* ===================== BATCH: File watcher banner responsive ===================== */
+@media (max-width: 720px) {
+    .watcher-banner {
+        flex-wrap: wrap;
+    }
+
+    .watcher-banner .btn {
+        margin-inline-start: 0 !important;
+    }
+}
+
+/* ===================== BATCH: Battery in status bar ===================== */
+.status-bar .battery-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+}
+
+/* ===================== BATCH: Modal actions with 3 buttons ===================== */
+/* Volume restore has 3 buttons — flex-wrap handles it */
+
+/* ===================== BATCH: Timeline heading alignment ===================== */
+.timeline-page .settings-header {
+    margin-bottom: var(--sp-4);
+}
+
+/* ===================== BATCH: Snapshot name in primary color when hovered ===================== */
+.snapshot-row:hover .snapshot-name {
+    color: var(--accent);
+    transition: color 0.15s;
+}
+
+/* ===================== BATCH: Cleanup kind icon color ===================== */
+.cleanup-row .cleanup-kind {
+    color: var(--accent);
+}
+
+/* ===================== BATCH: Encryption password form ===================== */
+.modal-encryption .form-group {
+    margin-bottom: var(--sp-3);
+}
+
+.modal-encryption .form-group label {
+    display: block;
+    font-size: var(--fs-sm);
+    color: var(--fg-muted);
+    margin-bottom: 6px;
+}
+
+.modal-encryption .text-input {
+    width: 100%;
+}

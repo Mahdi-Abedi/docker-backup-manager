@@ -5,7 +5,8 @@
   },
   "tabs": {
     "images": "ایمیج‌های داکر",
-    "backups": "فایل‌های بک‌آپ"
+    "backups": "فایل‌های بک‌آپ",
+    "timeline": "تایم‌لاین"
   },
   "toolbar": {
     "saveAll": "ذخیره همه",
@@ -16,7 +17,8 @@
     "loading": "در حال بارگذاری...",
     "forceLoadAll": "بارگذاری اجباری",
     "loadSelected": "بارگذاری انتخاب‌شده‌ها",
-    "openFolder": "باز کردن پوشه"
+    "openFolder": "باز کردن پوشه",
+    "cancel": "لغو"
   },
   "search": {
     "images": "جستجو در ایمیج‌ها...",
@@ -29,7 +31,7 @@
   },
   "lang": {
     "label": "زبان",
-    "toggle": "تغییر زبان ← {{next}}"
+    "switchTo": "تغییر زبان ← {{next}}"
   },
   "table": {
     "repository": "مخزن",
@@ -54,6 +56,10 @@
     "noBackupsHint": "همه‌ی ایمیج‌ها را ذخیره کنید تا اولین بک‌آپ ساخته شود",
     "noSearchHint": "عبارت جستجوی دیگری را امتحان کنید",
     "noVolumesHint": "یک والیوم داکر بسازید تا اینجا نمایش داده شود",
+    "noSnapshots": "هنوز اسنپ‌شاتی وجود ندارد",
+    "noSnapshotsHint": "یک اسنپ‌شات بسازید تا وضعیت فعلی همه‌ی ایمیج‌ها حفظ شود",
+    "noTimeline": "هنوز تاریخچه‌ی بک‌آپی وجود ندارد",
+    "noCleanup": "پیشنهاد پاک‌سازی وجود ندارد — همه‌چیز خوب به نظر می‌رسد!",
     "pullImage": "دریافت ایمیج",
     "saveAll": "ذخیره‌ی همه"
   },
@@ -75,7 +81,9 @@
     "loadSingleStart": "=== بارگذاری تکی شروع شد ===",
     "saveAllDone": "پایان → ذخیره={{saved}}  رد={{skipped}}  خطا={{failed}}",
     "loadAllDone": "پایان → بارگذاری={{loaded}}  رد={{skipped}}  خطا={{failed}}",
-    "deleted": "🗑 حذف شد {{name}}"
+    "deleted": "🗑 حذف شد {{name}}",
+    "cancelled": "عملیات لغو شد",
+    "filterPlaceholder": "فیلتر لاگ‌ها..."
   },
   "status": {
     "showing": "نمایش {{current}} از {{total}}",
@@ -125,6 +133,16 @@
     "keepLastDesc": "۰ = نگه‌داشتن همه",
     "staleHours": "هشدار کهنگی (ساعت)",
     "staleHoursDesc": "اگر بیشتر از این مدت بک‌آپ نگیری، هشدار می‌دهد",
+    "versionedFilenames": "نام‌گذاری نسخه‌دار",
+    "versionedFilenamesDesc": "تاریخ به نام فایل اضافه می‌شود تا تاریخچه حفظ شود (مثلاً nginx_latest_2026-12-14.tar)",
+    "encryptBackups": "رمزنگاری بک‌آپ‌ها (AES-256-GCM)",
+    "encryptBackupsDesc": "نیازمند تنظیم رمز در هر جلسه است. فایل‌های رمزگذاری‌شده پسوند .enc می‌گیرند.",
+    "smartSchedule": "زمان‌بندی هوشمند",
+    "smartScheduleDesc": "توقف بک‌آپ خودکار روی باتری زیر حداقل سطح",
+    "minBattery": "حداقل باتری (٪)",
+    "minBatteryDesc": "توقف بک‌آپ خودکار زیر این سطح باتری",
+    "watchFolder": "پایش پوشه بک‌آپ",
+    "watchFolderDesc": "اعلان هنگام ظاهر شدن فایل‌های .tar جدید در پوشه بک‌آپ",
     "export": "خروجی تنظیمات",
     "import": "ورود تنظیمات",
     "saved": "تنظیمات ذخیره شد",
@@ -132,6 +150,7 @@
       "general": "عمومی",
       "automation": "خودکارسازی",
       "backupOptions": "گزینه‌های بک‌آپ",
+      "security": "امنیت",
       "system": "سیستم"
     },
     "saveChanges": "ذخیره تغییرات",
@@ -162,7 +181,11 @@
     "backupCompressed": "بک‌آپ (فشرده)",
     "backupUncompressed": "بک‌آپ (بدون فشرده‌سازی)",
     "backupDone": "والیوم «{{name}}» بک‌آپ شد ({{size}} MB)",
-    "inUseError": "حذف ممکن نیست — احتمالاً والیوم در حال استفاده است"
+    "inUseError": "حذف ممکن نیست — احتمالاً والیوم در حال استفاده است",
+    "restoreInUse": "این والیوم توسط {{count}} کانتینر استفاده می‌شود",
+    "restoreInUseDesc": "کانتینرهای زیر از این والیوم استفاده می‌کنند:\n{{containers}}\n\nآیا هنگام بازیابی متوقف شوند و بعد دوباره شروع شوند؟",
+    "restoreWithStop": "توقف کانتینرها و بازیابی",
+    "restoreWithoutStop": "بازیابی بدون توقف"
   },
   "registry": {
     "pull": "دریافت از رجیستری",
@@ -291,6 +314,133 @@
     "previewSave": "پیش‌نمایش ذخیره",
     "backupVolume": "بک‌آپ والیوم",
     "restoreFromBackup": "بازیابی از بک‌آپ",
-    "showBackupInFolder": "نمایش بک‌آپ در پوشه"
+    "showBackupInFolder": "نمایش بک‌آپ در پوشه",
+    "validate": "اعتبارسنجی بک‌آپ",
+    "cancel": "لغو"
+  },
+  "encryption": {
+    "title": "رمز عبور رمزنگاری",
+    "setPassword": "تنظیم رمز",
+    "changePassword": "تغییر رمز",
+    "clearPassword": "پاک کردن رمز",
+    "password": "رمز عبور",
+    "confirmPassword": "تکرار رمز عبور",
+    "passwordPlaceholder": "رمز رمزنگاری را وارد کنید...",
+    "passwordSet": "🔒 رمز رمزنگاری برای این جلسه تنظیم شد",
+    "passwordCleared": "🔓 رمز رمزنگاری پاک شد",
+    "passwordRequired": "رمز برای بک‌آپ‌های رمزگذاری‌شده لازم است. در تنظیمات → امنیت تنظیم کنید.",
+    "passwordRequiredLoad": "رمز برای بارگذاری این فایل رمزگذاری‌شده لازم است",
+    "passwordRequiredValidate": "رمز برای اعتبارسنجی این فایل رمزگذاری‌شده لازم است",
+    "passwordMismatch": "رمزها یکسان نیستند",
+    "passwordTooShort": "رمز باید حداقل ۴ کاراکتر باشد",
+    "sessionActive": "رمزنگاری در این جلسه فعال است",
+    "sessionInactive": "رمزی تنظیم نشده",
+    "encryptedBadge": "🔒 رمزگذاری‌شده"
+  },
+  "validation": {
+    "validate": "اعتبارسنجی بک‌آپ",
+    "validating": "در حال اعتبارسنجی...",
+    "valid": "✓ بک‌آپ معتبر: {{message}}",
+    "invalid": "✗ بک‌آپ نامعتبر: {{message}}",
+    "title": "اعتبارسنجی بک‌آپ",
+    "blobs": "{{found}} / {{expected}} فایل لایه",
+    "images": "{{count}} ایمیج",
+    "close": "بستن"
+  },
+  "snapshots": {
+    "title": "اسنپ‌شات‌ها",
+    "open": "اسنپ‌شات‌ها",
+    "create": "ساخت اسنپ‌شات",
+    "createPrompt": "نام اسنپ‌شات (اختیاری — برای timestamp خالی بگذارید):",
+    "createConfirm": "یک اسنپ‌شات جدید از همه‌ی بک‌آپ‌های فعلی ساخته شود؟",
+    "name": "نام",
+    "images": "ایمیج‌ها",
+    "size": "حجم (MB)",
+    "created": "تاریخ ساخت",
+    "restore": "بازیابی",
+    "restoreConfirm": "همه‌ی بک‌آپ‌های اسنپ‌شات «{{name}}» بازیابی شوند؟\n\nاین کار همه‌ی فایل‌های .tar داخل اسنپ‌شات را بارگذاری می‌کند.",
+    "restored": "اسنپ‌شات «{{name}}» بازیابی شد",
+    "delete": "حذف",
+    "deleteConfirm": "اسنپ‌شات «{{name}}» حذف شود؟\n\nاین پوشه‌ی اسنپ‌شات و محتویاتش را حذف می‌کند (فایل‌های اصلی دست‌نخورده می‌مانند).",
+    "deleted": "اسنپ‌شات «{{name}}» حذف شد",
+    "created": "اسنپ‌شات «{{name}}» ساخته شد ({{count}} ایمیج)",
+    "empty": "هنوز اسنپ‌شاتی وجود ندارد",
+    "close": "بستن",
+    "refresh": "بروزرسانی"
+  },
+  "timeline": {
+    "title": "تایم‌لاین بک‌آپ",
+    "empty": "هنوز تاریخچه‌ی بک‌آپی وجود ندارد",
+    "emptyHint": "برای شروع پیگیری تاریخچه، یک بک‌آپ بسازید",
+    "group": "{{date}}",
+    "count": "{{count}} فایل",
+    "loadAll": "بارگذاری همه از این روز"
+  },
+  "cleanup": {
+    "title": "پیشنهادهای پاک‌سازی",
+    "open": "پاک‌سازی",
+    "empty": "پیشنهاد پاک‌سازی وجود ندارد — همه‌چیز خوب به نظر می‌رسد!",
+    "apply": "اعمال",
+    "applyConfirm": "این اقدام پاک‌سازی اعمال شود؟",
+    "applied": "پاک‌سازی اعمال شد",
+    "kindPrune": "ایمیج‌های بی‌تگ",
+    "kindBackup": "ایمیج‌های بدون بک‌آپ",
+    "kindDeleteOld": "بک‌آپ‌های قدیمی برای حذف",
+    "backupNow": "بک‌آپ فوری",
+    "deleteOld": "حذف قدیمی‌ها",
+    "close": "بستن"
+  },
+  "report": {
+    "title": "ساخت گزارش",
+    "open": "ساخت گزارش",
+    "format": "فرمت",
+    "formatHtml": "HTML (با استایل)",
+    "formatMarkdown": "Markdown (ساده)",
+    "generate": "ساخت",
+    "exported": "گزارش ذخیره شد",
+    "failed": "ساخت گزارش شکست خورد: {{error}}"
+  },
+  "portable": {
+    "title": "بک‌آپ پرتابل",
+    "open": "بک‌آپ پرتابل",
+    "export": "خروجی به پوشه",
+    "import": "ورود از پوشه",
+    "exportPrompt": "پوشه‌ی مقصد برای بک‌آپ پرتابل را انتخاب کنید",
+    "importPrompt": "پوشه‌ی حاوی بک‌آپ پرتابل را انتخاب کنید",
+    "exported": "{{count}} فایل به پوشه‌ی مقصد خروجی گرفته شد",
+    "imported": "{{count}} فایل از پوشه‌ی مبدأ وارد شد",
+    "hint": "بک‌آپ پرتابل یک پوشه‌ی خودکفاست که می‌توانید به فلش یا کامپیوتر دیگری کپی کنید.",
+    "close": "بستن"
+  },
+  "fileWatcher": {
+    "newFileDetected": "فایل بک‌آپ جدید شناسایی شد: {{name}}",
+    "loadNow": "بارگذاری فوری",
+    "ignore": "نادیده گرفتن",
+    "started": "پایش پوشه‌ی بک‌آپ برای فایل‌های جدید",
+    "stopped": "پایش پوشه‌ی بک‌آپ متوقف شد"
+  },
+  "battery": {
+    "low": "باتری کم: {{percent}}٪ — بک‌آپ خودکار متوقف شد",
+    "charging": "در حال شارژ: {{percent}}٪",
+    "onBattery": "روی باتری: {{percent}}٪",
+    "notAvailable": "باتری شناسایی نشد",
+    "autoBackupPaused": "بک‌آپ خودکار متوقف شد (باتری کم)"
+  },
+  "cancel": {
+    "operation": "لغو عملیات",
+    "cancelling": "در حال لغو...",
+    "cancelled": "عملیات لغو شد"
+  },
+  "actions": {
+    "menu": "اقدامات",
+    "compose": "از Compose",
+    "profiles": "پروفایل‌ها",
+    "pull": "دریافت از رجیستری",
+    "prune": "پاک‌سازی ایمیج‌های بی‌تگ",
+    "compare": "مقایسه",
+    "snapshots": "اسنپ‌شات‌ها",
+    "cleanup": "پاک‌سازی",
+    "report": "گزارش",
+    "portable": "بک‌آپ پرتابل"
   }
 }

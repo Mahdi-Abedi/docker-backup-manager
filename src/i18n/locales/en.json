@@ -5,7 +5,8 @@
   },
   "tabs": {
     "images": "Docker Images",
-    "backups": "Backup Files"
+    "backups": "Backup Files",
+    "timeline": "Timeline"
   },
   "toolbar": {
     "saveAll": "Save All",
@@ -16,7 +17,8 @@
     "loading": "Loading...",
     "forceLoadAll": "Force Load All",
     "loadSelected": "Load Selected",
-    "openFolder": "Open Folder"
+    "openFolder": "Open Folder",
+    "cancel": "Cancel"
   },
   "search": {
     "images": "Search images...",
@@ -29,7 +31,7 @@
   },
   "lang": {
     "label": "Language",
-    "toggle": "Switch language → {{next}}"
+    "switchTo": "Switch language → {{next}}"
   },
   "table": {
     "repository": "Repository",
@@ -54,6 +56,10 @@
     "noBackupsHint": "Save all images to create your first backup",
     "noSearchHint": "Try a different search term",
     "noVolumesHint": "Create a Docker volume to see it here",
+    "noSnapshots": "No snapshots yet",
+    "noSnapshotsHint": "Create a snapshot to preserve the current state of all images",
+    "noTimeline": "No backup history yet",
+    "noCleanup": "No cleanup suggestions — everything looks good!",
     "pullImage": "Pull an image",
     "saveAll": "Save all images"
   },
@@ -75,7 +81,9 @@
     "loadSingleStart": "=== Load single file started ===",
     "saveAllDone": "Done → saved={{saved}}  skipped={{skipped}}  failed={{failed}}",
     "loadAllDone": "Done → loaded={{loaded}}  skipped={{skipped}}  failed={{failed}}",
-    "deleted": "🗑 Deleted {{name}}"
+    "deleted": "🗑 Deleted {{name}}",
+    "cancelled": "Operation cancelled",
+    "filterPlaceholder": "Filter logs..."
   },
   "status": {
     "showing": "Showing {{current}} of {{total}}",
@@ -125,6 +133,16 @@
     "keepLastDesc": "0 = keep all backups",
     "staleHours": "Stale warning (hours)",
     "staleHoursDesc": "Warn if no backup in this many hours",
+    "versionedFilenames": "Versioned filenames",
+    "versionedFilenamesDesc": "Append date to filenames to preserve history (e.g. nginx_latest_2026-12-14.tar)",
+    "encryptBackups": "Encrypt backups (AES-256-GCM)",
+    "encryptBackupsDesc": "Requires setting a password each session. Encrypted files get a .enc extension.",
+    "smartSchedule": "Smart scheduling",
+    "smartScheduleDesc": "Pause automatic backups on battery below minimum level",
+    "minBattery": "Minimum battery (%)",
+    "minBatteryDesc": "Pause auto-backup below this battery level",
+    "watchFolder": "Watch backup folder",
+    "watchFolderDesc": "Notify when new .tar files appear in the backup folder",
     "export": "Export Settings",
     "import": "Import Settings",
     "saved": "Settings saved",
@@ -132,6 +150,7 @@
       "general": "General",
       "automation": "Automation",
       "backupOptions": "Backup options",
+      "security": "Security",
       "system": "System"
     },
     "saveChanges": "Save changes",
@@ -162,7 +181,11 @@
     "backupCompressed": "Backup (compressed)",
     "backupUncompressed": "Backup (uncompressed)",
     "backupDone": "Volume \"{{name}}\" backed up ({{size}} MB)",
-    "inUseError": "Cannot delete — volume may be in use by a container"
+    "inUseError": "Cannot delete — volume may be in use by a container",
+    "restoreInUse": "Volume is used by {{count}} container(s)",
+    "restoreInUseDesc": "The following containers are using this volume:\n{{containers}}\n\nStop them during restore and start them again?",
+    "restoreWithStop": "Stop containers and restore",
+    "restoreWithoutStop": "Restore without stopping"
   },
   "registry": {
     "pull": "Pull from Registry",
@@ -291,6 +314,133 @@
     "previewSave": "Preview save",
     "backupVolume": "Backup volume",
     "restoreFromBackup": "Restore from backup",
-    "showBackupInFolder": "Show backup in folder"
+    "showBackupInFolder": "Show backup in folder",
+    "validate": "Validate backup",
+    "cancel": "Cancel"
+  },
+  "encryption": {
+    "title": "Encryption Password",
+    "setPassword": "Set password",
+    "changePassword": "Change password",
+    "clearPassword": "Clear password",
+    "password": "Password",
+    "confirmPassword": "Confirm password",
+    "passwordPlaceholder": "Enter encryption password...",
+    "passwordSet": "🔒 Encryption password set for this session",
+    "passwordCleared": "🔓 Encryption password cleared",
+    "passwordRequired": "Password required for encrypted backups. Set it in Settings → Security.",
+    "passwordRequiredLoad": "Password required to load this encrypted file",
+    "passwordRequiredValidate": "Password required to validate this encrypted file",
+    "passwordMismatch": "Passwords do not match",
+    "passwordTooShort": "Password must be at least 4 characters",
+    "sessionActive": "Encryption active this session",
+    "sessionInactive": "No password set",
+    "encryptedBadge": "🔒 Encrypted"
+  },
+  "validation": {
+    "validate": "Validate backup",
+    "validating": "Validating...",
+    "valid": "✓ Valid backup: {{message}}",
+    "invalid": "✗ Invalid backup: {{message}}",
+    "title": "Backup Validation",
+    "blobs": "{{found}} / {{expected}} layer files",
+    "images": "{{count}} image(s)",
+    "close": "Close"
+  },
+  "snapshots": {
+    "title": "Snapshots",
+    "open": "Snapshots",
+    "create": "Create Snapshot",
+    "createPrompt": "Snapshot name (optional — leave empty for timestamp):",
+    "createConfirm": "Create a new snapshot of all current backups?",
+    "name": "Name",
+    "images": "Images",
+    "size": "Size (MB)",
+    "created": "Created",
+    "restore": "Restore",
+    "restoreConfirm": "Restore all backups from snapshot \"{{name}}\"?\n\nThis will load every .tar file in the snapshot.",
+    "restored": "Snapshot \"{{name}}\" restored",
+    "delete": "Delete",
+    "deleteConfirm": "Delete snapshot \"{{name}}\"?\n\nThis removes the snapshot folder and its contents (not your originals).",
+    "deleted": "Snapshot \"{{name}}\" deleted",
+    "created": "Snapshot \"{{name}}\" created ({{count}} images)",
+    "empty": "No snapshots yet",
+    "close": "Close",
+    "refresh": "Refresh"
+  },
+  "timeline": {
+    "title": "Backup Timeline",
+    "empty": "No backup history yet",
+    "emptyHint": "Create a backup to start tracking history",
+    "group": "{{date}}",
+    "count": "{{count}} file(s)",
+    "loadAll": "Load all from this day"
+  },
+  "cleanup": {
+    "title": "Cleanup Suggestions",
+    "open": "Cleanup",
+    "empty": "No cleanup suggestions — everything looks good!",
+    "apply": "Apply",
+    "applyConfirm": "Apply this cleanup action?",
+    "applied": "Cleanup applied",
+    "kindPrune": "Dangling images",
+    "kindBackup": "Images without backup",
+    "kindDeleteOld": "Old backups to delete",
+    "backupNow": "Back up now",
+    "deleteOld": "Delete old",
+    "close": "Close"
+  },
+  "report": {
+    "title": "Generate Report",
+    "open": "Generate Report",
+    "format": "Format",
+    "formatHtml": "HTML (styled)",
+    "formatMarkdown": "Markdown (plain)",
+    "generate": "Generate",
+    "exported": "Report saved",
+    "failed": "Report failed: {{error}}"
+  },
+  "portable": {
+    "title": "Portable Backup",
+    "open": "Portable Backup",
+    "export": "Export to folder",
+    "import": "Import from folder",
+    "exportPrompt": "Select target folder for the portable backup",
+    "importPrompt": "Select folder containing a portable backup",
+    "exported": "Exported {{count}} file(s) to target folder",
+    "imported": "Imported {{count}} file(s) from source folder",
+    "hint": "A portable backup is a self-contained folder that you can copy to a USB drive or another computer.",
+    "close": "Close"
+  },
+  "fileWatcher": {
+    "newFileDetected": "New backup file detected: {{name}}",
+    "loadNow": "Load now",
+    "ignore": "Ignore",
+    "started": "Watching backup folder for new files",
+    "stopped": "Stopped watching backup folder"
+  },
+  "battery": {
+    "low": "Low battery: {{percent}}% — auto-backup paused",
+    "charging": "Charging: {{percent}}%",
+    "onBattery": "On battery: {{percent}}%",
+    "notAvailable": "No battery detected",
+    "autoBackupPaused": "Auto-backup paused (low battery)"
+  },
+  "cancel": {
+    "operation": "Cancel operation",
+    "cancelling": "Cancelling...",
+    "cancelled": "Operation cancelled"
+  },
+  "actions": {
+    "menu": "Actions",
+    "compose": "From Compose",
+    "profiles": "Profiles",
+    "pull": "Pull from Registry",
+    "prune": "Prune Dangling",
+    "compare": "Compare",
+    "snapshots": "Snapshots",
+    "cleanup": "Cleanup",
+    "report": "Report",
+    "portable": "Portable Backup"
   }
 }

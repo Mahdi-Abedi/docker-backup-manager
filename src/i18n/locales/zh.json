@@ -5,7 +5,8 @@
   },
   "tabs": {
     "images": "Docker 镜像",
-    "backups": "备份文件"
+    "backups": "备份文件",
+    "timeline": "时间线"
   },
   "toolbar": {
     "saveAll": "保存全部",
@@ -16,7 +17,8 @@
     "loading": "加载中...",
     "forceLoadAll": "强制加载全部",
     "loadSelected": "加载选中",
-    "openFolder": "打开文件夹"
+    "openFolder": "打开文件夹",
+    "cancel": "取消"
   },
   "search": {
     "images": "搜索镜像...",
@@ -29,7 +31,7 @@
   },
   "lang": {
     "label": "语言",
-    "toggle": "切换语言 → {{next}}"
+    "switchTo": "切换语言 → {{next}}"
   },
   "table": {
     "repository": "仓库",
@@ -54,6 +56,10 @@
     "noBackupsHint": "保存所有镜像以创建第一个备份",
     "noSearchHint": "尝试其他搜索关键词",
     "noVolumesHint": "创建一个 Docker 卷后即可在此显示",
+    "noSnapshots": "还没有快照",
+    "noSnapshotsHint": "创建一个快照以保存所有镜像的当前状态",
+    "noTimeline": "还没有备份历史",
+    "noCleanup": "没有清理建议 — 一切看起来都很好！",
     "pullImage": "拉取镜像",
     "saveAll": "保存所有镜像"
   },
@@ -75,7 +81,9 @@
     "loadSingleStart": "=== 开始加载单个文件 ===",
     "saveAllDone": "完成 → 已保存={{saved}} 跳过={{skipped}} 失败={{failed}}",
     "loadAllDone": "完成 → 已加载={{loaded}} 跳过={{skipped}} 失败={{failed}}",
-    "deleted": "🗑 已删除 {{name}}"
+    "deleted": "🗑 已删除 {{name}}",
+    "cancelled": "操作已取消",
+    "filterPlaceholder": "过滤日志..."
   },
   "status": {
     "showing": "显示 {{current}} / {{total}}",
@@ -125,6 +133,16 @@
     "keepLastDesc": "0 = 保留全部",
     "staleHours": "过期警告（小时）",
     "staleHoursDesc": "如果超过这个时间没有备份，则发出警告",
+    "versionedFilenames": "版本化文件名",
+    "versionedFilenamesDesc": "在文件名中附加日期以保留历史记录（例如 nginx_latest_2026-12-14.tar）",
+    "encryptBackups": "加密备份（AES-256-GCM）",
+    "encryptBackupsDesc": "每次会话都需要设置密码。加密文件将获得 .enc 扩展名。",
+    "smartSchedule": "智能调度",
+    "smartScheduleDesc": "电池低于最低电量时暂停自动备份",
+    "minBattery": "最低电池电量 (%)",
+    "minBatteryDesc": "低于此电池电量时暂停自动备份",
+    "watchFolder": "监视备份文件夹",
+    "watchFolderDesc": "备份文件夹中出现新的 .tar 文件时通知",
     "export": "导出设置",
     "import": "导入设置",
     "saved": "设置已保存",
@@ -132,6 +150,7 @@
       "general": "通用",
       "automation": "自动化",
       "backupOptions": "备份选项",
+      "security": "安全",
       "system": "系统"
     },
     "saveChanges": "保存更改",
@@ -162,7 +181,11 @@
     "backupCompressed": "备份（压缩）",
     "backupUncompressed": "备份（未压缩）",
     "backupDone": "卷 \"{{name}}\" 已备份（{{size}} MB）",
-    "inUseError": "无法删除 — 卷可能正在被容器使用"
+    "inUseError": "无法删除 — 卷可能正在被容器使用",
+    "restoreInUse": "此卷被 {{count}} 个容器使用",
+    "restoreInUseDesc": "以下容器正在使用此卷：\n{{containers}}\n\n恢复时是否停止它们并在之后重新启动？",
+    "restoreWithStop": "停止容器并恢复",
+    "restoreWithoutStop": "不停止直接恢复"
   },
   "registry": {
     "pull": "从仓库拉取",
@@ -291,6 +314,133 @@
     "previewSave": "预览保存",
     "backupVolume": "备份卷",
     "restoreFromBackup": "从备份恢复",
-    "showBackupInFolder": "在文件夹中显示备份"
+    "showBackupInFolder": "在文件夹中显示备份",
+    "validate": "验证备份",
+    "cancel": "取消"
+  },
+  "encryption": {
+    "title": "加密密码",
+    "setPassword": "设置密码",
+    "changePassword": "更改密码",
+    "clearPassword": "清除密码",
+    "password": "密码",
+    "confirmPassword": "确认密码",
+    "passwordPlaceholder": "输入加密密码...",
+    "passwordSet": "🔒 本次会话已设置加密密码",
+    "passwordCleared": "🔓 加密密码已清除",
+    "passwordRequired": "加密备份需要密码。请在 设置 → 安全 中设置。",
+    "passwordRequiredLoad": "加载此加密文件需要密码",
+    "passwordRequiredValidate": "验证此加密文件需要密码",
+    "passwordMismatch": "密码不一致",
+    "passwordTooShort": "密码至少需要 4 个字符",
+    "sessionActive": "本次会话加密已启用",
+    "sessionInactive": "未设置密码",
+    "encryptedBadge": "🔒 已加密"
+  },
+  "validation": {
+    "validate": "验证备份",
+    "validating": "正在验证...",
+    "valid": "✓ 备份有效：{{message}}",
+    "invalid": "✗ 备份无效：{{message}}",
+    "title": "备份验证",
+    "blobs": "{{found}} / {{expected}} 个层文件",
+    "images": "{{count}} 个镜像",
+    "close": "关闭"
+  },
+  "snapshots": {
+    "title": "快照",
+    "open": "快照",
+    "create": "创建快照",
+    "createPrompt": "快照名称（可选 — 留空则使用时间戳）：",
+    "createConfirm": "为当前所有备份创建新快照？",
+    "name": "名称",
+    "images": "镜像",
+    "size": "大小 (MB)",
+    "created": "创建时间",
+    "restore": "恢复",
+    "restoreConfirm": "恢复快照 \"{{name}}\" 中的所有备份？\n\n这将加载快照中的每个 .tar 文件。",
+    "restored": "快照 \"{{name}}\" 已恢复",
+    "delete": "删除",
+    "deleteConfirm": "删除快照 \"{{name}}\"？\n\n这将删除快照文件夹及其内容（不会影响原始文件）。",
+    "deleted": "快照 \"{{name}}\" 已删除",
+    "created": "快照 \"{{name}}\" 已创建（{{count}} 个镜像）",
+    "empty": "还没有快照",
+    "close": "关闭",
+    "refresh": "刷新"
+  },
+  "timeline": {
+    "title": "备份时间线",
+    "empty": "还没有备份历史",
+    "emptyHint": "创建备份以开始记录历史",
+    "group": "{{date}}",
+    "count": "{{count}} 个文件",
+    "loadAll": "加载此日期的所有文件"
+  },
+  "cleanup": {
+    "title": "清理建议",
+    "open": "清理",
+    "empty": "没有清理建议 — 一切看起来都很好！",
+    "apply": "应用",
+    "applyConfirm": "应用此清理操作？",
+    "applied": "清理已应用",
+    "kindPrune": "悬空镜像",
+    "kindBackup": "没有备份的镜像",
+    "kindDeleteOld": "待删除的旧备份",
+    "backupNow": "立即备份",
+    "deleteOld": "删除旧文件",
+    "close": "关闭"
+  },
+  "report": {
+    "title": "生成报告",
+    "open": "生成报告",
+    "format": "格式",
+    "formatHtml": "HTML（带样式）",
+    "formatMarkdown": "Markdown（纯文本）",
+    "generate": "生成",
+    "exported": "报告已保存",
+    "failed": "报告失败：{{error}}"
+  },
+  "portable": {
+    "title": "便携式备份",
+    "open": "便携式备份",
+    "export": "导出到文件夹",
+    "import": "从文件夹导入",
+    "exportPrompt": "选择便携式备份的目标文件夹",
+    "importPrompt": "选择包含便携式备份的文件夹",
+    "exported": "已导出 {{count}} 个文件到目标文件夹",
+    "imported": "已从源文件夹导入 {{count}} 个文件",
+    "hint": "便携式备份是一个自包含的文件夹，您可以将其复制到 U 盘或其他计算机。",
+    "close": "关闭"
+  },
+  "fileWatcher": {
+    "newFileDetected": "检测到新的备份文件：{{name}}",
+    "loadNow": "立即加载",
+    "ignore": "忽略",
+    "started": "正在监视备份文件夹中的新文件",
+    "stopped": "已停止监视备份文件夹"
+  },
+  "battery": {
+    "low": "电池电量低：{{percent}}% — 自动备份已暂停",
+    "charging": "正在充电：{{percent}}%",
+    "onBattery": "使用电池：{{percent}}%",
+    "notAvailable": "未检测到电池",
+    "autoBackupPaused": "自动备份已暂停（电池电量低）"
+  },
+  "cancel": {
+    "operation": "取消操作",
+    "cancelling": "正在取消...",
+    "cancelled": "操作已取消"
+  },
+  "actions": {
+    "menu": "操作",
+    "compose": "从 Compose",
+    "profiles": "配置文件",
+    "pull": "从仓库拉取",
+    "prune": "清理悬空镜像",
+    "compare": "比较",
+    "snapshots": "快照",
+    "cleanup": "清理",
+    "report": "报告",
+    "portable": "便携式备份"
   }
 }
