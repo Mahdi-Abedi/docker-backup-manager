@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+    <defs>
+        <!-- Gradient پس‌زمینه -->
+        <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#3b82f6"/>
+            <stop offset="1" stop-color="#1e40af"/>
+        </linearGradient>
+        <!-- Gradient جعبه -->
+        <linearGradient id="box" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#ffffff"/>
+            <stop offset="1" stop-color="#d1d5db"/>
+        </linearGradient>
+        <!-- Gradient فلش -->
+        <linearGradient id="arrow" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#fcd34d"/>
+            <stop offset="1" stop-color="#f59e0b"/>
+        </linearGradient>
+        <!-- سایه -->
+        <filter id="shadow" x="-15%" y="-15%" width="130%" height="130%">
+            <feDropShadow dx="0" dy="16" stdDeviation="24" flood-color="#000" flood-opacity="0.3"/>
+        </filter>
+    </defs>
+
+    <!-- پس‌زمینه: مربع آبی گرد‌گوشه -->
+    <rect width="1024" height="1024" rx="240" fill="url(#bg)"/>
+
+    <!-- فلش رو به پایین -->
+    <g filter="url(#shadow)">
+        <rect x="472" y="100" width="80" height="240" rx="40" fill="url(#arrow)"/>
+        <path d="M 400 320 L 624 320 L 512 460 Z" fill="url(#arrow)"/>
+    </g>
+
+    <!-- بدنه‌ی جعبه -->
+    <rect x="260" y="620" width="504" height="320" rx="40" fill="url(#box)"/>
+
+    <!-- درپوش جعبه (با سایه) -->
+    <g filter="url(#shadow)">
+        <rect x="220" y="540" width="584" height="120" rx="60" fill="url(#box)"/>
+    </g>
+</svg>
