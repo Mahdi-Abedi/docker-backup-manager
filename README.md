@@ -7,6 +7,20 @@ A modern, cross-platform desktop application for backing up and restoring Docker
 
 ---
 
+## 📚 Documentation
+
+Full documentation is available at *
+*[mahdi-abedi.github.io/docker-backup-manager](https://mahdi-abedi.github.io/docker-backup-manager/)**.
+
+- [Getting Started](https://mahdi-abedi.github.io/docker-backup-manager/getting-started)
+- [Images Tab](https://mahdi-abedi.github.io/docker-backup-manager/images)
+- [Backups Tab](https://mahdi-abedi.github.io/docker-backup-manager/backups)
+- [Volumes Tab](https://mahdi-abedi.github.io/docker-backup-manager/volumes)
+- [Settings](https://mahdi-abedi.github.io/docker-backup-manager/settings)
+- [Troubleshooting](https://mahdi-abedi.github.io/docker-backup-manager/troubleshooting)
+- [Development Setup](https://mahdi-abedi.github.io/docker-backup-manager/development-setup)
+- [Adding a Language](https://mahdi-abedi.github.io/docker-backup-manager/adding-language)
+
 ## ✨ Features
 
 - **Save images** — Save all or selected Docker images to `.tar` or `.tar.gz`
@@ -130,6 +144,20 @@ The only requirement is to include the original copyright notice and license tex
 یک اپلیکیشن دسکتاپ مدرن و cross-platform برای بک‌آپ و بازیابی ایمیج‌ها و والیوم‌های داکر با رابط کاربری زیبا.
 
 ---
+
+## 📚 مستندات
+
+مستندات کامل به زبان فارسی: *
+*[mahdi-abedi.github.io/docker-backup-manager/fa](https://mahdi-abedi.github.io/docker-backup-manager/fa/)**
+
+- [شروع](https://mahdi-abedi.github.io/docker-backup-manager/fa/getting-started)
+- [تب ایمیج‌ها](https://mahdi-abedi.github.io/docker-backup-manager/fa/images)
+- [تب بک‌آپ‌ها](https://mahdi-abedi.github.io/docker-backup-manager/fa/backups)
+- [تب والیوم‌ها](https://mahdi-abedi.github.io/docker-backup-manager/fa/volumes)
+- [تنظیمات](https://mahdi-abedi.github.io/docker-backup-manager/fa/settings)
+- [عیب‌یابی](https://mahdi-abedi.github.io/docker-backup-manager/fa/troubleshooting)
+- [راه‌اندازی توسعه](https://mahdi-abedi.github.io/docker-backup-manager/fa/development-setup)
+- [افزودن زبان جدید](https://mahdi-abedi.github.io/docker-backup-manager/fa/adding-language)
 
 ## ✨ امکانات
 
