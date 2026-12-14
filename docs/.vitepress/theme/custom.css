@@ -1,0 +1,65 @@
+/* ===================== RTL SUPPORT ===================== */
+:root[dir="rtl"] {
+    font-family: "Vazirmatn", "Segoe UI", Tahoma, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* Content direction - Persian reads right to left */
+:root[dir="rtl"] .vp-doc {
+    direction: rtl;
+    text-align: right;
+}
+
+/* Code blocks always stay LTR (code is not translated) */
+:root[dir="rtl"] .vp-doc div[class*="language-"],
+:root[dir="rtl"] .vp-doc pre,
+:root[dir="rtl"] .vp-doc code {
+    direction: ltr;
+    text-align: left;
+}
+
+/* Tables stay readable */
+:root[dir="rtl"] .vp-doc table {
+    direction: rtl;
+}
+
+:root[dir="rtl"] .vp-doc table code {
+    direction: ltr;
+    display: inline-block;
+}
+
+/* Lists and headings */
+:root[dir="rtl"] .vp-doc ul,
+:root[dir="rtl"] .vp-doc ol {
+    padding-right: 1.25rem;
+    padding-left: 0;
+}
+
+/* Blockquotes */
+:root[dir="rtl"] .vp-doc blockquote {
+    border-right: 2px solid var(--vp-c-divider);
+    border-left: none;
+    padding-right: 1rem;
+    padding-left: 0;
+}
+
+/* Custom blocks (tip, warning, danger) */
+:root[dir="rtl"] .vp-doc .custom-block {
+    direction: rtl;
+}
+
+/* Home page hero - keep centered */
+:root[dir="rtl"] .VPHero {
+    text-align: center;
+}
+
+/* Sidebar and nav - keep LTR layout for simplicity, but RTL text */
+:root[dir="rtl"] .VPSidebarItem .text,
+:root[dir="rtl"] .VPNavBarMenuLink,
+:root[dir="rtl"] .VPNavBarMenuGroup .text {
+    text-align: right;
+}
+
+/* Feature cards on home */
+:root[dir="rtl"] .VPFeature {
+    text-align: right;
+}
