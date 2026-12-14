@@ -1,3 +1,6 @@
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Version](https://img.shields.io/badge/version-1.1.0-blue.svg)](https://github.com/Mahdi-Abedi/docker-backup-manager/releases)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](https://github.com/Mahdi-Abedi/docker-backup-manager/releases)
 # 🐳 Docker Backup Manager
 
 A modern, cross-platform desktop application for backing up and restoring Docker images and volumes with a beautiful UI.
@@ -102,14 +105,24 @@ npm run tauri build
 
 ## 📝 License
 
-[Add your license here — MIT recommended]
+This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
+
+You are free to:
+
+- ✅ Use commercially
+- ✅ Modify
+- ✅ Distribute
+- ✅ Use privately
+
+The only requirement is to include the original copyright notice and license text.
 
 ## 🙏 Credits
 
-- [Tauri](https://tauri.app/) — Desktop framework
-- [Lucide](https://lucide.dev/) — Icons
-- [React](https://react.dev/) — UI framework
-
+- [Tauri](https://tauri.app/) — Desktop framework (MIT/Apache 2.0)
+- [Lucide](https://lucide.dev/) — Icons (ISC)
+- [React](https://react.dev/) — UI framework (MIT)
+- [i18next](https://www.i18next.com/) — Internationalization (MIT)
+- [Vite](https://vitejs.dev/) — Build tool (MIT)
 ---
 
 # 🐳 مدیریت بک‌آپ داکر
@@ -216,10 +229,21 @@ npm run tauri build
 
 ## 📝 لایسنس
 
-[لایسنس خود را اینجا بگذارید — MIT توصیه می‌شود]
+این پروژه تحت **لایسنس MIT** منتشر شده است — برای جزئیات فایل [LICENSE](LICENSE) را ببینید.
+
+شما آزادید:
+
+- ✅ استفاده‌ی تجاری
+- ✅ تغییر
+- ✅ توزیع
+- ✅ استفاده‌ی خصوصی
+
+تنها شرط این است که متن کپی‌رایت اصلی و لایسنس را همراه پروژه نگه دارید.
 
 ## 🙏 اعتبارها
 
-- [Tauri](https://tauri.app/) — فریم‌ورک دسکتاپ
-- [Lucide](https://lucide.dev/) — آیکون‌ها
-- [React](https://react.dev/) — فریم‌ورک UI
+- [Tauri](https://tauri.app/) — فریم‌ورک دسکتاپ (MIT/Apache 2.0)
+- [Lucide](https://lucide.dev/) — آیکون‌ها (ISC)
+- [React](https://react.dev/) — فریم‌ورک UI (MIT)
+- [i18next](https://www.i18next.com/) — چندزبانه‌سازی (MIT)
+- [Vite](https://vitejs.dev/) — ابزار build (MIT)
