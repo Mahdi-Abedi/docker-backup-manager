@@ -35,17 +35,36 @@ Clicking **💾** creates a `.tar.gz` (compressed) or `.tar` (uncompressed) file
 - Automatically cleans up temporary containers and files
 
 > **Note:** In earlier versions, volume backup required pulling `alpine` from Docker Hub. That caused `403 Forbidden`
-> errors on restricted networks. The current version uses local images only.
+> errors on restricted networks. The current version uses **local images only**.
 
 ## Restore Behavior
 
 Clicking **📥**:
 
-1. Shows a confirmation modal
-2. **Overwrites** the volume's contents with the backup
-3. Files that are in the volume but not in the backup **remain untouched**
+1. **Checks for containers using the volume** (via `docker ps -a --filter volume=<name>`)
+2. If containers are found, shows a **safety modal** with 3 options:
+    - **Cancel** — do nothing
+    - **Restore without stopping** — restore while containers are running (may cause issues)
+    - **Stop containers and restore** — stops them, restores, then starts them again (recommended)
+3. If no containers, restores immediately with confirmation
 
-> **Tip:** Stop containers using the volume before restoring to avoid data inconsistencies.
+## Volume Safety Modal
+
+When a volume is in use, you see:
+
+```text
+⚠ Restore Volume
+This volume is used by 2 container(s):
+• app_postgres_1
+• app_pgadmin_1
+
+Are they stopped during restore and restarted after?
+
+[Cancel]  [Restore without stopping]  [Stop containers and restore]
+```
+
+**Recommended:** Always choose **Stop containers and restore** if the volume holds database data or files that
+containers actively write to.
 
 ## Right-Click Menu
 
@@ -69,6 +88,28 @@ Volumes that are **in use** by a container cannot be deleted. You'll see a clear
 
 Stop and remove the container first.
 
+## Manual Commands (for reference)
+
+The app uses these commands internally:
+
+```bash
+# Find containers using a volume
+docker ps -a --filter volume=my_volume --format "{{.Names}}"
+
+# Stop a container
+docker stop my_container
+
+# Start a container again
+docker start my_container
+```
+
 ## Empty State
 
 If no volumes exist, you'll see a hint with a **Create Volume** button.
+
+## Tips
+
+- **Backup before restore**: Always create a fresh backup first if the current volume has newer data
+- **Database volumes**: Stop the database container before restoring (the app's safety modal helps)
+- **Portable**: The `.tar.gz` file can be copied to another machine and restored there
+- **Volume size**: Sizes come from `docker system df` — may be inaccurate if the volume is in active use

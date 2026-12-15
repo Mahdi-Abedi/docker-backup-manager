@@ -32,6 +32,12 @@ Click the **Actions ▾** dropdown for:
 - **📦 Pull from Registry** — Pull a new image from Docker Hub or any registry
 - **🧹 Prune Dangling** — Delete untagged dangling images to free disk space
 - **🔍 Compare** — Compare your images with another system's manifest
+- **📸 Snapshots** — Save/restore the entire backup state
+- **✨ Cleanup** — Get smart suggestions for disk cleanup
+
+## Cancel Button
+
+While saving, a **Cancel** button appears in the progress bar. Click it to stop after the current image finishes.
 
 ## Right-Click Menu
 
@@ -55,10 +61,23 @@ If no images are found, you'll see a hint with a **Pull an image** button that o
 While saving, a progress bar appears at the top:
 
 ```text
-[████████████░░░░░░░░] 5 / 8 (62%)
+[████████████░░░░░░░░] 5 / 8 (62%)   [■ Cancel]
 ```
 
-Each image emits events (starting, saved, skipped, failed) that appear in the **Activity** drawer.
+Each image emits events (starting, saved, skipped, cancelled, failed) that appear in the **Activity** drawer.
+
+## What gets saved
+
+The filename depends on **Settings**:
+
+| Setting             | Filename                          |
+|---------------------|-----------------------------------|
+| Default             | `nginx_latest.tar`                |
+| Compress backups    | `nginx_latest.tar.gz`             |
+| Versioned filenames | `nginx_latest_2026-12-14.tar`     |
+| Encrypt backups     | `nginx_latest.tar.enc`            |
+| Compress + Encrypt  | `nginx_latest.tar.gz.enc`         |
+| Versioned + Encrypt | `nginx_latest_2026-12-14.tar.enc` |
 
 ## Tips
 
@@ -66,3 +85,8 @@ Each image emits events (starting, saved, skipped, failed) that appear in the **
   images get saved.
 - **Checksums**: Every saved file gets a SHA256 checksum in `.manifest.json` for later verification.
 - **Compression**: Enable **Settings → Compress backups** to save as `.tar.gz` (smaller, slower).
+- **Encryption**: Enable **Settings → Encrypt backups** to password-protect files. You must set the password in *
+  *Settings → Security** each session.
+- **Versioned filenames**: Enable **Settings → Versioned filenames** to append dates to filenames — preserves history
+  when you rebuild images.
+- **Cancel anytime**: Click the Cancel button in the progress bar to stop mid-operation.

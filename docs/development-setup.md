@@ -28,6 +28,20 @@ cd docker-backup-manager
 npm install
 ```
 
+**If you're in Iran or behind a restricted network**, `cargo` may fail to reach `crates.io`. Create
+`src-tauri/.cargo/config.toml` to use a mirror:
+
+```toml
+[source.crates-io]
+replace-with = 'rsproxy-sparse'
+
+[source.rsproxy-sparse]
+registry = "sparse+https://rsproxy.cn/index/"
+```
+
+Other mirror options: `ustc` (`sparse+https://mirrors.ustc.edu.cn/crates.io-index/`) or `tuna` (
+`sparse+https://mirrors.tuna.tsinghua.edu.cn/crates.io-index/`).
+
 ## Run in Development
 
 ```bash
@@ -47,9 +61,13 @@ npm run tauri build
 
 Installers are created in `src-tauri/target/release/bundle/`:
 
-- **Windows:** `msi\Docker Backup Manager_1.1.0_x64_en-US.msi` and `nsis\...setup.exe`
-- **macOS:** `dmg\Docker Backup Manager_1.1.0_x64.dmg`
+- **Windows:** `msi\Docker Backup Manager_1.2.0_x64_en-US.msi` and `nsis\...setup.exe`
+- **macOS:** `dmg\Docker Backup Manager_1.2.0_x64.dmg`
 - **Linux:** `appimage\*.AppImage`, `deb\*.deb`, `rpm\*.rpm`
+
+> **Note:** `npm run tauri build` runs `tsc` (TypeScript compiler) **before** `vite build`. Type errors that don't block
+`npm run tauri dev` (Vite's esbuild skips type-checking) **will** fail production builds. Fix all TypeScript errors
+> before building.
 
 ## Project Structure
 
@@ -65,14 +83,46 @@ docker-backup-manager/
 ├── src-tauri/                Backend (Rust)
 │   ├── src/
 │   │   └── lib.rs            All Tauri commands
-│   ├── Cargo.toml
+│   ├── Cargo.toml            Rust dependencies
 │   ├── tauri.conf.json       App config (name, icons, window)
 │   ├── capabilities/         Permissions
-│   └── icons/                App icons
+│   ├── icons/                App icons
+│   └── .cargo/config.toml    (optional) Registry mirror
 ├── docs/                     Documentation (VitePress)
+│   ├── .vitepress/           Config + theme
+│   ├── *.md                  English pages
+│   └── fa/                   Persian pages
 ├── package.json
+├── CHANGELOG.md
+├── LICENSE
 └── README.md
 ```
+
+## Rust Dependencies (v1.2.0)
+
+Key crates used in `src-tauri/Cargo.toml`:
+
+| Crate                  | Purpose                                                     |
+|------------------------|-------------------------------------------------------------|
+| `tauri`                | Desktop framework (with `tray-icon` feature)                |
+| `tauri-plugin-*`       | Opener, notification, dialog, fs, autostart, window-state   |
+| `serde` / `serde_json` | Serialization                                               |
+| `serde_yaml`           | Compose file parsing                                        |
+| `flate2`               | Gzip compression (`.tar.gz`)                                |
+| `chrono`               | Date/time formatting                                        |
+| `sha2`                 | SHA-256 checksums (also used for encryption key derivation) |
+| `aes-gcm`              | AES-256-GCM encryption for backups                          |
+| `getrandom`            | Random nonce generation for AES-GCM                         |
+| `notify`               | File watcher (backup folder)                                |
+
+## Frontend Dependencies
+
+- `react` + `react-dom`
+- `@tauri-apps/api` + `@tauri-apps/plugin-*`
+- `i18next` + `react-i18next`
+- `lucide-react` (icons)
+
+Dev dependencies include `vite`, `typescript`, `@vitejs/plugin-react`, `vitepress`.
 
 ## Running Docs Locally
 
@@ -80,19 +130,45 @@ docker-backup-manager/
 npm run docs:dev
 ```
 
-Opens at `http://localhost:5173/`.
+Opens at `http://localhost:5173/docker-backup-manager/`.
+
+To build the docs site:
+
+```bash
+npm run docs:build
+```
+
+Output goes to `docs/.vitepress/dist/`.
+
+> **Note about code fences:** In this repository, some `.md` files use
+````` instead of triple backticks as code fences. VitePress needs triple backticks to render code blocks. If you edit docs, use `````
+> for consistency with the rest of the repo, but convert back before building (see `docs/README.md` if present, or ask in
+> issues).
 
 ## Code Style
 
 - **Frontend:** TypeScript strict mode, functional React, hooks
 - **Backend:** Rust 2021 edition, `serde` for serialization, async commands
 - **Comments:** English only (user-facing text is translated via i18n)
+- **i18n keys:** English keys, translated values
 
 ## Common Issues
 
 ### `link.exe not found` (Windows)
 
 Install **Visual Studio Build Tools** with the C++ workload.
+
+### `error: failed to get 'aes-gcm' as a dependency`
+
+Network issue reaching `crates.io`. See the mirror setup above.
+
+### `error: no method named 'timestamp_opt' found for struct 'chrono::Local'`
+
+Add `TimeZone` to your imports:
+
+```rust
+use chrono::{Local, TimeZone};
+```
 
 ### First build very slow
 
@@ -101,3 +177,12 @@ That's normal — Rust compiles all dependencies. Subsequent builds are fast.
 ### `icon.png is not RGBA`
 
 Run `npx @tauri-apps/cli icon src-tauri/icons/source.png` to regenerate all icons.
+
+### TypeScript errors that don't fail `tauri dev` but fail `tauri build`
+
+`tauri dev` uses Vite (esbuild) which skips type-checking. `tauri build` runs `tsc` first. Fix all errors reported by
+your IDE (e.g. unused imports, unused variables) before building.
+
+### `icon.ico` or `.icns` missing
+
+Run `npx @tauri-apps/cli icon src-tauri/icons/source.png` from the repo root.
