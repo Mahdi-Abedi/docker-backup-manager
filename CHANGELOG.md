@@ -10,109 +10,70 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## English
 
-### [1.1.0] - 2026-12-14
+### [1.2.0] - 2026-12-15
 
 ### Added (17 new features)
 
-**Backup Management**
+**Safety & Control**
 
-- Backup manifest with SHA256 checksums (`.manifest.json`)
-- Automatic rotation (keep last N backups per image)
-- Incremental save (skip already-saved images)
-- Compressed backups (`.tar.gz`)
-- Full volume management (list, create, delete, backup, restore)
+- **Cancel button** — stop Save/Load operations mid-run
+- **AES-256-GCM encryption** — password-protect backups with `.enc` extension
+- **Real validation** — verify every layer blob inside a tar
+- **Volume safety** — detect containers using a volume before restore; optionally stop and restart them
 
-**Load & Restore**
-- Smart load (skip existing images by tag or ID)
-- Force load option
-- Load preview (dry-run before executing)
-- Checksum verification on load
-- Drag & drop `.tar` files onto window
+**Automation**
 
-**Docker Integration**
-- Pull from registry
-- Auto-backup after pull (optional)
-- Docker Compose file parsing
-- Docker context warning banner
-- Prune dangling images
+- **Smart scheduling** — pause auto-backup when battery is below threshold
+- **File watcher** — notify when new `.tar` files appear in backup folder
+- **Versioned filenames** — `nginx_latest_2026-12-14.tar` preserves history
+- **Low-power mode** — auto-backup pauses on battery drain
 
-**Automation & Productivity**
-- Automatic scheduled backups
-- Backup profiles (save/apply image selections)
-- Command palette (`Ctrl+K`)
-- Keyboard shortcuts (`Ctrl+S`, `Ctrl+R`, `Ctrl+F`, `Ctrl+E`, `Delete`, `Esc`)
-- System tray with minimize-to-tray
-- Desktop notifications
-- Last backup timestamp with stale warning
+**Productivity**
 
-**Insights & Diagnostics**
-- Dashboard with stats and health
-- Disk usage viewer (`docker system df`)
-- Persistent activity logs (daily log files)
-- Compare with another system's manifest
+- **Snapshots** — save entire backup state; restore or delete
+- **Timeline tab** — browse backup history grouped by date
+- **Cleanup suggestions** — smart recommendations (dangling, unbacked-up, old)
+- **Report generator** — HTML (styled) or Markdown export
+- **Portable backup** — one folder, self-contained, USB-friendly
+- **Log search** — filter activity logs by keyword
+- **Tray quick actions** — Save All, Load Latest, Dashboard from tray menu
 
-**Settings & Portability**
+**UX**
 
-- Settings as dedicated tab (not modal)
-- Toggle switches for all boolean settings
-- Export/import settings
-- Export/import manifest
-- Multi-language UI: **English**, **فارسی** (RTL), **中文**
-- Config-driven language system (easy to add new languages)
+- **Battery indicator** in status bar (with charging state)
+- **Window state** — remembers size and position (via `tauri-plugin-window-state`)
 
-### Changed — UI Redesign (3 sessions)
+### Changed
 
-**Session 1 — Foundation**
-
-- Complete visual overhaul with design tokens
-- Minimal header with brand + 4 icon buttons
-- Replaced all emojis with Lucide icons
-- Chrome-style tabs with underline + counter
-- Grouped toolbar with primary + "Actions ▾" dropdown
-- Custom dropdown menus for header actions
-
-**Session 2 — Layout**
-
-- Settings moved from modal to dedicated tab
-- Toggle switches with descriptions
-- Activity log as collapsible bottom drawer (hidden when empty)
-- Command palette with fuzzy search
-- Empty states with icons, hints, and CTA buttons
-- Simplified status bar
-
-**Session 3 — Polish**
-
-- Skeleton loading while refreshing
-- Tab content fade-in transitions
-- Focus rings and keyboard accessibility
-- Custom themed scrollbars
-- `prefers-reduced-motion` support
-- Responsive layout for narrow windows
-- Micro-interactions on button press
+- Rust backend grew new dependencies: `aes-gcm`, `getrandom`, `notify`
+- New icons from Lucide: `Camera`, `Sparkles`, `Usb`, `Battery`, `Square`, etc.
+- Language switcher — dropdown with native names + flags (was cycling)
+- Settings tab — added Security section (encryption) and more options
+- Volume restore now checks containers first (safety)
 
 ### Fixed
 
-- Duplicate log entries from both frontend and backend writers
-- Search clear button overlapping typed text
-- Compose parsing with images missing tags
-- Compare report (now shows missing/extra/both)
-- Modal button sizing inconsistencies
-- Settings content stuck to left side
 - Right-click context menu not appearing (event propagation)
-- Volume backup failing due to `403 Forbidden` on Docker Hub (now uses local images)
+- Search clear button overlapping typed text
+- Compose parsing for images without tags
+- Compare report (missing/extra/both sections)
+- Modal button sizing
+- Settings content left-aligned (fixed with flex)
+- Volume backup `403 Forbidden` (now uses `docker cp` + local images only)
 
 ### Compatibility
 
-- 100% backward compatible with v1.0.0 backups
-- Old settings files auto-migrate with sensible defaults
-- No manual migration needed
-- `.tar` files from v1.0.0 work as-is
+- 100% compatible with v1.1.0 backups, settings, and manifests
+- No migration required
+- Old `.tar` files work as-is
+- Encrypted `.enc` files are new — need password to decrypt
 
-### Notes
+### [1.1.0] - 2026-12-14
 
-- Requires Docker Desktop / Docker Engine running
-- Supported platforms: Windows, macOS, Linux
-- Volume backup uses local Docker images (no registry download needed)
+- 17 new features (manifest, checksums, rotation, compose, profiles, dashboard, ...)
+- Complete UI redesign
+- Multi-language: English, فارسی (RTL), 中文
+- Config-driven language system
 
 ### [1.0.0] - Initial release
 
@@ -124,113 +85,70 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## فارسی
 
-### [1.1.0] - 2026-12-14
+### [1.2.0] - 2026-12-15
 
 ### افزوده شده (۱۷ قابلیت جدید)
 
-**مدیریت بک‌آپ**
+**ایمنی و کنترل**
 
-- Manifest بک‌آپ با SHA256 checksum (`.manifest.json`)
-- چرخش خودکار (نگه‌داشتن N بک‌آپ آخر هر ایمیج)
-- ذخیره‌ی افزایشی (رد کردن ایمیج‌های ذخیره‌شده)
-- بک‌آپ فشرده (`.tar.gz`)
-- مدیریت کامل والیوم (لیست، ساخت، حذف، بک‌آپ، بازیابی)
+- **دکمه‌ی لغو** — توقف عملیات ذخیره/بارگذاری در میانه‌ی کار
+- **رمزنگاری AES-256-GCM** — محافظت از بک‌آپ با رمز عبور (پسوند `.enc`)
+- **اعتبارسنجی واقعی** — بررسی همه‌ی لایه‌های داخل tar
+- **ایمنی والیوم** — تشخیص کانتینرهای استفاده‌کننده از والیوم قبل از بازیابی؛ توقف و restart اختیاری
 
-**بارگذاری و بازیابی**
+**خودکارسازی**
 
-- بارگذاری هوشمند (رد کردن ایمیج‌های موجود بر اساس تگ یا ID)
-- گزینه‌ی بارگذاری اجباری
-- پیش‌نمایش بارگذاری (dry-run قبل از اجرا)
-- بررسی checksum هنگام بارگذاری
-- Drag & Drop فایل‌های `.tar` روی پنجره
+- **زمان‌بندی هوشمند** — توقف بک‌آپ خودکار وقتی باتری زیر حدآستانه است
+- **پایش پوشه** — اعلان هنگام ظاهر شدن فایل‌های `.tar` جدید در پوشه‌ی بک‌آپ
+- **نام‌گذاری نسخه‌دار** — `nginx_latest_2026-12-14.tar` تاریخچه را حفظ می‌کند
+- **حالت کم‌مصرف** — بک‌آپ خودکار روی باتری کم متوقف می‌شود
 
-**یکپارچگی با داکر**
+**بهره‌وری**
 
-- دریافت ایمیج از رجیستری (pull)
-- بک‌آپ خودکار پس از pull (اختیاری)
-- تجزیه‌ی فایل Docker Compose
-- بنر هشدار Docker context
-- پاک‌سازی ایمیج‌های بی‌تگ (prune)
+- **اسنپ‌شات** — ذخیره‌ی کل وضعیت بک‌آپ؛ بازیابی یا حذف
+- **تب Timeline** — مرور تاریخچه‌ی بک‌آپ بر اساس تاریخ
+- **پیشنهاد پاک‌سازی** — توصیه‌های هوشمند (بی‌تگ، بدون بک‌آپ، قدیمی)
+- **گزارش‌ساز** — خروجی HTML (با استایل) یا Markdown
+- **بک‌آپ پرتابل** — یک پوشه، خودکفا، مناسب فلش
+- **جستجو در لاگ** — فیلتر لاگ‌های فعالیت بر اساس کلمه‌ی کلیدی
+- **اقدامات سریع tray** — Save All، Load Latest، Dashboard از منوی tray
 
-**خودکارسازی و بهره‌وری**
+**تجربه‌ی کاربری**
 
-- بک‌آپ زمان‌بندی‌شده‌ی خودکار
-- پروفایل‌های بک‌آپ (ذخیره/اعمال انتخاب ایمیج‌ها)
-- Command palette (`Ctrl+K`)
-- میانبرهای کیبورد (`Ctrl+S`, `Ctrl+R`, `Ctrl+F`, `Ctrl+E`, `Delete`, `Esc`)
-- System tray با کوچک‌سازی به tray
-- اعلان‌های دسکتاپ
-- نمایش زمان آخرین بک‌آپ با هشدار کهنگی
+- **نشانگر باتری** در نوار وضعیت (با وضعیت شارژ)
+- **حفظ وضعیت پنجره** — اندازه و موقعیت را به یاد می‌آورد
 
-**بینش و عیب‌یابی**
+### تغییر یافته
 
-- داشبورد با آمار و سلامت
-- نمایش مصرف دیسک (`docker system df`)
-- لاگ‌های پایدار فعالیت (فایل‌های روزانه)
-- مقایسه با manifest سیستم دیگر
-
-**تنظیمات و قابل‌حمل بودن**
-
-- تنظیمات به‌عنوان تب جدا (نه modal)
-- Toggle switch برای تمام تنظیمات بولی
-- خروجی/ورودی تنظیمات
-- خروجی/ورودی manifest
-- رابط چندزبانه: **English**، **فارسی** (RTL)، **中文**
-- سیستم زبان مبتنی بر config (افزودن زبان جدید آسان)
-
-### تغییر یافته — بازطراحی رابط کاربری (۳ جلسه)
-
-**جلسه ۱ — پایه**
-
-- بازطراحی کامل بصری با design token
-- هدر مینیمال با برند + ۴ دکمه‌ی آیکونی
-- جایگزینی همه‌ی ایموجی‌ها با Lucide icon
-- تب‌های Chrome-style با underline و شمارنده
-- نوار ابزار گروه‌بندی‌شده با "Actions ▾"
-- منوهای dropdown سفارشی برای اقدامات هدر
-
-**جلسه ۲ — چیدمان**
-
-- انتقال تنظیمات از modal به تب جدا
-- Toggle switch با توضیحات
-- لاگ فعالیت به‌صورت drawer جمع‌شونده‌ی پایین (پنهان وقتی خالی است)
-- Command palette با جستجوی فازی
-- Empty state با آیکون، راهنما و دکمه‌ی CTA
-- نوار وضعیت ساده‌تر
-
-**جلسه ۳ — پولیش**
-
-- Skeleton loading هنگام بروزرسانی
-- انیمیشن fade-in محتوای تب
-- Focus ring و دسترسی‌پذیری کیبورد
-- Custom scrollbar با تم
-- پشتیبانی از `prefers-reduced-motion`
-- چیدمان responsive برای پنجره‌های باریک
-- Micro-interaction هنگام فشار دکمه
+- بک‌اند Rust با وابستگی‌های جدید: `aes-gcm`، `getrandom`، `notify`
+- آیکون‌های جدید از Lucide: `Camera`، `Sparkles`، `Usb`، `Battery`، `Square` و...
+- سوئیچر زبان — dropdown با نام بومی + پرچم (جایگزین چرخه‌ای)
+- تب تنظیمات — بخش Security اضافه شد (رمزنگاری) و گزینه‌های بیشتر
+- بازیابی والیوم اکنون ابتدا کانتینرها را چک می‌کند (ایمنی)
 
 ### رفع شده
 
-- لاگ‌های تکراری (هم frontend و هم backend در فایل می‌نوشتند)
-- همپوشانی دکمه‌ی پاک کردن جستجو روی متن تایپ‌شده
-- تجزیه‌ی Compose برای ایمیج‌های بدون تگ
-- گزارش Compare (اکنون missing/extra/both را نشان می‌دهد)
-- اندازه‌های نامتوازن دکمه‌های modal
-- محتوای Settings چسبیده به سمت چپ
 - منوی راست‌کلیک نمایش داده نمی‌شد (event propagation)
-- بک‌آپ والیوم شکست می‌خورد به دلیل `403 Forbidden` در Docker Hub (اکنون از ایمیج‌های لوکال استفاده می‌کند)
+- همپوشانی دکمه‌ی پاک کردن جستجو روی متن
+- تجزیه‌ی Compose برای ایمیج‌های بدون تگ
+- گزارش Compare (بخش‌های missing/extra/both)
+- اندازه‌ی دکمه‌های modal
+- محتوای تنظیمات به چپ چسبیده بود (با flex رفع شد)
+- بک‌آپ والیوم `403 Forbidden` (اکنون از `docker cp` + ایمیج لوکال استفاده می‌کند)
 
 ### سازگاری
 
-- ۱۰۰٪ سازگار با بک‌آپ‌های نسخه v1.0.0
-- فایل‌های تنظیمات قدیمی خودکار migrate می‌شوند
-- نیازی به migrate دستی نیست
-- فایل‌های `.tar` نسخه v1.0.0 بدون تغییر کار می‌کنند
+- ۱۰۰٪ سازگار با بک‌آپ‌ها، تنظیمات، و manifest نسخه v1.1.0
+- نیازی به migrate نیست
+- فایل‌های `.tar` قدیمی مثل قبل کار می‌کنند
+- فایل‌های `.enc` جدید هستند — نیازمند رمز برای رمزگشایی
 
-### نکات
+### [1.1.0] - 2026-12-14
 
-- نیازمند Docker Desktop / Docker Engine در حال اجرا
-- پلتفرم‌های پشتیبانی‌شده: Windows، macOS، Linux
-- بک‌آپ والیوم از ایمیج‌های لوکال داکر استفاده می‌کند (بدون نیاز به دانلود از رجیستری)
+- ۱۷ قابلیت جدید (manifest، checksum، rotation، compose، profiles، dashboard، ...)
+- بازطراحی کامل رابط کاربری
+- چندزبانه: English، فارسی (RTL)، 中文
+- سیستم زبان مبتنی بر config
 
 ### [1.0.0] - انتشار اولیه
 
