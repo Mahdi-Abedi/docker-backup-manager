@@ -1,3 +1,7 @@
+// =========================================================================
+// Docker Backup Manager — Rust backend (v1.2.0)
+// =========================================================================
+
 use chrono::{Local, TimeZone};
 use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
@@ -173,9 +177,9 @@ struct BatteryInfo {
 }
 
 #[derive(Serialize, Clone)]
-struct VolumeUsage {
-    volume: String,
-    containers: Vec<String>,
+struct TimelineGroup {
+    date: String,
+    entries: Vec<BackupFile>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Default)]
@@ -474,7 +478,7 @@ fn check_file_status(path: &str, force: bool, compare_ids: bool) -> (bool, Optio
     (false, Some("image tag already exists".into()))
 }
 
-// ==================== ENCRYPTION (AES-256-GCM) ====================
+// ==================== ENCRYPTION ====================
 fn derive_key(password: &str) -> [u8; 32] {
     let mut hasher = Sha256::new();
     hasher.update(password.as_bytes());
@@ -544,22 +548,25 @@ fn decrypt_file_to_temp(path: &Path, password: &str) -> Result<PathBuf, String> 
     Ok(tmp)
 }
 
-// ==================== BATTERY ====================
+// ==================== BATTERY (FIXED - PowerShell on Windows) ====================
 fn check_battery() -> BatteryInfo {
     #[cfg(windows)]
     {
-        let out = Command::new("wmic")
-            .args(["path", "Win32_Battery", "get", "EstimatedChargeRemaining,BatteryStatus"])
+        // Use PowerShell CIM (wmic is removed in Windows 11 22H2+)
+        let out = Command::new("powershell")
+            .args([
+                "-NoProfile", "-NonInteractive", "-Command",
+                "$b = Get-CimInstance Win32_Battery | Select-Object -First 1; \
+                 if ($b) { \"$($b.EstimatedChargeRemaining),$($b.BatteryStatus)\" }",
+            ])
             .output();
         if let Ok(o) = out {
-            let text = String::from_utf8_lossy(&o.stdout);
-            let lines: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
-            if lines.len() >= 2 {
-                let parts: Vec<&str> = lines[1].split_whitespace().collect();
-                if parts.len() >= 2 {
-                    let status: u8 = parts[0].parse().unwrap_or(0);
-                    let percent: u8 = parts[1].parse().unwrap_or(0);
-                    let charging = matches!(status, 2 | 6 | 7 | 8 | 9);
+            let text = String::from_utf8_lossy(&o.stdout).trim().to_string();
+            if let Some((p, s)) = text.split_once(',') {
+                let percent: u8 = p.trim().parse().unwrap_or(0);
+                let status: u8 = s.trim().parse().unwrap_or(0);
+                let charging = matches!(status, 2 | 6 | 7 | 8 | 9);
+                if percent > 0 && percent <= 100 {
                     return BatteryInfo { has_battery: true, percent, charging };
                 }
             }
@@ -599,7 +606,7 @@ fn check_battery() -> BatteryInfo {
     }
 }
 
-// ==================== VOLUME CONTAINERS ====================
+// ==================== VOLUME HELPERS ====================
 fn find_containers_using_volume(volume: &str) -> Vec<String> {
     let mut containers = Vec::new();
     let filter = format!("volume={}", volume);
@@ -612,6 +619,57 @@ fn find_containers_using_volume(volume: &str) -> Vec<String> {
         }
     }
     containers
+}
+
+/// Find any local Docker image to use as a "helper" for creating temp containers.
+/// We use this instead of pulling `alpine` — fixes 403 Forbidden on restricted networks.
+fn find_local_image() -> Result<String, String> {
+    let out = run_docker(&["images", "--format", "{{.Repository}}:{{.Tag}}"])?;
+    for line in out.lines() {
+        let img = line.trim();
+        if img.is_empty() {
+            continue;
+        }
+        if img.starts_with("<none>") || img.contains(":<none>") {
+            continue;
+        }
+        return Ok(img.to_string());
+    }
+    Err("No local Docker image available. Please pull any image first (e.g. `docker pull alpine`).".to_string())
+}
+
+fn create_tar_archive(source_dir: &Path, target_file: &Path, compress: bool) -> Result<(), String> {
+    let mut cmd = Command::new("tar");
+    if compress {
+        cmd.args(["-czf", &target_file.to_string_lossy(), "-C", &source_dir.to_string_lossy(), "."]);
+    } else {
+        cmd.args(["-cf", &target_file.to_string_lossy(), "-C", &source_dir.to_string_lossy(), "."]);
+    }
+    #[cfg(windows)]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    let out = cmd.output().map_err(|e| format!("tar: {}", e))?;
+    if !out.status.success() {
+        return Err(String::from_utf8_lossy(&out.stderr).to_string());
+    }
+    Ok(())
+}
+
+fn extract_tar_archive(source_file: &Path, target_dir: &Path) -> Result<(), String> {
+    let s = source_file.to_string_lossy();
+    let is_gz = s.ends_with(".tar.gz");
+    let mut cmd = Command::new("tar");
+    if is_gz {
+        cmd.args(["-xzf", &s, "-C", &target_dir.to_string_lossy()]);
+    } else {
+        cmd.args(["-xf", &s, "-C", &target_dir.to_string_lossy()]);
+    }
+    #[cfg(windows)]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    let out = cmd.output().map_err(|e| format!("tar: {}", e))?;
+    if !out.status.success() {
+        return Err(String::from_utf8_lossy(&out.stderr).to_string());
+    }
+    Ok(())
 }
 
 // ==================== FILE WATCHER ====================
@@ -629,7 +687,7 @@ fn start_watching(app: &AppHandle) -> Result<(), String> {
                         .map(|n| n.to_string_lossy().to_string())
                         .unwrap_or_default();
                     if !name.starts_with('.')
-                        && (name.ends_with(".tar") || name.ends_with(".tar.gz") || name.ends_with(".tar.enc"))
+                        && (name.ends_with(".tar") || name.ends_with(".tar.gz") || name.ends_with(".tar.enc") || name.ends_with(".tar.gz.enc"))
                     {
                         let _ = app_handle.emit("file-watcher-detected", name);
                     }
@@ -650,7 +708,7 @@ fn stop_watching(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-// ==================== MANIFEST ====================
+// ==================== MANIFEST / LOG / ROTATION ====================
 fn manifest_path(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(backup_dir(app)?.join(".manifest.json"))
 }
@@ -670,7 +728,6 @@ fn save_manifest_disk(app: &AppHandle, m: &BackupManifest) -> Result<(), String>
     std::fs::write(&path, json).map_err(|e| e.to_string())
 }
 
-// ==================== LOG FILE ====================
 fn log_dir(app: &AppHandle) -> Result<PathBuf, String> {
     let dir = app.path().app_config_dir().map_err(|e| format!("{}", e))?.join("logs");
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}", e))?;
@@ -702,14 +759,39 @@ fn parse_log_line(line: &str) -> Option<LogLine> {
     })
 }
 
-// ==================== AUTO BACKUP THREAD (smart schedule) ====================
+fn rotate_backups(app: &AppHandle, keep: u64) -> Result<usize, String> {
+    if keep == 0 { return Ok(0); }
+    let dir = backup_dir(app)?;
+    let mut manifest = load_manifest(app);
+    let mut groups: HashMap<String, Vec<(String, String)>> = HashMap::new();
+    for (fname, entry) in &manifest.entries {
+        groups.entry(entry.image_name.clone()).or_default()
+            .push((fname.clone(), entry.created_at.clone()));
+    }
+    let mut deleted = 0;
+    for (_, mut files) in groups {
+        files.sort_by(|a, b| b.1.cmp(&a.1));
+        for (fname, _) in files.into_iter().skip(keep as usize) {
+            let path = dir.join(&fname);
+            if std::fs::remove_file(&path).is_ok() {
+                manifest.entries.remove(&fname);
+                deleted += 1;
+            }
+        }
+    }
+    if deleted > 0 {
+        save_manifest_disk(app, &manifest)?;
+    }
+    Ok(deleted)
+}
+
+// ==================== AUTO BACKUP THREAD ====================
 fn spawn_auto_backup(app: AppHandle) {
     std::thread::spawn(move || loop {
         std::thread::sleep(Duration::from_secs(60));
         let settings = load_settings(&app);
         if !settings.auto_backup_enabled { continue; }
 
-        // Smart schedule: pause on low battery
         if settings.smart_schedule {
             let bat = check_battery();
             if bat.has_battery && !bat.charging && bat.percent < settings.min_battery_percent {
@@ -742,34 +824,7 @@ fn spawn_auto_backup(app: AppHandle) {
     });
 }
 
-// ==================== ROTATION ====================
-fn rotate_backups(app: &AppHandle, keep: u64) -> Result<usize, String> {
-    if keep == 0 { return Ok(0); }
-    let dir = backup_dir(app)?;
-    let mut manifest = load_manifest(app);
-    let mut groups: HashMap<String, Vec<(String, String)>> = HashMap::new();
-    for (fname, entry) in &manifest.entries {
-        groups.entry(entry.image_name.clone()).or_default()
-            .push((fname.clone(), entry.created_at.clone()));
-    }
-    let mut deleted = 0;
-    for (_, mut files) in groups {
-        files.sort_by(|a, b| b.1.cmp(&a.1));
-        for (fname, _) in files.into_iter().skip(keep as usize) {
-            let path = dir.join(&fname);
-            if std::fs::remove_file(&path).is_ok() {
-                manifest.entries.remove(&fname);
-                deleted += 1;
-            }
-        }
-    }
-    if deleted > 0 {
-        save_manifest_disk(app, &manifest)?;
-    }
-    Ok(deleted)
-}
-
-// ==================== HELPER: docker save/load pipes ====================
+// ==================== DOCKER SAVE/LOAD PIPES ====================
 fn run_docker_pipe(path: &str, image: &str) -> Result<(), String> {
     let mut save = Command::new("docker");
     save.args(["save", image]);
@@ -817,7 +872,59 @@ fn load_gzip_tar(path: &str) -> Result<(), String> {
     Ok(())
 }
 
-// ==================== HELPER: save_images_impl ====================
+// ==================== COMMANDS: images ====================
+#[tauri::command]
+async fn list_images() -> Result<Vec<ImageInfo>, String> {
+    let stdout = run_docker(&["images", "--format", "{{.Repository}}\t{{.Tag}}\t{{.ID}}\t{{.Size}}"])?;
+    let mut images = Vec::new();
+    for line in stdout.lines() {
+        let line = line.trim();
+        if line.is_empty() { continue; }
+        let p: Vec<&str> = line.split('\t').collect();
+        if p.len() >= 4 {
+            images.push(ImageInfo {
+                repository: p[0].to_string(),
+                tag: p[1].to_string(),
+                id: p[2].to_string(),
+                size: p[3].to_string(),
+            });
+        }
+    }
+    Ok(images)
+}
+
+#[tauri::command]
+async fn get_backup_dir(app: AppHandle) -> Result<String, String> {
+    Ok(backup_dir(&app)?.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+async fn set_backup_dir(app: AppHandle, dir: String) -> Result<(), String> {
+    let mut settings = load_settings(&app);
+    settings.backup_dir = dir;
+    save_settings(&app, &settings)
+}
+
+#[tauri::command]
+async fn get_settings(app: AppHandle) -> Result<Settings, String> {
+    let mut s = load_settings(&app);
+    if s.backup_dir.is_empty() {
+        s.backup_dir = backup_dir(&app)?.to_string_lossy().to_string();
+    }
+    Ok(s)
+}
+
+#[tauri::command]
+async fn update_settings(app: AppHandle, settings: Settings) -> Result<(), String> {
+    save_settings(&app, &settings)
+}
+
+#[tauri::command]
+async fn get_backup_manifest(app: AppHandle) -> Result<BackupManifest, String> {
+    Ok(load_manifest(&app))
+}
+
+// ==================== SAVE IMPL (with CANCEL fix) ====================
 async fn save_images_impl(app: &AppHandle, selected: Option<Vec<String>>) -> Result<SaveResult, String> {
     let dir = backup_dir(app)?;
     let dir_str = dir.to_string_lossy().to_string();
@@ -846,10 +953,14 @@ async fn save_images_impl(app: &AppHandle, selected: Option<Vec<String>>) -> Res
     let mut manifest = load_manifest(app);
     let cancel_state = app.state::<CancelFlag>();
     cancel_state.reset();
+    let mut was_cancelled = false;
 
     for (i, img) in to_save.iter().enumerate() {
         if cancel_state.is_cancelled() {
-            let _ = app.emit("save-progress", SaveProgress { current: i, total, image: "(cancelled)".into(), status: "cancelled".into() });
+            was_cancelled = true;
+            let _ = app.emit("save-progress", SaveProgress {
+                current: i, total, image: "(cancelled)".into(), status: "cancelled".into(),
+            });
             break;
         }
         let full = format!("{}:{}", img.repository, img.tag);
@@ -904,13 +1015,22 @@ async fn save_images_impl(app: &AppHandle, selected: Option<Vec<String>>) -> Res
     }
     let _ = save_manifest_disk(app, &manifest);
     let rotated = rotate_backups(app, settings.keep_last_backups).unwrap_or(0);
-    if total > 0 {
+
+    // FIX: Emit cancelled event even if the loop finished naturally (e.g. single image)
+    if !was_cancelled && cancel_state.is_cancelled() {
+        let _ = app.emit("save-progress", SaveProgress {
+            current: total, total, image: "(cancelled)".into(), status: "cancelled".into(),
+        });
+        send_notification(app, "Cancelled", "Save operation was cancelled");
+    }
+
+    if total > 0 && !was_cancelled {
         send_notification(app, "Save Complete", &format!("Saved {}, skipped {}, failed {}", saved, skipped, failed));
     }
     Ok(SaveResult { saved, skipped, failed, dir: dir_str, rotated })
 }
 
-// ==================== HELPER: load_files_impl ====================
+// ==================== LOAD IMPL (with CANCEL fix) ====================
 async fn load_files_impl(app: &AppHandle, files: Option<Vec<String>>, force: bool) -> Result<LoadResult, String> {
     let dir = backup_dir(app)?;
     let settings = load_settings(app);
@@ -943,9 +1063,11 @@ async fn load_files_impl(app: &AppHandle, files: Option<Vec<String>>, force: boo
     let mut failed = 0;
     let cancel_state = app.state::<CancelFlag>();
     cancel_state.reset();
+    let mut was_cancelled = false;
 
     for (i, file) in to_load.iter().enumerate() {
         if cancel_state.is_cancelled() {
+            was_cancelled = true;
             let _ = app.emit("load-progress", LoadProgress { current: i, total, file: "(cancelled)".into(), status: "cancelled".into() });
             break;
         }
@@ -1012,65 +1134,48 @@ async fn load_files_impl(app: &AppHandle, files: Option<Vec<String>>, force: boo
             }
         }
     }
-    if total > 0 {
+
+    // FIX: Emit cancelled event even if the loop finished naturally
+    if !was_cancelled && cancel_state.is_cancelled() {
+        let _ = app.emit("load-progress", LoadProgress {
+            current: total, total, file: "(cancelled)".into(), status: "cancelled".into(),
+        });
+        send_notification(app, "Cancelled", "Load operation was cancelled");
+    }
+
+    if total > 0 && !was_cancelled {
         send_notification(app, "Load Complete", &format!("Loaded {}, skipped {}, failed {}", loaded, skipped, failed));
     }
     Ok(LoadResult { loaded, skipped, failed })
 }
 
-// ==================== COMMANDS: images ====================
+// ==================== COMMANDS: save / load ====================
 #[tauri::command]
-async fn list_images() -> Result<Vec<ImageInfo>, String> {
-    let stdout = run_docker(&["images", "--format", "{{.Repository}}\t{{.Tag}}\t{{.ID}}\t{{.Size}}"])?;
-    let mut images = Vec::new();
-    for line in stdout.lines() {
-        let line = line.trim();
-        if line.is_empty() { continue; }
-        let p: Vec<&str> = line.split('\t').collect();
-        if p.len() >= 4 {
-            images.push(ImageInfo {
-                repository: p[0].to_string(),
-                tag: p[1].to_string(),
-                id: p[2].to_string(),
-                size: p[3].to_string(),
-            });
-        }
-    }
-    Ok(images)
+async fn save_all_images(app: AppHandle) -> Result<SaveResult, String> {
+    save_images_impl(&app, None).await
 }
 
 #[tauri::command]
-async fn get_backup_dir(app: AppHandle) -> Result<String, String> {
-    Ok(backup_dir(&app)?.to_string_lossy().to_string())
+async fn save_selected_images(app: AppHandle, images: Vec<String>) -> Result<SaveResult, String> {
+    save_images_impl(&app, Some(images)).await
 }
 
 #[tauri::command]
-async fn set_backup_dir(app: AppHandle, dir: String) -> Result<(), String> {
-    let mut settings = load_settings(&app);
-    settings.backup_dir = dir;
-    save_settings(&app, &settings)
+async fn load_all_files(app: AppHandle, force: Option<bool>) -> Result<LoadResult, String> {
+    load_files_impl(&app, None, force.unwrap_or(false)).await
 }
 
 #[tauri::command]
-async fn get_settings(app: AppHandle) -> Result<Settings, String> {
-    let mut s = load_settings(&app);
-    if s.backup_dir.is_empty() {
-        s.backup_dir = backup_dir(&app)?.to_string_lossy().to_string();
-    }
-    Ok(s)
+async fn load_selected_files(app: AppHandle, files: Vec<String>, force: Option<bool>) -> Result<LoadResult, String> {
+    load_files_impl(&app, Some(files), force.unwrap_or(false)).await
 }
 
 #[tauri::command]
-async fn update_settings(app: AppHandle, settings: Settings) -> Result<(), String> {
-    save_settings(&app, &settings)
+async fn load_single_file(app: AppHandle, path: String, force: Option<bool>) -> Result<LoadResult, String> {
+    load_files_impl(&app, Some(vec![path]), force.unwrap_or(false)).await
 }
 
-#[tauri::command]
-async fn get_backup_manifest(app: AppHandle) -> Result<BackupManifest, String> {
-    Ok(load_manifest(&app))
-}
-
-// ==================== COMMANDS: preview ====================
+// ==================== COMMANDS: previews ====================
 #[tauri::command]
 async fn preview_save(app: AppHandle, images: Option<Vec<String>>) -> Result<Vec<PreviewItem>, String> {
     let dir = backup_dir(&app)?;
@@ -1153,17 +1258,6 @@ async fn preview_load(app: AppHandle, files: Option<Vec<String>>, force: bool) -
     Ok(items)
 }
 
-// ==================== COMMANDS: save ====================
-#[tauri::command]
-async fn save_all_images(app: AppHandle) -> Result<SaveResult, String> {
-    save_images_impl(&app, None).await
-}
-
-#[tauri::command]
-async fn save_selected_images(app: AppHandle, images: Vec<String>) -> Result<SaveResult, String> {
-    save_images_impl(&app, Some(images)).await
-}
-
 // ==================== COMMANDS: backup files ====================
 #[tauri::command]
 async fn list_backup_files(app: AppHandle) -> Result<Vec<BackupFile>, String> {
@@ -1197,21 +1291,6 @@ async fn list_backup_files(app: AppHandle) -> Result<Vec<BackupFile>, String> {
     }
     files.sort_by(|a, b| a.name.cmp(&b.name));
     Ok(files)
-}
-
-#[tauri::command]
-async fn load_all_files(app: AppHandle, force: Option<bool>) -> Result<LoadResult, String> {
-    load_files_impl(&app, None, force.unwrap_or(false)).await
-}
-
-#[tauri::command]
-async fn load_selected_files(app: AppHandle, files: Vec<String>, force: Option<bool>) -> Result<LoadResult, String> {
-    load_files_impl(&app, Some(files), force.unwrap_or(false)).await
-}
-
-#[tauri::command]
-async fn load_single_file(app: AppHandle, path: String, force: Option<bool>) -> Result<LoadResult, String> {
-    load_files_impl(&app, Some(vec![path]), force.unwrap_or(false)).await
 }
 
 #[tauri::command]
@@ -1322,7 +1401,7 @@ async fn compare_with_manifest(_app: AppHandle, manifest_path: String) -> Result
     Ok(CompareResult { missing_local, extra_local, in_both })
 }
 
-// ==================== COMMANDS: volumes ====================
+// ==================== COMMANDS: volumes (using docker cp + local image — NO alpine) ====================
 #[tauri::command]
 async fn list_volumes() -> Result<Vec<String>, String> {
     let out = run_docker(&["volume", "ls", "--format", "{{.Name}}"])?;
@@ -1402,52 +1481,154 @@ async fn delete_volume(name: String) -> Result<(), String> {
 async fn backup_volume(app: AppHandle, volume: String, compress: Option<bool>) -> Result<SaveResult, String> {
     let compress = compress.unwrap_or(true);
     let ext = if compress { ".tar.gz" } else { ".tar" };
-    let tar_flag = if compress { "czf" } else { "cf" };
+
+    // 1) Verify volume exists
+    if run_docker(&["volume", "inspect", &volume]).is_err() {
+        return Ok(SaveResult {
+            saved: 0, skipped: 0, failed: 1,
+            dir: format!("Volume '{}' does not exist", volume),
+            rotated: 0,
+        });
+    }
+
     let dir = backup_dir(&app)?;
     let fname = format!("volume_{}{}", sanitize_filename(&volume), ext);
     let fpath = dir.join(&fname);
     if fpath.exists() {
         return Ok(SaveResult { saved: 0, skipped: 1, failed: 0, dir: dir.to_string_lossy().to_string(), rotated: 0 });
     }
-    let dir_mount = format!("{}:/backup", dir.to_string_lossy());
-    let vol_mount = format!("{}:/volume", volume);
-    let target = format!("/backup/{}", fname);
-    let out = run_docker(&["run", "--rm", "-v", &vol_mount, "-v", &dir_mount, "alpine", "tar", tar_flag, &target, "-C", "/volume", "."]);
-    match out {
+
+    // 2) Find any local image (NO alpine pull needed)
+    let helper_image = match find_local_image() {
+        Ok(img) => img,
+        Err(e) => return Ok(SaveResult {
+            saved: 0, skipped: 0, failed: 1, dir: e, rotated: 0,
+        }),
+    };
+
+    // 3) Create temporary container (not started)
+    let container_name = format!("dbm_backup_{}", std::process::id());
+    let _ = run_docker(&["rm", "-f", &container_name]);
+
+    let create_result = run_docker(&[
+        "create", "--name", &container_name,
+        "-v", &format!("{}:/volume", volume),
+        &helper_image,
+    ]);
+    if let Err(e) = create_result {
+        let _ = run_docker(&["rm", "-f", &container_name]);
+        return Ok(SaveResult {
+            saved: 0, skipped: 0, failed: 1,
+            dir: format!("Cannot create container: {}", e), rotated: 0,
+        });
+    }
+
+    // 4) Copy volume contents to temp dir via `docker cp`
+    let temp_dir = std::env::temp_dir().join(format!("dbm_vol_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&temp_dir);
+    let _ = std::fs::create_dir_all(&temp_dir);
+    let temp_str = temp_dir.to_string_lossy().to_string();
+
+    let cp_result = run_docker(&[
+        "cp", &format!("{}:/volume/.", container_name), &temp_str
+    ]);
+
+    // 5) Clean up container
+    let _ = run_docker(&["rm", "-f", &container_name]);
+
+    if let Err(e) = cp_result {
+        let _ = std::fs::remove_dir_all(&temp_dir);
+        return Ok(SaveResult {
+            saved: 0, skipped: 0, failed: 1,
+            dir: format!("docker cp failed: {}", e), rotated: 0,
+        });
+    }
+
+    // 6) Create tar archive on host (using system tar)
+    let tar_result = create_tar_archive(&temp_dir, &fpath, compress);
+    let _ = std::fs::remove_dir_all(&temp_dir);
+
+    match tar_result {
         Ok(_) => {
             send_notification(&app, "Volume Backup", &format!("Volume {} backed up", volume));
             Ok(SaveResult { saved: 1, skipped: 0, failed: 0, dir: dir.to_string_lossy().to_string(), rotated: 0 })
         }
-        Err(e) => Ok(SaveResult { saved: 0, skipped: 0, failed: 1, dir: e, rotated: 0 }),
+        Err(e) => Ok(SaveResult {
+            saved: 0, skipped: 0, failed: 1,
+            dir: format!("tar failed: {}", e), rotated: 0,
+        }),
     }
-}
-
-fn restore_volume_inner(volume: &str, path: &str) -> Result<(), String> {
-    let dir = Path::new(path).parent().unwrap().to_string_lossy().to_string();
-    let fname = Path::new(path).file_name().unwrap().to_string_lossy().to_string();
-    let tar_flag = if fname.ends_with(".tar.gz") { "xzf" } else { "xf" };
-    run_docker(&[
-        "run", "--rm",
-        "-v", &format!("{}:/volume", volume),
-        "-v", &format!("{}:/backup", dir),
-        "alpine", "tar", tar_flag, &format!("/backup/{}", fname), "-C", "/volume",
-    ])?;
-    Ok(())
 }
 
 #[tauri::command]
 async fn restore_volume(volume: String, path: String, stop_containers: Option<bool>) -> Result<(), String> {
     let stop = stop_containers.unwrap_or(false);
+
+    // 1) Verify volume exists
+    if run_docker(&["volume", "inspect", &volume]).is_err() {
+        return Err(format!("Volume '{}' does not exist. Create it first.", volume));
+    }
+
+    // 2) Verify file exists
+    if !Path::new(&path).exists() {
+        return Err(format!("Backup file not found: {}", path));
+    }
+
+    // 3) Find local image
+    let helper_image = find_local_image()?;
+
+    // 4) Extract tar to temp dir
+    let temp_dir = std::env::temp_dir().join(format!("dbm_vol_restore_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&temp_dir);
+    std::fs::create_dir_all(&temp_dir).map_err(|e| e.to_string())?;
+
+    if let Err(e) = extract_tar_archive(Path::new(&path), &temp_dir) {
+        let _ = std::fs::remove_dir_all(&temp_dir);
+        return Err(format!("Extract failed: {}", e));
+    }
+
+    // 5) Stop containers if requested
     let containers = if stop { find_containers_using_volume(&volume) } else { vec![] };
     let mut stopped: Vec<String> = Vec::new();
     for c in &containers {
         if run_docker(&["stop", c]).is_ok() { stopped.push(c.clone()); }
     }
-    let result = restore_volume_inner(&volume, &path);
+
+    // 6) Create temporary container
+    let container_name = format!("dbm_restore_{}", std::process::id());
+    let _ = run_docker(&["rm", "-f", &container_name]);
+
+    let create_result = run_docker(&[
+        "create", "--name", &container_name,
+        "-v", &format!("{}:/volume", volume),
+        &helper_image,
+    ]);
+
+    if let Err(e) = create_result {
+        let _ = std::fs::remove_dir_all(&temp_dir);
+        for c in &stopped { let _ = run_docker(&["start", c]); }
+        return Err(format!("Cannot create container: {}", e));
+    }
+
+    // 7) Copy files into container's volume
+    let cp_result = run_docker(&[
+        "cp", &format!("{}/.", temp_dir.to_string_lossy()),
+        &format!("{}:/volume", container_name),
+    ]);
+
+    // 8) Clean up
+    let _ = run_docker(&["rm", "-f", &container_name]);
+    let _ = std::fs::remove_dir_all(&temp_dir);
+
+    // 9) Restart stopped containers
     for c in &stopped {
         let _ = run_docker(&["start", c]);
     }
-    result
+
+    match cp_result {
+        Ok(_) => Ok(()),
+        Err(e) => Err(format!("docker cp failed: {}", e)),
+    }
 }
 
 #[tauri::command]
@@ -1604,7 +1785,7 @@ async fn get_docker_context() -> Result<String, String> {
     Ok(out.trim().to_string())
 }
 
-// ==================== COMMANDS: batch 1 — cancel / validate ====================
+// ==================== COMMANDS: cancel / validate ====================
 #[tauri::command]
 async fn cancel_operation(app: AppHandle) -> Result<(), String> {
     let state = app.state::<CancelFlag>();
@@ -1702,7 +1883,7 @@ async fn validate_backup_file(app: AppHandle, path: String) -> Result<Validation
     })
 }
 
-// ==================== COMMANDS: batch 2 — battery / file watcher ====================
+// ==================== COMMANDS: battery / file watcher ====================
 #[tauri::command]
 async fn get_battery_info() -> Result<BatteryInfo, String> {
     Ok(check_battery())
@@ -1718,7 +1899,7 @@ async fn stop_file_watcher(app: AppHandle) -> Result<(), String> {
     stop_watching(&app)
 }
 
-// ==================== COMMANDS: batch 3 — encryption session ====================
+// ==================== COMMANDS: encryption session ====================
 #[tauri::command]
 async fn set_session_password(app: AppHandle, password: String) -> Result<(), String> {
     let state = app.state::<SessionPassword>();
@@ -1742,7 +1923,7 @@ async fn has_session_password(app: AppHandle) -> Result<bool, String> {
     Ok(lock.is_some())
 }
 
-// ==================== COMMANDS: batch 3 — snapshots ====================
+// ==================== COMMANDS: snapshots ====================
 #[tauri::command]
 async fn create_snapshot(app: AppHandle, name: String) -> Result<SnapshotInfo, String> {
     let dir = backup_dir(&app)?;
@@ -1848,7 +2029,7 @@ async fn delete_snapshot(app: AppHandle, name: String) -> Result<(), String> {
     Ok(())
 }
 
-// ==================== COMMANDS: batch 3 — portable backup ====================
+// ==================== COMMANDS: portable backup ====================
 #[tauri::command]
 async fn export_portable_backup(app: AppHandle, target_dir: String) -> Result<usize, String> {
     let dir = backup_dir(&app)?;
@@ -1906,25 +2087,15 @@ async fn import_portable_backup(app: AppHandle, source_dir: String) -> Result<us
     Ok(copied)
 }
 
-// ==================== COMMANDS: batch 4 — timeline / cleanup / report ====================
-#[derive(Serialize, Clone)]
-struct TimelineGroup {
-    date: String,
-    entries: Vec<BackupFile>,
-}
-
+// ==================== COMMANDS: timeline / cleanup / report ====================
 #[tauri::command]
 async fn get_timeline_data(app: AppHandle) -> Result<Vec<TimelineGroup>, String> {
     let files = list_backup_files(app.clone()).await?;
     let mut groups: HashMap<String, Vec<BackupFile>> = HashMap::new();
     for f in files {
-        let date = {
-            let m = f.modified * 1000;
-            let _ = m;
-            Local.timestamp_opt(f.modified, 0).single()
-                .map(|dt| dt.format("%Y-%m-%d").to_string())
-                .unwrap_or_else(|| "unknown".to_string())
-        };
+        let date = Local.timestamp_opt(f.modified, 0).single()
+            .map(|dt| dt.format("%Y-%m-%d").to_string())
+            .unwrap_or_else(|| "unknown".to_string());
         groups.entry(date).or_default().push(f);
     }
     let mut result: Vec<TimelineGroup> = groups.into_iter()
@@ -2208,7 +2379,6 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            // images
             list_images,
             get_backup_dir,
             set_backup_dir,
@@ -2219,7 +2389,6 @@ pub fn run() {
             preview_load,
             save_all_images,
             save_selected_images,
-            // backups
             list_backup_files,
             load_all_files,
             load_selected_files,
@@ -2228,13 +2397,10 @@ pub fn run() {
             delete_backup_files,
             open_backup_folder,
             open_file_location,
-            // settings
             export_settings,
             import_settings,
-            // registry / compare
             pull_from_registry,
             compare_with_manifest,
-            // volumes
             list_volumes,
             list_volumes_details,
             create_volume,
@@ -2242,32 +2408,23 @@ pub fn run() {
             backup_volume,
             restore_volume,
             find_volume_containers,
-            // log
             append_user_log,
             read_recent_logs,
             get_last_backup_info,
-            // disk / prune
             get_disk_usage,
             prune_dangling,
-            // compose
             parse_compose_file,
-            // profiles
             list_profiles,
             save_profile,
             delete_profile,
-            // manifest export/import
             export_backup_manifest,
             import_backup_manifest,
-            // docker context
             get_docker_context,
-            // batch 1
             cancel_operation,
             validate_backup_file,
-            // batch 2
             get_battery_info,
             start_file_watcher,
             stop_file_watcher,
-            // batch 3
             set_session_password,
             clear_session_password,
             has_session_password,
@@ -2277,7 +2434,6 @@ pub fn run() {
             delete_snapshot,
             export_portable_backup,
             import_portable_backup,
-            // batch 4
             get_timeline_data,
             get_cleanup_suggestions,
             generate_report,
