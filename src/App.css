@@ -2645,3 +2645,797 @@ input:focus:not(:focus-visible) {
 .modal-encryption .text-input {
     width: 100%;
 }
+
+/* ===================== v1.3.0: BACKUPS TABLE ENHANCEMENTS ===================== */
+.backups-table th {
+    font-size: 10px;
+    padding: 8px 10px;
+}
+
+.backups-table td {
+    padding: 8px 10px;
+}
+
+.star-col {
+    width: 32px;
+    text-align: center !important;
+}
+
+.star-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    background: transparent;
+    border: none;
+    color: var(--fg-muted);
+    cursor: pointer;
+    border-radius: 4px;
+    padding: 0;
+    transition: color 0.15s, background 0.15s;
+}
+
+.star-btn:hover {
+    background: var(--bg-subtle);
+    color: var(--warn);
+}
+
+.star-btn.active {
+    color: #f59e0b;
+}
+
+.star-btn.active:hover {
+    color: #f59e0b;
+    background: rgba(245, 158, 11, 0.1);
+}
+
+.file-name-cell {
+    display: inline-block;
+    font-family: "Cascadia Code", "SF Mono", Consolas, monospace;
+    font-size: 11px;
+    direction: ltr;
+    max-width: 240px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+
+.compression-badge {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 8px;
+    font-size: 9px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    margin-inline-start: 4px;
+    vertical-align: middle;
+    font-family: "Cascadia Code", Consolas, monospace;
+}
+
+.compression-gzip {
+    background: var(--tag-bg);
+    color: var(--tag-fg);
+}
+
+.compression-zstd {
+    background: rgba(139, 92, 246, 0.15);
+    color: #7c3aed;
+}
+
+[data-theme="dark"] .compression-zstd {
+    background: rgba(139, 92, 246, 0.25);
+    color: #a78bfa;
+}
+
+.compression-none {
+    display: none;
+}
+
+.notes-cell {
+    max-width: 200px;
+    font-size: var(--fs-xs);
+    color: var(--fg-muted);
+}
+
+.notes-preview {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 200px;
+    margin-bottom: 3px;
+    font-style: italic;
+}
+
+.tags-preview {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    margin-top: 2px;
+}
+
+.tag-badge {
+    display: inline-block;
+    padding: 1px 6px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-radius: 8px;
+    font-size: 9px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.tag-more {
+    font-size: 9px;
+    color: var(--fg-muted);
+    padding: 1px 4px;
+}
+
+.split-badge {
+    font-size: 11px;
+    color: var(--warn);
+    margin-inline-start: 2px;
+    cursor: help;
+}
+
+/* Favorite count badge on tab */
+.fav-count-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1px 6px;
+    background: #f59e0b;
+    color: white;
+    border-radius: 8px;
+    font-size: 9px;
+    font-weight: 700;
+    margin-inline-start: 4px;
+    font-variant-numeric: tabular-nums;
+}
+
+.tab.active .fav-count-badge {
+    background: #f59e0b;
+}
+
+/* Fav status in status bar */
+.fav-status {
+    color: #f59e0b;
+    font-weight: 600;
+}
+
+/* Star in timeline */
+.star-active {
+    color: #f59e0b;
+    flex-shrink: 0;
+}
+
+/* ===================== v1.3.0: SETTINGS ENHANCEMENTS ===================== */
+.hook-input {
+    width: 100%;
+    font-family: "Cascadia Code", "SF Mono", Consolas, monospace;
+    font-size: 12px;
+    resize: vertical;
+    min-height: 44px;
+    direction: ltr;
+    text-align: left;
+}
+
+.settings-section select.text-input {
+    padding: 6px 10px;
+    cursor: pointer;
+}
+
+/* ===================== v1.3.0: BUTTON MINI ===================== */
+.btn.mini {
+    height: 28px;
+    padding: 0 10px;
+    font-size: var(--fs-xs);
+}
+
+.btn.btn-active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-color: var(--accent);
+}
+
+/* ===================== v1.3.0: MODAL SIZES ===================== */
+.modal-metadata {
+    width: 500px;
+    max-width: 95vw;
+}
+
+.modal-compare-two {
+    width: 620px;
+    max-width: 95vw;
+    max-height: 85vh;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+}
+
+.modal-validate-all {
+    width: 700px;
+    max-width: 95vw;
+    max-height: 85vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.modal-health {
+    width: 820px;
+    max-width: 95vw;
+    max-height: 88vh;
+    overflow-y: auto;
+}
+
+.modal-import {
+    width: 560px;
+    max-width: 95vw;
+}
+
+.modal-size-history {
+    width: 720px;
+    max-width: 95vw;
+    max-height: 85vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.modal-deep-search {
+    width: 700px;
+    max-width: 95vw;
+    max-height: 85vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.modal-filter {
+    width: 560px;
+    max-width: 95vw;
+}
+
+/* ===================== v1.3.0: VALIDATE ALL LIST ===================== */
+.validate-all-list {
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    background: var(--bg-subtle);
+    padding: 4px;
+    max-height: 55vh;
+    overflow-y: auto;
+    margin-bottom: var(--sp-3);
+    flex: 1;
+}
+
+.validate-row {
+    display: grid;
+    grid-template-columns: 24px 1fr auto 2fr;
+    gap: 8px;
+    align-items: center;
+    padding: 8px 10px;
+    border-radius: 4px;
+    border-bottom: 1px solid var(--border);
+    font-size: var(--fs-sm);
+}
+
+.validate-row:last-child {
+    border-bottom: none;
+}
+
+.validate-row:hover {
+    background: var(--bg);
+}
+
+.validate-icon {
+    font-size: 16px;
+    font-weight: bold;
+    text-align: center;
+}
+
+.validate-row.status-healthy .validate-icon {
+    color: var(--success);
+}
+
+.validate-row.status-corrupted .validate-icon {
+    color: var(--error);
+}
+
+.validate-row.status-unvalidated .validate-icon {
+    color: var(--warn);
+}
+
+.validate-row.status-encrypted .validate-icon {
+    color: var(--fg-muted);
+}
+
+.validate-file {
+    font-family: "Cascadia Code", Consolas, monospace;
+    font-size: 11px;
+    direction: ltr;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.validate-status {
+    padding: 2px 8px;
+    border-radius: 8px;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+}
+
+.validate-row.status-healthy .validate-status {
+    background: rgba(5, 150, 105, 0.15);
+    color: var(--success);
+}
+
+.validate-row.status-corrupted .validate-status {
+    background: var(--error-bg);
+    color: var(--error);
+}
+
+.validate-row.status-unvalidated .validate-status {
+    background: rgba(217, 119, 6, 0.15);
+    color: var(--warn);
+}
+
+.validate-row.status-encrypted .validate-status,
+.validate-row.status-no_manifest .validate-status {
+    background: var(--bg-subtle);
+    color: var(--fg-muted);
+}
+
+.validate-message {
+    font-size: var(--fs-xs);
+    color: var(--fg-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ===================== v1.3.0: SIZE HISTORY CHART ===================== */
+.size-history-chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+    height: 220px;
+    padding: 12px 8px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    margin-bottom: 12px;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+
+.size-bar-wrap {
+    flex: 1;
+    min-width: 32px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    height: 100%;
+    position: relative;
+}
+
+.size-bar {
+    width: 100%;
+    max-width: 44px;
+    background: linear-gradient(180deg, var(--accent), var(--accent-hover));
+    border-radius: 4px 4px 0 0;
+    min-height: 4px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    position: relative;
+    transition: opacity 0.15s;
+    cursor: pointer;
+}
+
+.size-bar:hover {
+    opacity: 0.8;
+}
+
+.size-bar-label {
+    font-size: 9px;
+    color: white;
+    font-weight: 600;
+    padding: 2px 0;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+.size-bar-date {
+    font-size: 9px;
+    color: var(--fg-muted);
+    margin-top: 4px;
+    font-family: "Cascadia Code", Consolas, monospace;
+    white-space: nowrap;
+    transform: rotate(-45deg);
+    transform-origin: center;
+    padding-bottom: 14px;
+}
+
+/* ===================== v1.3.0: DEEP SEARCH ===================== */
+.deep-search-list {
+    flex: 1;
+    overflow-y: auto;
+    max-height: 45vh;
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    background: var(--bg-subtle);
+    padding: 4px;
+    margin-bottom: var(--sp-2);
+}
+
+.deep-search-hit {
+    padding: 10px 12px;
+    border-radius: 4px;
+    border-bottom: 1px solid var(--border);
+}
+
+.deep-search-hit:last-child {
+    border-bottom: none;
+}
+
+.deep-search-hit:hover {
+    background: var(--bg);
+}
+
+.deep-search-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+.deep-search-header code {
+    font-family: "Cascadia Code", Consolas, monospace;
+    font-size: 12px;
+    direction: ltr;
+    color: var(--fg);
+    background: var(--code-bg);
+    padding: 2px 6px;
+    border-radius: 4px;
+}
+
+.deep-search-actions {
+    display: flex;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.deep-search-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 8px;
+    font-size: 10px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.badge-notes {
+    background: rgba(245, 158, 11, 0.15);
+    color: #d97706;
+}
+
+.badge-tags {
+    background: var(--accent-soft);
+    color: var(--accent);
+}
+
+.badge-filename {
+    background: var(--bg);
+    color: var(--fg-muted);
+    border: 1px solid var(--border);
+}
+
+.badge-image {
+    background: rgba(5, 150, 105, 0.15);
+    color: var(--success);
+    direction: ltr;
+    font-family: "Cascadia Code", Consolas, monospace;
+}
+
+[data-theme="dark"] .badge-notes {
+    background: rgba(245, 158, 11, 0.25);
+    color: #fbbf24;
+}
+
+[data-theme="dark"] .badge-image {
+    background: rgba(16, 185, 129, 0.25);
+}
+
+/* ===================== v1.3.0: FILTER MODAL ===================== */
+.filter-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.filter-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 12px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+}
+
+.filter-toggle-group {
+    display: flex;
+    gap: 4px;
+}
+
+.filter-toggle-group .btn {
+    min-width: 70px;
+}
+
+/* ===================== v1.3.0: COMPARE TWO MODAL ===================== */
+.modal-compare-two .compare-item {
+    padding: 4px 0;
+    font-size: var(--fs-sm);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.modal-compare-two code {
+    font-family: "Cascadia Code", Consolas, monospace;
+    font-size: 11px;
+    background: var(--code-bg);
+    padding: 2px 6px;
+    border-radius: 4px;
+    direction: ltr;
+}
+
+/* ===================== v1.3.0: HEALTH REPORT ENHANCEMENTS ===================== */
+.modal-health .dash-grid {
+    grid-template-columns: repeat(4, 1fr);
+}
+
+@media (max-width: 720px) {
+    .modal-health .dash-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+/* ===================== v1.3.0: RESPONSIVE TWEAKS ===================== */
+@media (max-width: 900px) {
+    .backups-table {
+        font-size: 11px;
+    }
+
+    .notes-cell {
+        max-width: 120px;
+    }
+
+    .notes-preview {
+        max-width: 120px;
+    }
+
+    .size-history-chart {
+        height: 160px;
+    }
+}
+
+@media (max-width: 720px) {
+    .validate-row {
+        grid-template-columns: 24px 1fr auto;
+        gap: 4px;
+    }
+
+    .validate-message {
+        grid-column: 1 / -1;
+        padding-top: 4px;
+        white-space: normal;
+    }
+
+    .filter-row {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .filter-toggle-group {
+        justify-content: stretch;
+    }
+
+    .filter-toggle-group .btn {
+        flex: 1;
+    }
+}
+
+/* ===================== v1.3.0: TEXTAREA BASE ===================== */
+textarea.text-input {
+    font-family: inherit;
+    resize: vertical;
+    min-height: 60px;
+    padding: 8px 10px;
+    line-height: 1.5;
+}
+
+textarea.text-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* ===================== v1.3.0: FAVORITE COLOR ===================== */
+[data-theme="dark"] .star-btn.active {
+    color: #fbbf24;
+}
+
+[data-theme="dark"] .fav-count-badge {
+    background: #fbbf24;
+    color: #18181b;
+}
+
+/* ===================== v1.3.0: EXTRA BADGE SPACING IN BACKUPS TABLE ===================== */
+.backups-table code {
+    margin-inline-end: 2px;
+}
+
+/* ===================== v1.3.0: TAG BADGES DARK MODE ===================== */
+[data-theme="dark"] .tag-badge {
+    background: rgba(59, 130, 246, 0.2);
+    color: #93c5fd;
+}
+
+[data-theme="dark"] .compression-gzip {
+    background: rgba(59, 130, 246, 0.2);
+    color: #93c5fd;
+}
+
+/* ===================== v1.3.0: SETTINGS TEXTAREA CONTAINER ===================== */
+.settings-row.settings-subrow textarea.text-input {
+    width: 100%;
+    margin-top: 4px;
+}
+
+/* ===================== v1.3.0: IMPORT RESULT SPACING ===================== */
+.modal-import .compare-section {
+    background: var(--bg-subtle);
+    border-radius: var(--r-sm);
+    padding: 10px 12px;
+    margin-bottom: 12px;
+}
+
+/* ===================== v1.3.0: CLEANUP AGE RESULT ===================== */
+.modal-confirm .compare-section {
+    margin-top: 12px;
+    background: var(--bg-subtle);
+    border-radius: var(--r-sm);
+    padding: 8px 12px;
+}
+
+/* ===================== v1.3.0: RESTORE AS NEW TAG MODAL ===================== */
+.modal-confirm .form-group label {
+    font-size: var(--fs-sm);
+    color: var(--fg-muted);
+    margin-bottom: 6px;
+    display: block;
+}
+
+/* ===================== v1.3.0: METADATA MODAL FORM ===================== */
+.modal-metadata .form-group {
+    margin-bottom: 14px;
+}
+
+.modal-metadata .form-group > label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: var(--fs-sm);
+    color: var(--fg-muted);
+    font-weight: 500;
+}
+
+/* ===================== v1.3.0: MODAL METADATA CODE ===================== */
+.modal-metadata .confirm-message code {
+    background: var(--code-bg);
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-family: "Cascadia Code", Consolas, monospace;
+    font-size: 12px;
+    direction: ltr;
+    display: inline-block;
+}
+
+/* ===================== v1.3.0: MINI BUTTON ICON ALIGNMENT ===================== */
+.mini-btn svg {
+    vertical-align: middle;
+}
+
+/* ===================== v1.3.0: HEALTH REPORT SCROLL ===================== */
+.modal-health .compare-list {
+    max-height: 120px;
+}
+
+/* ===================== v1.3.0: DEEP SEARCH NO RESULTS SPACING ===================== */
+.modal-deep-search .empty-state {
+    padding: var(--sp-5) var(--sp-4);
+}
+
+/* ===================== v1.3.0: SIZE HISTORY EMPTY SPACING ===================== */
+.modal-size-history .empty-state {
+    padding: var(--sp-5) var(--sp-4);
+}
+
+/* ===================== v1.3.0: TABLE CELL OVERFLOW ===================== */
+.backups-table td.ltr-cell {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ===================== v1.3.1: BACKUP KIND BADGE ===================== */
+.volume-kind-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    background: rgba(139, 92, 246, 0.12);
+    color: #7c3aed;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 500;
+    font-family: "Cascadia Code", "SF Mono", Consolas, monospace;
+    direction: ltr;
+    max-width: 260px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+
+[data-theme="dark"] .volume-kind-badge {
+    background: rgba(139, 92, 246, 0.2);
+    color: #a78bfa;
+}
+
+/* ===================== v1.3.1: DOCKER OFFLINE BANNER ===================== */
+.docker-offline-banner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    background: var(--error-bg);
+    color: var(--error);
+    border-bottom: 1px solid var(--error-border);
+    font-size: 13px;
+    flex-shrink: 0;
+}
+
+.docker-offline-banner svg {
+    flex-shrink: 0;
+}
+
+/* ===================== v1.3.1: VALIDATE ALL VOLUME STATUS ===================== */
+.validate-row.status-volume .validate-icon {
+    color: #7c3aed;
+}
+
+[data-theme="dark"] .validate-row.status-volume .validate-icon {
+    color: #a78bfa;
+}
+
+.validate-row.status-volume .validate-status {
+    background: rgba(139, 92, 246, 0.15);
+    color: #7c3aed;
+}
+
+[data-theme="dark"] .validate-row.status-volume .validate-status {
+    background: rgba(139, 92, 246, 0.25);
+    color: #a78bfa;
+}

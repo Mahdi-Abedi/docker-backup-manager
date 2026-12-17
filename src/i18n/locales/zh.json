@@ -6,7 +6,8 @@
   "tabs": {
     "images": "Docker 镜像",
     "backups": "备份文件",
-    "timeline": "时间线"
+    "timeline": "时间线",
+    "health": "健康"
   },
   "toolbar": {
     "saveAll": "保存全部",
@@ -18,12 +19,15 @@
     "forceLoadAll": "强制加载全部",
     "loadSelected": "加载选中",
     "openFolder": "打开文件夹",
-    "cancel": "取消"
+    "cancel": "取消",
+    "saveWithMeta": "保存并添加详情..."
   },
   "search": {
     "images": "搜索镜像...",
     "backups": "搜索文件...",
-    "clear": "清除"
+    "clear": "清除",
+    "deepSearch": "深度搜索（备注、标签、镜像名称）...",
+    "deepSearchHint": "在所有备份中搜索"
   },
   "theme": {
     "dark": "🌙 深色",
@@ -44,7 +48,11 @@
     "actions": "操作",
     "load": "加载",
     "delete": "删除",
-    "image": "镜像"
+    "image": "镜像",
+    "notes": "备注",
+    "tags": "标签",
+    "favorite": "★",
+    "compression": "压缩"
   },
   "empty": {
     "noImages": "未找到镜像",
@@ -60,6 +68,11 @@
     "noSnapshotsHint": "创建一个快照以保存所有镜像的当前状态",
     "noTimeline": "还没有备份历史",
     "noCleanup": "没有清理建议 — 一切看起来都很好！",
+    "noHealth": "没有可检查的备份",
+    "noSearchHits": "在任何备份中都未找到匹配",
+    "noSearchHitsHint": "尝试其他搜索关键词",
+    "noSizeHistory": "数据不足",
+    "noSizeHistoryHint": "多次备份后将显示大小历史",
     "pullImage": "拉取镜像",
     "saveAll": "保存所有镜像"
   },
@@ -68,6 +81,7 @@
     "saving": "正在保存 {{image}}...",
     "saved": "✓ 已保存 {{image}}",
     "skippedExists": "⊘ 跳过 {{image}}（已存在）",
+    "skippedSmart": "⊘ 跳过 {{image}}（自上次备份以来未更改）",
     "saveFailed": "✗ 保存 {{image}} 失败：{{error}}",
     "loading": "正在加载 {{file}}...",
     "loaded": "✓ 已加载 {{file}}",
@@ -83,7 +97,13 @@
     "loadAllDone": "完成 → 已加载={{loaded}} 跳过={{skipped}} 失败={{failed}}",
     "deleted": "🗑 已删除 {{name}}",
     "cancelled": "操作已取消",
-    "filterPlaceholder": "过滤日志..."
+    "filterPlaceholder": "过滤日志...",
+    "hookRunning": "正在运行 {{phase}} 钩子...",
+    "hookDone": "✓ 钩子完成 ({{phase}})",
+    "hookFailed": "✗ 钩子失败：{{error}}",
+    "splitCreated": "已分割为 {{count}} 个部分",
+    "secondaryCopied": "已复制到辅助文件夹",
+    "imported": "已导入 {{count}} 个文件"
   },
   "status": {
     "showing": "显示 {{current}} / {{total}}",
@@ -93,7 +113,8 @@
     "selected": "已选：{{count}}",
     "lastBackup": "上次备份：{{when}}",
     "neverBackedUp": "从未备份",
-    "stale": "⚠ 上次备份是在 {{when}}"
+    "stale": "⚠ 上次备份是在 {{when}}",
+    "favorites": "★ {{count}}"
   },
   "confirm": {
     "deleteFile": "确定删除此文件？\n\n{{name}}"
@@ -120,7 +141,11 @@
     "autoBackupOnPull": "拉取后自动备份",
     "autoBackupOnPullDesc": "拉取镜像后立即保存",
     "compress": "压缩备份",
-    "compressDesc": "保存为 .tar.gz（体积更小，速度更慢）",
+    "compressDesc": "保存为 .tar.gz 或 .tar.zst（体积更小，速度更慢）",
+    "compressionAlgo": "压缩算法",
+    "compressionAlgoDesc": "gzip 兼容性更好；zstd 更快且更好",
+    "compressionLevel": "压缩级别",
+    "compressionLevelDesc": "gzip：1（最快）– 9（最佳）；zstd：1–19",
     "compareIds": "比较镜像 ID",
     "compareIdsDesc": "如果标签相同但 ID 不同，则重新保存",
     "verifyChecksums": "加载时验证校验和",
@@ -130,7 +155,7 @@
     "closeToTray": "关闭到系统托盘",
     "closeToTrayDesc": "隐藏到系统托盘而不是退出",
     "keepLast": "每个镜像保留最后 N 个备份",
-    "keepLastDesc": "0 = 保留全部",
+    "keepLastDesc": "0 = 保留全部（收藏项永远不会被删除）",
     "staleHours": "过期警告（小时）",
     "staleHoursDesc": "如果超过这个时间没有备份，则发出警告",
     "versionedFilenames": "版本化文件名",
@@ -143,6 +168,21 @@
     "minBatteryDesc": "低于此电池电量时暂停自动备份",
     "watchFolder": "监视备份文件夹",
     "watchFolderDesc": "备份文件夹中出现新的 .tar 文件时通知",
+    "smartBackup": "智能备份（仅已更改）",
+    "smartBackupDesc": "跳过自上次备份以来 ID 未更改的镜像",
+    "splitSize": "分割大型备份（MB）",
+    "splitSizeDesc": "0 = 从不分割。大于此大小的文件将被分割为 .part001、.part002、... — 适用于 FAT32 U 盘",
+    "secondaryDir": "辅助备份文件夹",
+    "secondaryDirDesc": "将每个备份复制到第二个位置（例如 NAS、U 盘）。留空 = 禁用。",
+    "secondaryDirPlaceholder": "留空以禁用",
+    "preSaveHook": "保存前钩子脚本",
+    "preSaveHookDesc": "保存前运行的 PowerShell（Windows）或 shell（Linux/macOS）命令",
+    "postSaveHook": "保存后钩子脚本",
+    "postSaveHookDesc": "保存完成后运行的命令",
+    "exportFormat": "导出格式",
+    "exportFormatDesc": "Docker（兼容）或 OCI（基于标准）",
+    "cleanupMaxAge": "清理最大年龄（天）",
+    "cleanupMaxAgeDesc": "0 = 禁用。用于“按年龄清理”命令。",
     "export": "导出设置",
     "import": "导入设置",
     "saved": "设置已保存",
@@ -150,6 +190,9 @@
       "general": "通用",
       "automation": "自动化",
       "backupOptions": "备份选项",
+      "compression": "压缩",
+      "storage": "存储",
+      "hooks": "钩子",
       "security": "安全",
       "system": "系统"
     },
@@ -316,7 +359,14 @@
     "restoreFromBackup": "从备份恢复",
     "showBackupInFolder": "在文件夹中显示备份",
     "validate": "验证备份",
-    "cancel": "取消"
+    "cancel": "取消",
+    "editNotes": "编辑备注",
+    "editTags": "编辑标签",
+    "favorite": "收藏",
+    "unfavorite": "取消收藏",
+    "save": "保存",
+    "close": "关闭",
+    "refresh": "刷新"
   },
   "encryption": {
     "title": "加密密码",
@@ -442,5 +492,210 @@
     "cleanup": "清理",
     "report": "报告",
     "portable": "便携式备份"
+  },
+  "metadata": {
+    "title": "备份详情",
+    "notes": "备注",
+    "notesPlaceholder": "为此备份添加备注...",
+    "tags": "标签",
+    "tagsPlaceholder": "例如 prod, before-upgrade",
+    "tagsHint": "用逗号分隔。用于搜索和过滤。",
+    "favorite": "标记为收藏",
+    "favoriteDesc": "收藏项永远不会被轮换或清理删除",
+    "save": "保存详情",
+    "saved": "详情已保存",
+    "edit": "编辑详情",
+    "notesBadge": "📝",
+    "tagsBadge": "🏷",
+    "favoriteBadge": "★"
+  },
+  "compareTwo": {
+    "title": "比较两个备份",
+    "open": "比较两个备份",
+    "pickFile1": "选择第一个备份文件",
+    "pickFile2": "选择第二个备份文件",
+    "select": "选择",
+    "sameImage": "✓ 相同的镜像 ID",
+    "differentImage": "⚠ 不同的镜像 ID",
+    "sameTags": "✓ 相同的标签",
+    "differentTags": "⚠ 不同的标签",
+    "sizeDiff": "大小差异：{{size}} MB",
+    "tagsOnlyIn1": "仅第一个中的标签",
+    "tagsOnlyIn2": "仅第二个中的标签",
+    "tagsInBoth": "两个中都有的标签",
+    "imageCount1": "第一个中的镜像：{{count}}",
+    "imageCount2": "第二个中的镜像：{{count}}",
+    "notes1": "备注（第一个）",
+    "notes2": "备注（第二个）",
+    "close": "关闭",
+    "noNotes": "—",
+    "noVolume": "无法比较卷备份。请选择镜像备份。"
+  },
+  "validateAll": {
+    "title": "验证所有备份",
+    "open": "验证全部",
+    "running": "正在验证... {{current}} / {{total}}",
+    "done": "完成：{{healthy}} 个健康，{{corrupted}} 个损坏，{{unvalidated}} 个未验证",
+    "healthy": "健康",
+    "corrupted": "损坏",
+    "unvalidated": "未验证",
+    "encrypted": "已加密",
+    "noManifest": "无 manifest",
+    "close": "关闭",
+    "refresh": "刷新",
+    "volume": "卷"
+  },
+  "health": {
+    "title": "健康报告",
+    "open": "健康报告",
+    "totalBackups": "备份总数",
+    "healthy": "健康",
+    "corrupted": "损坏",
+    "unvalidated": "未验证",
+    "withoutManifest": "无 manifest",
+    "encrypted": "已加密",
+    "totalSize": "总大小",
+    "oldestBackup": "最旧的备份",
+    "days": "{{count}} 天",
+    "noBackupImages": "没有备份的镜像",
+    "staleBackups": "过期的备份",
+    "noBackupImagesEmpty": "✓ 所有镜像都有备份",
+    "staleBackupsEmpty": "✓ 没有过期的备份",
+    "details": "详情",
+    "file": "文件",
+    "status": "状态",
+    "message": "消息",
+    "refresh": "刷新",
+    "close": "关闭",
+    "revalidate": "重新验证全部",
+    "volumeBackups": "卷备份"
+  },
+  "restoreAsNewTag": {
+    "title": "作为新标签恢复",
+    "open": "作为新标签恢复...",
+    "prompt": "输入新标签名称（例如 'rollback-2026-12-15'）：",
+    "preserveOriginal": "保留原始镜像",
+    "preserveOriginalDesc": "如果镜像已在本地存在，请保留它（临时重命名）并以新标签恢复备份",
+    "restored": "已作为新标签恢复：{{tag}}",
+    "failed": "恢复失败：{{error}}",
+    "noTags": "无法从备份中读取镜像标签",
+    "tagCreated": "已将 {{count}} 个镜像标记为 {{tag}}",
+    "notVolume": "无法将卷备份恢复为新标签。请使用卷选项卡。"
+  },
+  "importAnywhere": {
+    "title": "导入备份",
+    "open": "从任意位置导入",
+    "pickFiles": "选择要导入的文件或文件夹",
+    "pickFolder": "选择文件夹",
+    "pickFile": "选择文件",
+    "imported": "已导入 {{count}} 个文件",
+    "skipped": "已跳过 {{count}} 个（已存在）",
+    "failed": "{{count}} 个失败",
+    "done": "导入完成：{{imported}} 个已导入，{{skipped}} 个已跳过，{{failed}} 个失败",
+    "close": "关闭",
+    "hint": "将 .tar、.tar.gz、.tar.zst 或 .enc 文件从任何位置复制到备份文件夹。Manifest 将自动更新。"
+  },
+  "sizeHistory": {
+    "title": "备份大小历史",
+    "open": "大小历史",
+    "date": "日期",
+    "size": "总大小 (MB)",
+    "count": "备份",
+    "empty": "数据不足",
+    "emptyHint": "多次备份后将显示大小历史",
+    "total": "当前总计：{{size}} MB（{{count}} 个备份）",
+    "close": "关闭",
+    "growth": "增长：{{percent}}%",
+    "trend": "趋势"
+  },
+  "deepSearch": {
+    "title": "在备份中搜索",
+    "open": "深度搜索",
+    "placeholder": "在备注、标签、镜像名称、文件名中搜索...",
+    "search": "搜索",
+    "noResults": "未找到匹配",
+    "results": "{{count}} 个匹配",
+    "matchInNotes": "备注",
+    "matchInTags": "标签",
+    "matchInFilename": "文件名",
+    "matchInImages": "镜像名称",
+    "openFile": "在文件夹中显示",
+    "load": "加载",
+    "close": "关闭",
+    "searching": "正在搜索..."
+  },
+  "cleanupAge": {
+    "title": "按年龄清理",
+    "open": "清理旧备份",
+    "prompt": "删除超过多少天的备份？",
+    "confirm": "删除所有超过 {{days}} 天的非收藏备份？\n\n收藏项将始终保留。",
+    "done": "已删除 {{deleted}} 个文件，释放 {{freed}} MB，保留 {{kept}} 个",
+    "empty": "没有超过 {{days}} 天的备份",
+    "close": "关闭"
+  },
+  "compression": {
+    "algorithm": "算法",
+    "gzip": "Gzip（兼容）",
+    "zstd": "Zstd（更快、更好）",
+    "level": "级别",
+    "levelFast": "快速",
+    "levelNormal": "普通",
+    "levelBest": "最佳",
+    "none": "无"
+  },
+  "split": {
+    "badge": "已分割",
+    "parts": "{{count}} 个部分",
+    "partMissing": "缺少部分：{{part}}",
+    "joining": "正在合并 {{count}} 个部分...",
+    "joined": "已合并 {{count}} 个部分"
+  },
+  "hooks": {
+    "pre": "保存前",
+    "post": "保存后",
+    "running": "正在运行 {{phase}} 钩子...",
+    "success": "钩子完成：{{phase}}",
+    "failed": "钩子失败：{{error}}"
+  },
+  "secondary": {
+    "badge": "已备份到 2 个位置",
+    "copied": "已复制到辅助文件夹",
+    "failed": "复制到辅助文件夹失败：{{error}}"
+  },
+  "format": {
+    "docker": "Docker 归档",
+    "oci": "OCI 归档",
+    "badgeDocker": "Docker",
+    "badgeOci": "OCI"
+  },
+  "filter": {
+    "title": "过滤",
+    "all": "全部",
+    "encrypted": "已加密",
+    "unencrypted": "未加密",
+    "favorites": "收藏",
+    "split": "已分割",
+    "withNotes": "有备注",
+    "withTags": "有标签",
+    "large": "大型（> 500 MB）",
+    "old": "旧（> 30 天）",
+    "recent": "最近（< 7 天）",
+    "unvalidated": "从未验证",
+    "corrupted": "损坏",
+    "clear": "清除过滤",
+    "active": "{{count}} 个活动过滤器"
+  },
+  "docker": {
+    "running": "Docker 正在运行",
+    "notRunning": "Docker 未运行",
+    "offlineBanner": "Docker 未运行。部分功能不可用。",
+    "reconnected": "Docker 已重新上线",
+    "stopped": "Docker 已停止 — 部分功能可能无法使用"
+  },
+  "backupKind": {
+    "title": "备份类型",
+    "all": "全部",
+    "image": "镜像",
+    "volume": "卷"
   }
 }

@@ -6,7 +6,8 @@
   "tabs": {
     "images": "Docker Images",
     "backups": "Backup Files",
-    "timeline": "Timeline"
+    "timeline": "Timeline",
+    "health": "Health"
   },
   "toolbar": {
     "saveAll": "Save All",
@@ -18,12 +19,15 @@
     "forceLoadAll": "Force Load All",
     "loadSelected": "Load Selected",
     "openFolder": "Open Folder",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "saveWithMeta": "Save with Details..."
   },
   "search": {
     "images": "Search images...",
     "backups": "Search files...",
-    "clear": "Clear"
+    "clear": "Clear",
+    "deepSearch": "Deep search (notes, tags, image names)...",
+    "deepSearchHint": "Searches inside all backups"
   },
   "theme": {
     "dark": "🌙 Dark",
@@ -44,7 +48,11 @@
     "actions": "Actions",
     "load": "Load",
     "delete": "Delete",
-    "image": "Image"
+    "image": "Image",
+    "notes": "Notes",
+    "tags": "Tags",
+    "favorite": "★",
+    "compression": "Compression"
   },
   "empty": {
     "noImages": "No images found",
@@ -60,6 +68,11 @@
     "noSnapshotsHint": "Create a snapshot to preserve the current state of all images",
     "noTimeline": "No backup history yet",
     "noCleanup": "No cleanup suggestions — everything looks good!",
+    "noHealth": "No backups to check",
+    "noSearchHits": "No matches found in any backup",
+    "noSearchHitsHint": "Try a different search term",
+    "noSizeHistory": "Not enough data yet",
+    "noSizeHistoryHint": "Size history appears after multiple backups",
     "pullImage": "Pull an image",
     "saveAll": "Save all images"
   },
@@ -68,6 +81,7 @@
     "saving": "Saving {{image}}...",
     "saved": "✓ Saved {{image}}",
     "skippedExists": "⊘ Skipped {{image}} (already exists)",
+    "skippedSmart": "⊘ Skipped {{image}} (unchanged since last backup)",
     "saveFailed": "✗ Failed {{image}}: {{error}}",
     "loading": "Loading {{file}}...",
     "loaded": "✓ Loaded {{file}}",
@@ -83,7 +97,13 @@
     "loadAllDone": "Done → loaded={{loaded}}  skipped={{skipped}}  failed={{failed}}",
     "deleted": "🗑 Deleted {{name}}",
     "cancelled": "Operation cancelled",
-    "filterPlaceholder": "Filter logs..."
+    "filterPlaceholder": "Filter logs...",
+    "hookRunning": "Running {{phase}} hook...",
+    "hookDone": "✓ Hook completed ({{phase}})",
+    "hookFailed": "✗ Hook failed: {{error}}",
+    "splitCreated": "Split into {{count}} parts",
+    "secondaryCopied": "Copied to secondary folder",
+    "imported": "Imported {{count}} file(s)"
   },
   "status": {
     "showing": "Showing {{current}} of {{total}}",
@@ -93,7 +113,8 @@
     "selected": "Selected: {{count}}",
     "lastBackup": "Last backup: {{when}}",
     "neverBackedUp": "Never backed up",
-    "stale": "⚠ Last backup was {{when}}"
+    "stale": "⚠ Last backup was {{when}}",
+    "favorites": "★ {{count}}"
   },
   "confirm": {
     "deleteFile": "Delete this file?\n\n{{name}}"
@@ -120,7 +141,11 @@
     "autoBackupOnPull": "Auto-backup after pull",
     "autoBackupOnPullDesc": "Save an image immediately after pulling it",
     "compress": "Compress backups",
-    "compressDesc": "Save as .tar.gz (smaller, slower)",
+    "compressDesc": "Save as .tar.gz or .tar.zst (smaller, slower)",
+    "compressionAlgo": "Compression algorithm",
+    "compressionAlgoDesc": "gzip is compatible; zstd is faster and better",
+    "compressionLevel": "Compression level",
+    "compressionLevelDesc": "1 (fastest) – 9 (best) for gzip; 1–19 for zstd",
     "compareIds": "Compare image IDs",
     "compareIdsDesc": "Re-save if image tag matches but ID differs",
     "verifyChecksums": "Verify checksums on load",
@@ -130,7 +155,7 @@
     "closeToTray": "Close to system tray",
     "closeToTrayDesc": "Hide to system tray instead of quitting",
     "keepLast": "Keep last backups per image",
-    "keepLastDesc": "0 = keep all backups",
+    "keepLastDesc": "0 = keep all backups (favorites are never deleted)",
     "staleHours": "Stale warning (hours)",
     "staleHoursDesc": "Warn if no backup in this many hours",
     "versionedFilenames": "Versioned filenames",
@@ -143,6 +168,21 @@
     "minBatteryDesc": "Pause auto-backup below this battery level",
     "watchFolder": "Watch backup folder",
     "watchFolderDesc": "Notify when new .tar files appear in the backup folder",
+    "smartBackup": "Smart backup (only changed)",
+    "smartBackupDesc": "Skip images whose ID hasn't changed since last backup",
+    "splitSize": "Split large backups (MB)",
+    "splitSizeDesc": "0 = never split. Split files larger than this into .part001, .part002, ... — useful for FAT32 USB drives",
+    "secondaryDir": "Secondary backup folder",
+    "secondaryDirDesc": "Copy every backup to a second location (e.g. NAS, USB). Empty = disabled.",
+    "secondaryDirPlaceholder": "Leave empty to disable",
+    "preSaveHook": "Pre-save hook script",
+    "preSaveHookDesc": "PowerShell (Windows) or shell (Linux/macOS) command to run before Save",
+    "postSaveHook": "Post-save hook script",
+    "postSaveHookDesc": "Command to run after Save completes",
+    "exportFormat": "Export format",
+    "exportFormatDesc": "Docker (compatible) or OCI (standards-based)",
+    "cleanupMaxAge": "Cleanup max age (days)",
+    "cleanupMaxAgeDesc": "0 = disabled. Used by 'Cleanup by age' command.",
     "export": "Export Settings",
     "import": "Import Settings",
     "saved": "Settings saved",
@@ -150,6 +190,9 @@
       "general": "General",
       "automation": "Automation",
       "backupOptions": "Backup options",
+      "compression": "Compression",
+      "storage": "Storage",
+      "hooks": "Hooks",
       "security": "Security",
       "system": "System"
     },
@@ -316,7 +359,14 @@
     "restoreFromBackup": "Restore from backup",
     "showBackupInFolder": "Show backup in folder",
     "validate": "Validate backup",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "editNotes": "Edit notes",
+    "editTags": "Edit tags",
+    "favorite": "Favorite",
+    "unfavorite": "Unfavorite",
+    "save": "Save",
+    "close": "Close",
+    "refresh": "Refresh"
   },
   "encryption": {
     "title": "Encryption Password",
@@ -442,5 +492,210 @@
     "cleanup": "Cleanup",
     "report": "Report",
     "portable": "Portable Backup"
+  },
+  "metadata": {
+    "title": "Backup Details",
+    "notes": "Notes",
+    "notesPlaceholder": "Add notes about this backup...",
+    "tags": "Tags",
+    "tagsPlaceholder": "e.g. prod, before-upgrade",
+    "tagsHint": "Comma-separated. Used for searching and filtering.",
+    "favorite": "Mark as favorite",
+    "favoriteDesc": "Favorites are never deleted by rotation or cleanup",
+    "save": "Save Details",
+    "saved": "Details saved",
+    "edit": "Edit Details",
+    "notesBadge": "📝",
+    "tagsBadge": "🏷",
+    "favoriteBadge": "★"
+  },
+  "compareTwo": {
+    "title": "Compare Two Backups",
+    "open": "Compare Two Backups",
+    "pickFile1": "Select first backup file",
+    "pickFile2": "Select second backup file",
+    "select": "Select",
+    "sameImage": "✓ Same image ID",
+    "differentImage": "⚠ Different image IDs",
+    "sameTags": "✓ Same tags",
+    "differentTags": "⚠ Different tags",
+    "sizeDiff": "Size difference: {{size}} MB",
+    "tagsOnlyIn1": "Tags only in first",
+    "tagsOnlyIn2": "Tags only in second",
+    "tagsInBoth": "Tags in both",
+    "imageCount1": "Images in first: {{count}}",
+    "imageCount2": "Images in second: {{count}}",
+    "notes1": "Notes (1st)",
+    "notes2": "Notes (2nd)",
+    "close": "Close",
+    "noNotes": "—",
+    "noVolume": "Cannot compare volume backups. Select image backups only."
+  },
+  "validateAll": {
+    "title": "Validate All Backups",
+    "open": "Validate All",
+    "running": "Validating... {{current}} / {{total}}",
+    "done": "Done: {{healthy}} healthy, {{corrupted}} corrupted, {{unvalidated}} unvalidated",
+    "healthy": "Healthy",
+    "corrupted": "Corrupted",
+    "unvalidated": "Unvalidated",
+    "encrypted": "Encrypted",
+    "noManifest": "No manifest",
+    "close": "Close",
+    "refresh": "Refresh",
+    "volume": "Volume"
+  },
+  "health": {
+    "title": "Health Report",
+    "open": "Health Report",
+    "totalBackups": "Total backups",
+    "healthy": "Healthy",
+    "corrupted": "Corrupted",
+    "unvalidated": "Unvalidated",
+    "withoutManifest": "Without manifest",
+    "encrypted": "Encrypted",
+    "totalSize": "Total size",
+    "oldestBackup": "Oldest backup",
+    "days": "{{count}} day(s)",
+    "noBackupImages": "Images without backup",
+    "staleBackups": "Stale backups",
+    "noBackupImagesEmpty": "✓ All images have backups",
+    "staleBackupsEmpty": "✓ No stale backups",
+    "details": "Details",
+    "file": "File",
+    "status": "Status",
+    "message": "Message",
+    "refresh": "Refresh",
+    "close": "Close",
+    "revalidate": "Re-validate all",
+    "volumeBackups": "Volume backups"
+  },
+  "restoreAsNewTag": {
+    "title": "Restore as New Tag",
+    "open": "Restore as New Tag...",
+    "prompt": "Enter new tag name (e.g. 'rollback-2026-12-15'):",
+    "preserveOriginal": "Preserve original images",
+    "preserveOriginalDesc": "If the image already exists locally, keep it (renamed temporarily) and restore the backup under the new tag",
+    "restored": "Restored as new tag: {{tag}}",
+    "failed": "Restore failed: {{error}}",
+    "noTags": "Cannot read image tags from backup",
+    "tagCreated": "Tagged {{count}} image(s) as {{tag}}",
+    "notVolume": "Cannot restore volume backups as new tags. Use the Volumes tab."
+  },
+  "importAnywhere": {
+    "title": "Import Backups",
+    "open": "Import from Anywhere",
+    "pickFiles": "Select files or folder to import",
+    "pickFolder": "Select folder",
+    "pickFile": "Select file",
+    "imported": "Imported {{count}} file(s)",
+    "skipped": "Skipped {{count}} (already exists)",
+    "failed": "Failed {{count}}",
+    "done": "Import done: {{imported}} imported, {{skipped}} skipped, {{failed}} failed",
+    "close": "Close",
+    "hint": "Copy .tar, .tar.gz, .tar.zst, or .enc files from any location into your backup folder. Manifest will be updated automatically."
+  },
+  "sizeHistory": {
+    "title": "Backup Size History",
+    "open": "Size History",
+    "date": "Date",
+    "size": "Total size (MB)",
+    "count": "Backups",
+    "empty": "Not enough data yet",
+    "emptyHint": "Size history appears after multiple backups",
+    "total": "Current total: {{size}} MB ({{count}} backups)",
+    "close": "Close",
+    "growth": "Growth: {{percent}}%",
+    "trend": "Trend"
+  },
+  "deepSearch": {
+    "title": "Search in Backups",
+    "open": "Deep Search",
+    "placeholder": "Search in notes, tags, image names, filenames...",
+    "search": "Search",
+    "noResults": "No matches found",
+    "results": "{{count}} match(es)",
+    "matchInNotes": "Notes",
+    "matchInTags": "Tags",
+    "matchInFilename": "Filename",
+    "matchInImages": "Image names",
+    "openFile": "Show in folder",
+    "load": "Load",
+    "close": "Close",
+    "searching": "Searching..."
+  },
+  "cleanupAge": {
+    "title": "Cleanup by Age",
+    "open": "Cleanup Old Backups",
+    "prompt": "Delete backups older than how many days?",
+    "confirm": "Delete all non-favorite backups older than {{days}} days?\n\nFavorites are always kept.",
+    "done": "Deleted {{deleted}} file(s), freed {{freed}} MB, kept {{kept}}",
+    "empty": "No backups older than {{days}} days",
+    "close": "Close"
+  },
+  "compression": {
+    "algorithm": "Algorithm",
+    "gzip": "Gzip (compatible)",
+    "zstd": "Zstd (faster, better)",
+    "level": "Level",
+    "levelFast": "Fast",
+    "levelNormal": "Normal",
+    "levelBest": "Best",
+    "none": "None"
+  },
+  "split": {
+    "badge": "Split",
+    "parts": "{{count}} parts",
+    "partMissing": "Missing part: {{part}}",
+    "joining": "Joining {{count}} parts...",
+    "joined": "Joined {{count}} parts"
+  },
+  "hooks": {
+    "pre": "Pre-save",
+    "post": "Post-save",
+    "running": "Running {{phase}} hook...",
+    "success": "Hook completed: {{phase}}",
+    "failed": "Hook failed: {{error}}"
+  },
+  "secondary": {
+    "badge": "Backed up to 2 locations",
+    "copied": "Copied to secondary folder",
+    "failed": "Failed to copy to secondary: {{error}}"
+  },
+  "format": {
+    "docker": "Docker archive",
+    "oci": "OCI archive",
+    "badgeDocker": "Docker",
+    "badgeOci": "OCI"
+  },
+  "filter": {
+    "title": "Filter",
+    "all": "All",
+    "encrypted": "Encrypted",
+    "unencrypted": "Not encrypted",
+    "favorites": "Favorites",
+    "split": "Split",
+    "withNotes": "With notes",
+    "withTags": "With tags",
+    "large": "Large (> 500 MB)",
+    "old": "Old (> 30 days)",
+    "recent": "Recent (< 7 days)",
+    "unvalidated": "Never validated",
+    "corrupted": "Corrupted",
+    "clear": "Clear filter",
+    "active": "{{count}} active filter(s)"
+  },
+  "docker": {
+    "running": "Docker is running",
+    "notRunning": "Docker is not running",
+    "offlineBanner": "Docker is not running. Some features are unavailable.",
+    "reconnected": "Docker is back online",
+    "stopped": "Docker stopped — some features may not work"
+  },
+  "backupKind": {
+    "title": "Backup kind",
+    "all": "All",
+    "image": "Image",
+    "volume": "Volume"
   }
 }

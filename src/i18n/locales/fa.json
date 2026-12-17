@@ -6,7 +6,8 @@
   "tabs": {
     "images": "ایمیج‌های داکر",
     "backups": "فایل‌های بک‌آپ",
-    "timeline": "تایم‌لاین"
+    "timeline": "تایم‌لاین",
+    "health": "سلامت"
   },
   "toolbar": {
     "saveAll": "ذخیره همه",
@@ -18,12 +19,15 @@
     "forceLoadAll": "بارگذاری اجباری",
     "loadSelected": "بارگذاری انتخاب‌شده‌ها",
     "openFolder": "باز کردن پوشه",
-    "cancel": "لغو"
+    "cancel": "لغو",
+    "saveWithMeta": "ذخیره با جزئیات..."
   },
   "search": {
     "images": "جستجو در ایمیج‌ها...",
     "backups": "جستجو در فایل‌ها...",
-    "clear": "پاک کردن"
+    "clear": "پاک کردن",
+    "deepSearch": "جستجوی عمیق (یادداشت‌ها، تگ‌ها، نام ایمیج‌ها)...",
+    "deepSearchHint": "در همه‌ی بک‌آپ‌ها جستجو می‌کند"
   },
   "theme": {
     "dark": "🌙 تاریک",
@@ -44,7 +48,11 @@
     "actions": "عملیات",
     "load": "بارگذاری",
     "delete": "حذف",
-    "image": "ایمیج"
+    "image": "ایمیج",
+    "notes": "یادداشت",
+    "tags": "تگ‌ها",
+    "favorite": "★",
+    "compression": "فشرده‌سازی"
   },
   "empty": {
     "noImages": "ایمیجی یافت نشد",
@@ -60,6 +68,11 @@
     "noSnapshotsHint": "یک اسنپ‌شات بسازید تا وضعیت فعلی همه‌ی ایمیج‌ها حفظ شود",
     "noTimeline": "هنوز تاریخچه‌ی بک‌آپی وجود ندارد",
     "noCleanup": "پیشنهاد پاک‌سازی وجود ندارد — همه‌چیز خوب به نظر می‌رسد!",
+    "noHealth": "بک‌آپی برای بررسی وجود ندارد",
+    "noSearchHits": "در هیچ بک‌آپی مطابقت یافت نشد",
+    "noSearchHitsHint": "عبارت جستجوی دیگری را امتحان کنید",
+    "noSizeHistory": "هنوز داده‌ی کافی وجود ندارد",
+    "noSizeHistoryHint": "تاریخچه‌ی حجم بعد از چند بک‌آپ نمایش داده می‌شود",
     "pullImage": "دریافت ایمیج",
     "saveAll": "ذخیره‌ی همه"
   },
@@ -68,6 +81,7 @@
     "saving": "در حال ذخیره {{image}}...",
     "saved": "✓ ذخیره شد {{image}}",
     "skippedExists": "⊘ رد شد {{image}} (موجود است)",
+    "skippedSmart": "⊘ رد شد {{image}} (از آخرین بک‌آپ تغییر نکرده)",
     "saveFailed": "✗ خطا در {{image}}: {{error}}",
     "loading": "در حال بارگذاری {{file}}...",
     "loaded": "✓ بارگذاری شد {{file}}",
@@ -83,7 +97,13 @@
     "loadAllDone": "پایان → بارگذاری={{loaded}}  رد={{skipped}}  خطا={{failed}}",
     "deleted": "🗑 حذف شد {{name}}",
     "cancelled": "عملیات لغو شد",
-    "filterPlaceholder": "فیلتر لاگ‌ها..."
+    "filterPlaceholder": "فیلتر لاگ‌ها...",
+    "hookRunning": "اجرای hook {{phase}}...",
+    "hookDone": "✓ Hook تمام شد ({{phase}})",
+    "hookFailed": "✗ Hook شکست خورد: {{error}}",
+    "splitCreated": "به {{count}} قسمت تقسیم شد",
+    "secondaryCopied": "به پوشه‌ی دوم کپی شد",
+    "imported": "{{count}} فایل وارد شد"
   },
   "status": {
     "showing": "نمایش {{current}} از {{total}}",
@@ -93,7 +113,8 @@
     "selected": "انتخاب‌شده: {{count}}",
     "lastBackup": "آخرین بک‌آپ: {{when}}",
     "neverBackedUp": "هنوز بک‌آپی گرفته نشده",
-    "stale": "⚠ آخرین بک‌آپ {{when}} پیش بود"
+    "stale": "⚠ آخرین بک‌آپ {{when}} پیش بود",
+    "favorites": "★ {{count}}"
   },
   "confirm": {
     "deleteFile": "این فایل حذف شود؟\n\n{{name}}"
@@ -120,7 +141,11 @@
     "autoBackupOnPull": "بک‌آپ خودکار بعد از pull",
     "autoBackupOnPullDesc": "بعد از pull هر ایمیج، بلافاصله بک‌آپ بگیر",
     "compress": "فشرده‌سازی بک‌آپ‌ها",
-    "compressDesc": "ذخیره به‌صورت .tar.gz (حجم کمتر، زمان بیشتر)",
+    "compressDesc": "ذخیره به‌صورت .tar.gz یا .tar.zst (حجم کمتر، زمان بیشتر)",
+    "compressionAlgo": "الگوریتم فشرده‌سازی",
+    "compressionAlgoDesc": "gzip سازگارتر است؛ zstd سریع‌تر و بهتر",
+    "compressionLevel": "سطح فشرده‌سازی",
+    "compressionLevelDesc": "۱ (سریع‌ترین) تا ۹ (بهترین) برای gzip؛ ۱ تا ۱۹ برای zstd",
     "compareIds": "مقایسه‌ی شناسه‌ی ایمیج‌ها",
     "compareIdsDesc": "اگر تگ یکسان ولی ID متفاوت باشد، بازنویسی شود",
     "verifyChecksums": "بررسی checksum هنگام بارگذاری",
@@ -130,7 +155,7 @@
     "closeToTray": "بستن به system tray",
     "closeToTrayDesc": "به‌جای بستن، پنجره در tray پنهان شود",
     "keepLast": "نگه‌داشتن N بک‌آپ آخر",
-    "keepLastDesc": "۰ = نگه‌داشتن همه",
+    "keepLastDesc": "۰ = نگه‌داشتن همه (favorites هرگز حذف نمی‌شوند)",
     "staleHours": "هشدار کهنگی (ساعت)",
     "staleHoursDesc": "اگر بیشتر از این مدت بک‌آپ نگیری، هشدار می‌دهد",
     "versionedFilenames": "نام‌گذاری نسخه‌دار",
@@ -143,6 +168,21 @@
     "minBatteryDesc": "توقف بک‌آپ خودکار زیر این سطح باتری",
     "watchFolder": "پایش پوشه بک‌آپ",
     "watchFolderDesc": "اعلان هنگام ظاهر شدن فایل‌های .tar جدید در پوشه بک‌آپ",
+    "smartBackup": "بک‌آپ هوشمند (فقط تغییرکرده‌ها)",
+    "smartBackupDesc": "ایمیج‌هایی که ID‌شان از آخرین بک‌آپ تغییر نکرده رد می‌شوند",
+    "splitSize": "تقسیم بک‌آپ‌های بزرگ (MB)",
+    "splitSizeDesc": "۰ = هرگز تقسیم نکن. فایل‌های بزرگ‌تر از این مقدار به .part001، .part002، ... تقسیم می‌شوند — مناسب فلش FAT32",
+    "secondaryDir": "پوشه‌ی بک‌آپ دوم",
+    "secondaryDirDesc": "هر بک‌آپ به مکان دوم هم کپی شود (مثلاً NAS، فلش). خالی = غیرفعال.",
+    "secondaryDirPlaceholder": "خالی بگذارید تا غیرفعال باشد",
+    "preSaveHook": "اسکریپت hook قبل از ذخیره",
+    "preSaveHookDesc": "دستور PowerShell (ویندوز) یا shell (لینوکس/مک) که قبل از ذخیره اجرا می‌شود",
+    "postSaveHook": "اسکریپت hook بعد از ذخیره",
+    "postSaveHookDesc": "دستوری که بعد از اتمام ذخیره اجرا می‌شود",
+    "exportFormat": "فرمت خروجی",
+    "exportFormatDesc": "Docker (سازگار) یا OCI (استاندارد)",
+    "cleanupMaxAge": "حداکثر سن پاک‌سازی (روز)",
+    "cleanupMaxAgeDesc": "۰ = غیرفعال. در دستور «پاک‌سازی بر اساس سن» استفاده می‌شود.",
     "export": "خروجی تنظیمات",
     "import": "ورود تنظیمات",
     "saved": "تنظیمات ذخیره شد",
@@ -150,6 +190,9 @@
       "general": "عمومی",
       "automation": "خودکارسازی",
       "backupOptions": "گزینه‌های بک‌آپ",
+      "compression": "فشرده‌سازی",
+      "storage": "ذخیره‌سازی",
+      "hooks": "Hookها",
       "security": "امنیت",
       "system": "سیستم"
     },
@@ -316,7 +359,14 @@
     "restoreFromBackup": "بازیابی از بک‌آپ",
     "showBackupInFolder": "نمایش بک‌آپ در پوشه",
     "validate": "اعتبارسنجی بک‌آپ",
-    "cancel": "لغو"
+    "cancel": "لغو",
+    "editNotes": "ویرایش یادداشت",
+    "editTags": "ویرایش تگ‌ها",
+    "favorite": "علاقه‌مندی",
+    "unfavorite": "حذف از علاقه‌مندی",
+    "save": "ذخیره",
+    "close": "بستن",
+    "refresh": "بروزرسانی"
   },
   "encryption": {
     "title": "رمز عبور رمزنگاری",
@@ -442,5 +492,210 @@
     "cleanup": "پاک‌سازی",
     "report": "گزارش",
     "portable": "بک‌آپ پرتابل"
+  },
+  "metadata": {
+    "title": "جزئیات بک‌آپ",
+    "notes": "یادداشت‌ها",
+    "notesPlaceholder": "یادداشتی درباره‌ی این بک‌آپ بنویسید...",
+    "tags": "تگ‌ها",
+    "tagsPlaceholder": "مثلاً prod، before-upgrade",
+    "tagsHint": "با کاما جدا کنید. برای جستجو و فیلتر استفاده می‌شود.",
+    "favorite": "علامت‌گذاری به‌عنوان علاقه‌مندی",
+    "favoriteDesc": "علاقه‌مندی‌ها هرگز با rotation یا پاک‌سازی حذف نمی‌شوند",
+    "save": "ذخیره‌ی جزئیات",
+    "saved": "جزئیات ذخیره شد",
+    "edit": "ویرایش جزئیات",
+    "notesBadge": "📝",
+    "tagsBadge": "🏷",
+    "favoriteBadge": "★"
+  },
+  "compareTwo": {
+    "title": "مقایسه‌ی دو بک‌آپ",
+    "open": "مقایسه‌ی دو بک‌آپ",
+    "pickFile1": "انتخاب فایل بک‌آپ اول",
+    "pickFile2": "انتخاب فایل بک‌آپ دوم",
+    "select": "انتخاب",
+    "sameImage": "✓ شناسه‌ی ایمیج یکسان",
+    "differentImage": "⚠ شناسه‌ی ایمیج متفاوت",
+    "sameTags": "✓ تگ‌ها یکسان",
+    "differentTags": "⚠ تگ‌ها متفاوت",
+    "sizeDiff": "تفاوت حجم: {{size}} MB",
+    "tagsOnlyIn1": "تگ‌ها فقط در اولی",
+    "tagsOnlyIn2": "تگ‌ها فقط در دومی",
+    "tagsInBoth": "تگ‌ها در هر دو",
+    "imageCount1": "ایمیج‌ها در اولی: {{count}}",
+    "imageCount2": "ایمیج‌ها در دومی: {{count}}",
+    "notes1": "یادداشت‌ها (اولی)",
+    "notes2": "یادداشت‌ها (دومی)",
+    "close": "بستن",
+    "noNotes": "—",
+    "noVolume": "امکان مقایسه‌ی بک‌آپ‌های والیوم وجود ندارد. فقط بک‌آپ‌های ایمیج انتخاب کنید."
+  },
+  "validateAll": {
+    "title": "اعتبارسنجی همه‌ی بک‌آپ‌ها",
+    "open": "اعتبارسنجی همه",
+    "running": "در حال اعتبارسنجی... {{current}} / {{total}}",
+    "done": "پایان: {{healthy}} سالم، {{corrupted}} خراب، {{unvalidated}} اعتبارسنجی‌نشده",
+    "healthy": "سالم",
+    "corrupted": "خراب",
+    "unvalidated": "اعتبارسنجی‌نشده",
+    "encrypted": "رمزگذاری‌شده",
+    "noManifest": "بدون manifest",
+    "close": "بستن",
+    "refresh": "بروزرسانی",
+    "volume": "والیوم"
+  },
+  "health": {
+    "title": "گزارش سلامت",
+    "open": "گزارش سلامت",
+    "totalBackups": "کل بک‌آپ‌ها",
+    "healthy": "سالم",
+    "corrupted": "خراب",
+    "unvalidated": "اعتبارسنجی‌نشده",
+    "withoutManifest": "بدون manifest",
+    "encrypted": "رمزگذاری‌شده",
+    "totalSize": "حجم کل",
+    "oldestBackup": "قدیمی‌ترین بک‌آپ",
+    "days": "{{count}} روز",
+    "noBackupImages": "ایمیج‌های بدون بک‌آپ",
+    "staleBackups": "بک‌آپ‌های کهنه",
+    "noBackupImagesEmpty": "✓ همه‌ی ایمیج‌ها بک‌آپ دارند",
+    "staleBackupsEmpty": "✓ هیچ بک‌آپ کهنه‌ای وجود ندارد",
+    "details": "جزئیات",
+    "file": "فایل",
+    "status": "وضعیت",
+    "message": "پیام",
+    "refresh": "بروزرسانی",
+    "close": "بستن",
+    "revalidate": "اعتبارسنجی مجدد همه",
+    "volumeBackups": "بک‌آپ‌های والیوم"
+  },
+  "restoreAsNewTag": {
+    "title": "بازیابی با تگ جدید",
+    "open": "بازیابی با تگ جدید...",
+    "prompt": "نام تگ جدید را وارد کنید (مثلاً 'rollback-2026-12-15'):",
+    "preserveOriginal": "حفظ ایمیج‌های اصلی",
+    "preserveOriginalDesc": "اگر ایمیج از قبل لوکال موجود است، آن را نگه دار (موقتاً تغییرنام) و بک‌آپ را با تگ جدید بازیابی کن",
+    "restored": "با تگ جدید بازیابی شد: {{tag}}",
+    "failed": "بازیابی شکست خورد: {{error}}",
+    "noTags": "نمی‌توان تگ‌های ایمیج را از بک‌آپ خواند",
+    "tagCreated": "{{count}} ایمیج با تگ {{tag}} علامت‌گذاری شد",
+    "notVolume": "امکان بازیابی بک‌آپ والیوم با تگ جدید وجود ندارد. از تب والیوم‌ها استفاده کنید."
+  },
+  "importAnywhere": {
+    "title": "ورود بک‌آپ‌ها",
+    "open": "ورود از هر مکان",
+    "pickFiles": "فایل‌ها یا پوشه را برای ورود انتخاب کنید",
+    "pickFolder": "انتخاب پوشه",
+    "pickFile": "انتخاب فایل",
+    "imported": "{{count}} فایل وارد شد",
+    "skipped": "{{count}} رد شد (از قبل موجود است)",
+    "failed": "{{count}} شکست خورد",
+    "done": "ورود انجام شد: {{imported}} وارد، {{skipped}} رد، {{failed}} شکست",
+    "close": "بستن",
+    "hint": "فایل‌های .tar، .tar.gz، .tar.zst، یا .enc را از هر مکانی به پوشه‌ی بک‌آپ کپی کنید. Manifest به‌طور خودکار به‌روزرسانی می‌شود."
+  },
+  "sizeHistory": {
+    "title": "تاریخچه‌ی حجم بک‌آپ",
+    "open": "تاریخچه‌ی حجم",
+    "date": "تاریخ",
+    "size": "حجم کل (MB)",
+    "count": "بک‌آپ‌ها",
+    "empty": "هنوز داده‌ی کافی وجود ندارد",
+    "emptyHint": "تاریخچه‌ی حجم بعد از چند بک‌آپ نمایش داده می‌شود",
+    "total": "جمع فعلی: {{size}} MB ({{count}} بک‌آپ)",
+    "close": "بستن",
+    "growth": "رشد: {{percent}}٪",
+    "trend": "روند"
+  },
+  "deepSearch": {
+    "title": "جستجو در بک‌آپ‌ها",
+    "open": "جستجوی عمیق",
+    "placeholder": "جستجو در یادداشت‌ها، تگ‌ها، نام ایمیج‌ها، نام فایل‌ها...",
+    "search": "جستجو",
+    "noResults": "مطابقتی یافت نشد",
+    "results": "{{count}} مطابقت",
+    "matchInNotes": "یادداشت‌ها",
+    "matchInTags": "تگ‌ها",
+    "matchInFilename": "نام فایل",
+    "matchInImages": "نام ایمیج‌ها",
+    "openFile": "نمایش در پوشه",
+    "load": "بارگذاری",
+    "close": "بستن",
+    "searching": "در حال جستجو..."
+  },
+  "cleanupAge": {
+    "title": "پاک‌سازی بر اساس سن",
+    "open": "پاک‌سازی بک‌آپ‌های قدیمی",
+    "prompt": "بک‌آپ‌های قدیمی‌تر از چند روز حذف شوند؟",
+    "confirm": "همه‌ی بک‌آپ‌های غیرعلاقه‌مندی قدیمی‌تر از {{days}} روز حذف شوند؟\n\nعلاقه‌مندی‌ها همیشه نگه داشته می‌شوند.",
+    "done": "{{deleted}} فایل حذف شد، {{freed}} MB آزاد شد، {{kept}} نگه داشته شد",
+    "empty": "بک‌آپی قدیمی‌تر از {{days}} روز وجود ندارد",
+    "close": "بستن"
+  },
+  "compression": {
+    "algorithm": "الگوریتم",
+    "gzip": "Gzip (سازگار)",
+    "zstd": "Zstd (سریع‌تر، بهتر)",
+    "level": "سطح",
+    "levelFast": "سریع",
+    "levelNormal": "معمولی",
+    "levelBest": "بهترین",
+    "none": "بدون فشرده‌سازی"
+  },
+  "split": {
+    "badge": "تقسیم‌شده",
+    "parts": "{{count}} قسمت",
+    "partMissing": "قسمت گم‌شده: {{part}}",
+    "joining": "در حال پیوند {{count}} قسمت...",
+    "joined": "{{count}} قسمت پیوند شد"
+  },
+  "hooks": {
+    "pre": "قبل از ذخیره",
+    "post": "بعد از ذخیره",
+    "running": "اجرای hook {{phase}}...",
+    "success": "Hook تمام شد: {{phase}}",
+    "failed": "Hook شکست خورد: {{error}}"
+  },
+  "secondary": {
+    "badge": "در ۲ مکان بک‌آپ شده",
+    "copied": "به پوشه‌ی دوم کپی شد",
+    "failed": "کپی به پوشه‌ی دوم شکست خورد: {{error}}"
+  },
+  "format": {
+    "docker": "آرشیو Docker",
+    "oci": "آرشیو OCI",
+    "badgeDocker": "Docker",
+    "badgeOci": "OCI"
+  },
+  "filter": {
+    "title": "فیلتر",
+    "all": "همه",
+    "encrypted": "رمزگذاری‌شده",
+    "unencrypted": "رمزگذاری‌نشده",
+    "favorites": "علاقه‌مندی‌ها",
+    "split": "تقسیم‌شده",
+    "withNotes": "با یادداشت",
+    "withTags": "با تگ",
+    "large": "بزرگ (بیش از ۵۰۰ MB)",
+    "old": "قدیمی (بیش از ۳۰ روز)",
+    "recent": "اخیر (کمتر از ۷ روز)",
+    "unvalidated": "هرگز اعتبارسنجی نشده",
+    "corrupted": "خراب",
+    "clear": "پاک کردن فیلتر",
+    "active": "{{count}} فیلتر فعال"
+  },
+  "docker": {
+    "running": "داکر در حال اجرا است",
+    "notRunning": "داکر در حال اجرا نیست",
+    "offlineBanner": "داکر در حال اجرا نیست. برخی امکانات در دسترس نیستند.",
+    "reconnected": "داکر دوباره آنلاین شد",
+    "stopped": "داکر متوقف شد — برخی امکانات کار نمی‌کنند"
+  },
+  "backupKind": {
+    "title": "نوع بک‌آپ",
+    "all": "همه",
+    "image": "ایمیج",
+    "volume": "والیوم"
   }
 }
