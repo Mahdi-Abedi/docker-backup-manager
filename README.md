@@ -1,5 +1,5 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/version-1.2.0-blue.svg)](https://github.com/Mahdi-Abedi/docker-backup-manager/releases)
+[![Version](https://img.shields.io/badge/version-1.3.1-blue.svg)](https://github.com/Mahdi-Abedi/docker-backup-manager/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](https://github.com/Mahdi-Abedi/docker-backup-manager/releases)
 
 # 🐳 Docker Backup Manager
@@ -24,62 +24,78 @@ Full documentation is available at *
 
 **Backup Management**
 
-- Save all or selected Docker images to `.tar` or `.tar.gz`
+- Save all or selected Docker images to `.tar`, `.tar.gz`, or `.tar.zst`
 - Incremental save (skips already-saved images)
+- Smart backup (skips images whose ID hasn't changed)
 - SHA256 checksums for integrity verification
 - AES-256-GCM encryption (optional, per session)
-- Automatic rotation (keep last N backups)
+- Automatic rotation (keep last N backups, favorites never deleted)
 - Versioned filenames (`nginx_latest_2026-12-14.tar`)
+- Split large backups into parts (for FAT32 USB drives)
+- Dual-location backup (copy to secondary folder / NAS)
 - Real backup validation (blob-by-blob verification)
 - Snapshots — preserve entire backup state at a point in time
-
-**Smart Loading**
-
-- Skip existing images by tag or ID
-- Force load option
-- Load preview (dry-run)
-- Checksum verification
-- Drag & drop `.tar` files onto window
-- Cancel button for long operations
+- Pre/post save hooks (run custom scripts)
 
 **Volume Management**
-
 - List volumes with driver, size, mountpoint
 - Create and delete volumes
 - Backup compressed (`.tar.gz`) or uncompressed (`.tar`)
 - Restore with container-safety detection
-- Auto-stop containers before restore (optional)
+- Volume backups are visually distinguished from image backups (💽 badge)
+
+**Load & Restore**
+
+- Smart load (skip existing images by tag or ID)
+- Force load option
+- Load preview (dry-run before executing)
+- Restore as new tag (rollback without losing current images)
+- Checksum verification on load
+- Drag & drop `.tar` files onto window
+- Cancel button for long operations
+
+**Insights & Diagnostics**
+
+- Dashboard (image/backup stats, health, disk usage)
+- Health report (healthy / corrupted / unvalidated / volume counts)
+- Validate all backups (batch verification)
+- Compare two backups (side-by-side diff)
+- Compare with another system's manifest
+- Size history chart (growth over time)
+- Disk usage viewer (`docker system df`)
+- Deep search (in notes, tags, image names, filenames)
+- Cleanup suggestions (dangling, unbacked, old)
+- Cleanup by age (delete backups older than N days)
+- Report generator — HTML or Markdown export
 
 **Automation & Productivity**
 
-- Scheduled auto-backup (battery-aware smart scheduling)
+- Automatic scheduled backups (battery-aware smart scheduling)
 - Auto-backup after pull
 - File watcher (notify when new `.tar` files appear)
 - Backup profiles (save/apply image selections)
 - Command palette (`Ctrl+K`)
 - Desktop notifications
-- System tray with quick actions (Save All, Load Latest, Dashboard)
+- System tray with quick actions
 - Timeline view — backup history by date
-- Cleanup suggestions — smart disk recommendations
-- Report generator — HTML or Markdown export
 - Portable backup — one folder, everything inside, USB-friendly
-
-**Insights & Diagnostics**
-
-- Dashboard (image/backup stats, health, disk usage)
-- Disk usage viewer (`docker system df`)
-- Persistent activity logs with search
-- Compare with another system's manifest
-- Battery indicator in status bar
+- Import from anywhere (files or folders)
+- Backup notes, tags, and favorites (for organization)
+- Advanced filter (10+ filter types including backup kind)
 
 **Settings & Portability**
-
 - Settings as dedicated tab with unsaved change tracking
-- Toggle switches for all boolean settings
+- Compression algorithm selection (gzip / zstd) with levels
 - Export/import settings
 - Export/import manifest
 - Multi-language UI: **English**, **فارسی** (RTL), **中文**
 - Config-driven language system (easy to add new languages)
+
+**Docker Awareness**
+
+- Auto-checks Docker every 15 seconds
+- Offline banner when Docker stops (auto-refreshes when back)
+- Docker context warning banner
 
 ## 📋 Requirements
 
@@ -92,7 +108,7 @@ Download the latest release from the [Releases page](https://github.com/Mahdi-Ab
 
 ### Windows
 ```powershell
-Download and run "Docker Backup Manager_1.2.0_x64-setup.exe" (NSIS installer)
+Download and run "Docker Backup Manager_1.3.1_x64-setup.exe" (NSIS installer)
 ```
 
 ### macOS
@@ -103,18 +119,18 @@ Download the .dmg file and drag to Applications
 ### Linux
 ```bash
 # AppImage
-chmod +x "Docker Backup Manager_1.2.0_amd64.AppImage"
-./"Docker Backup Manager_1.2.0_amd64.AppImage"
+chmod +x "Docker Backup Manager_1.3.1_amd64.AppImage"
+./"Docker Backup Manager_1.3.1_amd64.AppImage"
 
 # or install the .deb / .rpm
-sudo dpkg -i docker-backup-manager_1.2.0_amd64.deb
+sudo dpkg -i docker-backup-manager_1.3.1_amd64.deb
 ```
 
 ## 📖 Usage
 
-1. Launch the app (Docker must be running)
+1. Launch the app (Docker Desktop must be running — the app checks automatically)
 2. **Images tab** — See all local images, save/load backups
-3. **Backups tab** — Manage saved `.tar`/`.tar.gz` files
+3. **Backups tab** — Manage saved `.tar`/`.tar.gz`/`.tar.zst` files
 4. **Volumes tab** — Manage Docker volumes with backup/restore
 5. **Timeline tab** — Browse backup history by date
 6. **Settings tab** — Configure paths, auto-backup, encryption, preferences
@@ -155,7 +171,7 @@ npm run docs:dev
 
 - **Tauri 2** — Cross-platform desktop framework
 - **React + TypeScript** — Frontend
-- **Rust** — Backend (with `aes-gcm`, `sha2`, `notify`, `chrono`)
+- **Rust** — Backend (with `aes-gcm`, `sha2`, `notify`, `chrono`, `zstd`)
 - **Lucide** — Icons
 - **i18next** — Internationalization
 - **VitePress** — Documentation
@@ -181,6 +197,7 @@ The only requirement is to include the original copyright notice and license tex
 - [VitePress](https://vitepress.dev/) — Documentation (MIT)
 - [aes-gcm](https://crates.io/crates/aes-gcm) — Encryption (MIT/Apache 2.0)
 - [notify](https://crates.io/crates/notify) — File watcher (CC0-1.0)
+- [zstd](https://crates.io/crates/zstd) — Compression (MIT/Apache 2.0)
 
 ---
 
@@ -206,62 +223,77 @@ The only requirement is to include the original copyright notice and license tex
 
 **مدیریت بک‌آپ**
 
-- ذخیره‌ی همه یا ایمیج‌های انتخاب‌شده به `.tar` یا `.tar.gz`
+- ذخیره‌ی همه یا ایمیج‌های انتخاب‌شده به `.tar`، `.tar.gz` یا `.tar.zst`
 - ذخیره‌ی افزایشی (رد کردن ایمیج‌های ذخیره‌شده)
+- بک‌آپ هوشمند (رد کردن ایمیج‌هایی که ID آن‌ها از آخرین بک‌آپ تغییر نکرده)
 - SHA256 checksum برای بررسی صحت
 - رمزنگاری AES-256-GCM (اختیاری، در هر جلسه)
-- چرخش خودکار (نگه‌داشتن N بک‌آپ آخر)
+- چرخش خودکار (نگه‌داشتن N بک‌آپ آخر؛ favorites هرگز حذف نمی‌شوند)
 - نام‌گذاری نسخه‌دار (`nginx_latest_2026-12-14.tar`)
+- تقسیم بک‌آپ‌های بزرگ (برای فلش FAT32)
+- بک‌آپ در دو مکان (کپی به پوشه‌ی دوم / NAS)
 - اعتبارسنجی واقعی بک‌آپ (بررسی لایه‌به‌لایه)
 - اسنپ‌شات — حفظ کل وضعیت بک‌آپ در یک لحظه
-
-**بارگذاری هوشمند**
-
-- رد کردن ایمیج‌های موجود بر اساس تگ یا ID
-- گزینه‌ی بارگذاری اجباری
-- پیش‌نمایش بارگذاری (dry-run)
-- بررسی checksum
-- Drag & Drop فایل‌های `.tar` روی پنجره
-- دکمه‌ی لغو برای عملیات طولانی
+- Hook قبل/بعد از ذخیره (اجرای اسکریپت سفارشی)
 
 **مدیریت والیوم‌ها**
-
 - لیست والیوم‌ها با درایور، حجم، مسیر نصب
 - ساخت و حذف والیوم
 - بک‌آپ فشرده (`.tar.gz`) یا غیرفشرده (`.tar`)
 - بازیابی با تشخیص ایمنی کانتینر
-- توقف خودکار کانتینرها قبل از بازیابی (اختیاری)
+- بک‌آپ والیوم به‌وضوح از بک‌آپ ایمیج تفکیک شده (بج 💽)
+
+**بارگذاری و بازیابی**
+
+- بارگذاری هوشمند (رد کردن ایمیج‌های موجود بر اساس تگ یا ID)
+- گزینه‌ی بارگذاری اجباری
+- پیش‌نمایش بارگذاری (dry-run)
+- بازیابی با تگ جدید (rollback بدون از دست دادن ایمیج فعلی)
+- بررسی checksum هنگام بارگذاری
+- Drag & Drop فایل‌های `.tar` روی پنجره
+- دکمه‌ی لغو برای عملیات طولانی
+
+**بینش و عیب‌یابی**
+
+- داشبورد (آمار ایمیج/بک‌آپ، سلامت، مصرف دیسک)
+- گزارش سلامت (تعداد سالم / خراب / اعتبارسنجی‌نشده / والیوم)
+- اعتبارسنجی همه‌ی بک‌آپ‌ها (batch)
+- مقایسه‌ی دو بک‌آپ (side-by-side)
+- مقایسه با manifest سیستم دیگر
+- نمودار تاریخچه‌ی حجم (رشد در طول زمان)
+- نمایش مصرف دیسک (`docker system df`)
+- جستجوی عمیق (در یادداشت‌ها، تگ‌ها، نام ایمیج‌ها، نام فایل‌ها)
+- پیشنهادهای پاک‌سازی (بی‌تگ، بدون بک‌آپ، قدیمی)
+- پاک‌سازی بر اساس سن (حذف بک‌آپ‌های قدیمی‌تر از N روز)
+- گزارش‌ساز — خروجی HTML یا Markdown
 
 **خودکارسازی و بهره‌وری**
-
 - بک‌آپ خودکار زمان‌بندی‌شده (زمان‌بندی هوشمند با باتری)
 - بک‌آپ خودکار بعد از pull
 - پایش پوشه (اعلان هنگام ظاهر شدن فایل‌های `.tar` جدید)
 - پروفایل‌های بک‌آپ (ذخیره/اعمال انتخاب ایمیج‌ها)
 - Command palette (`Ctrl+K`)
 - اعلان‌های دسکتاپ
-- System tray با اقدامات سریع (Save All، Load Latest، Dashboard)
+- System tray با اقدامات سریع
 - نمایش تایم‌لاین — تاریخچه‌ی بک‌آپ بر اساس تاریخ
-- پیشنهادهای پاک‌سازی — توصیه‌های هوشمند دیسک
-- گزارش‌ساز — خروجی HTML یا Markdown
 - بک‌آپ پرتابل — یک پوشه، همه‌چیز داخل، مناسب فلش
-
-**بینش و عیب‌یابی**
-
-- داشبورد (آمار ایمیج/بک‌آپ، سلامت، مصرف دیسک)
-- نمایش مصرف دیسک (`docker system df`)
-- لاگ‌های پایدار فعالیت با جستجو
-- مقایسه با manifest سیستم دیگر
-- نشانگر باتری در نوار وضعیت
+- ورود از هر مکان (فایل‌ها یا پوشه‌ها)
+- یادداشت، تگ، و علاقه‌مندی برای هر بک‌آپ
+- فیلتر پیشرفته (۱۰+ نوع فیلتر شامل نوع بک‌آپ)
 
 **تنظیمات و قابل‌حمل بودن**
-
 - تنظیمات به‌عنوان تب جدا با ردیابی تغییرات ذخیره‌نشده
-- Toggle switch برای تمام تنظیمات بولی
+- انتخاب الگوریتم فشرده‌سازی (gzip / zstd) با سطح
 - خروجی/ورودی تنظیمات
 - خروجی/ورودی manifest
 - رابط چندزبانه: **English**، **فارسی** (RTL)، **中文**
 - سیستم زبان مبتنی بر config (افزودن زبان جدید آسان)
+
+**آگاهی از وضعیت Docker**
+
+- بررسی خودکار Docker هر ۱۵ ثانیه
+- بنر آفلاین هنگام توقف Docker (بازگشت خودکار هنگام راه‌اندازی مجدد)
+- بنر هشدار Docker context
 
 ## 📋 پیش‌نیازها
 
@@ -274,7 +306,7 @@ The only requirement is to include the original copyright notice and license tex
 
 ### ویندوز
 ```powershell
-فایل "Docker Backup Manager_1.2.0_x64-setup.exe" را دانلود و اجرا کنید (نصب‌کننده‌ی NSIS)
+فایل "Docker Backup Manager_1.3.1_x64-setup.exe" را دانلود و اجرا کنید (نصب‌کننده‌ی NSIS)
 ```
 
 ### مک
@@ -285,18 +317,18 @@ The only requirement is to include the original copyright notice and license tex
 ### لینوکس
 ```bash
 # AppImage
-chmod +x "Docker Backup Manager_1.2.0_amd64.AppImage"
-./"Docker Backup Manager_1.2.0_amd64.AppImage"
+chmod +x "Docker Backup Manager_1.3.1_amd64.AppImage"
+./"Docker Backup Manager_1.3.1_amd64.AppImage"
 
 # یا نصب .deb / .rpm
-sudo dpkg -i docker-backup-manager_1.2.0_amd64.deb
+sudo dpkg -i docker-backup-manager_1.3.1_amd64.deb
 ```
 
 ## 📖 استفاده
 
-1. برنامه را اجرا کنید (داکر باید در حال اجرا باشد)
+1. برنامه را اجرا کنید (Docker Desktop باید در حال اجرا باشد — برنامه به‌طور خودکار چک می‌کند)
 2. **تب Images** — مشاهده‌ی همه‌ی ایمیج‌های لوکال، ذخیره/بارگذاری بک‌آپ
-3. **تب Backups** — مدیریت فایل‌های `.tar`/`.tar.gz` ذخیره‌شده
+3. **تب Backups** — مدیریت فایل‌های `.tar`/`.tar.gz`/`.tar.zst` ذخیره‌شده
 4. **تب Volumes** — مدیریت والیوم‌های داکر با بک‌آپ/بازیابی
 5. **تب Timeline** — مرور تاریخچه‌ی بک‌آپ بر اساس تاریخ
 6. **تب Settings** — تنظیم مسیرها، بک‌آپ خودکار، رمزنگاری، ترجیحات
@@ -337,7 +369,7 @@ npm run docs:dev
 
 - **Tauri 2** — فریم‌ورک دسکتاپ cross-platform
 - **React + TypeScript** — فرانت‌اند
-- **Rust** — بک‌اند (با `aes-gcm`، `sha2`، `notify`، `chrono`)
+- **Rust** — بک‌اند (با `aes-gcm`، `sha2`، `notify`، `chrono`، `zstd`)
 - **Lucide** — آیکون‌ها
 - **i18next** — چندزبانه‌سازی
 - **VitePress** — مستندات
@@ -363,3 +395,4 @@ npm run docs:dev
 - [VitePress](https://vitepress.dev/) — مستندات (MIT)
 - [aes-gcm](https://crates.io/crates/aes-gcm) — رمزنگاری (MIT/Apache 2.0)
 - [notify](https://crates.io/crates/notify) — پایش فایل (CC0-1.0)
+- [zstd](https://crates.io/crates/zstd) — فشرده‌سازی (MIT/Apache 2.0)

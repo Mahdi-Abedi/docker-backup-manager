@@ -1,18 +1,30 @@
-
 # Troubleshooting
 
 Common issues and how to fix them.
 
 ## Docker is not running
 
-**Error:** `Docker is not running. Please start Docker Desktop...`
+**Symptom:** Red offline banner at the top of the app; some features unavailable
 
-**Cause:** Docker Desktop (or the Docker daemon on Linux) isn't running.
+**Behavior since v1.3.1:** The app **auto-checks Docker every 15 seconds**. When Docker stops:
+
+- A red banner appears: "Docker is not running. Some features are unavailable."
+- A toast notification shows "Docker stopped"
+- Features that need Docker (list images, save, load, volumes) are disabled
+
+When Docker starts again:
+
+- The banner disappears automatically
+- A green toast shows "Docker is back online"
+- Data refreshes automatically
 
 **Fix:**
 1. Start Docker Desktop
 2. Wait for the whale icon in the system tray to stop animating
-3. Click **Refresh** in the app
+3. The app will auto-detect within 15 seconds (no manual refresh needed)
+
+**Note:** In v1.3.0 and earlier, there was a manual Refresh button in the header. It was removed in v1.3.1 because the
+app now auto-detects Docker state.
 
 On Linux: `sudo systemctl start docker`
 
@@ -40,6 +52,21 @@ sudo usermod -aG docker $USER
 ```
 
 **Fix (Windows/macOS):** Run Docker Desktop as Administrator for the first launch.
+
+## Volume backup shows "corrupted" in Health Report
+
+**Behavior in v1.3.0:** Volume backups were mistakenly reported as corrupted because they don't have a Docker image
+manifest inside.
+
+**Fixed in v1.3.1:** Volume backups are now:
+
+- Registered in manifest with `kind: "volume"`
+- Shown with separate **Volume backups** card in Health Report
+- Skipped by validation (icon 💽 instead of ✗)
+- Filterable (Filter → Backup kind → Volume)
+
+**If you upgraded from v1.3.0:** Existing volume backups are auto-detected by filename prefix (`volume_`) — no migration
+needed.
 
 ## Volume backup failed
 
@@ -87,13 +114,27 @@ docker rm <container_id>
 
 **Error:** `✗ Invalid backup: N of M layer files are missing from tar`
 
-**Cause:** The tar file is corrupt — some layer blobs referenced in `manifest.json` are missing. This can happen if
-`docker save` was interrupted (e.g. disk full, killed process).
+**Cause:** The tar file is corrupt — some layer blobs referenced in `manifest.json` are missing.
+
+**Note:** Volume backups are skipped by validation (they have no image manifest). You'll see 💽 icon instead.
 
 **Fix:** Re-save the image. Use **Save All** or right-click the image → **Save this image**.
 
-The validation uses **blob-by-blob verification**, not just checksum. Checksums only detect changes to a file — they
-can't tell if a backup is *actually loadable*.
+## Compare Two says "Cannot compare volume backups"
+
+**Behavior:** When you try to compare a volume backup with another file, the app rejects it with a clear message.
+
+**Why:** Volume backups don't have Docker image tags or layers, so there's nothing to compare.
+
+**Fix:** Select only image backups for comparison. Use the Volumes tab for volume operations.
+
+## Restore as New Tag is missing for volume backups
+
+**Behavior:** Right-clicking a volume backup shows fewer options — no "Restore as New Tag".
+
+**Why:** Volume backups don't have image tags to rename.
+
+**Fix:** Use the Volumes tab → 📥 Restore for volume backups.
 
 ## Wrong password for encrypted backup
 
@@ -102,7 +143,6 @@ can't tell if a backup is *actually loadable*.
 **Cause:** The password entered for this session doesn't match the one used to encrypt the file.
 
 **Fix:**
-
 1. Go to **Settings → Security**
 2. Click **Set/Change password**
 3. Enter the correct password
@@ -124,42 +164,32 @@ can't tell if a backup is *actually loadable*.
 
 **Why:** The current image finishes saving/loading first. The cancel request takes effect on the *next* image.
 
-**This is intentional** — stopping `docker save` mid-stream would produce a corrupt partial file. Better to finish the
-current one cleanly.
+**This is intentional** — stopping `docker save` mid-stream would produce a corrupt partial file.
 
 ## File watcher not detecting new files
 
 **Expected:** A blue banner appears when a new `.tar` file is copied to the backup folder.
 
-**Cause:** **Settings → Watch backup folder** is off, OR the file was already present when the app started (watcher only
-detects *new* changes).
+**Cause:** **Settings → Watch backup folder** is off, OR the file was already present when the app started.
 
 **Fix:**
-
 1. Enable **Settings → Watch backup folder**
 2. Copy a new `.tar` file to the backup folder
 3. Banner should appear within 1-2 seconds
-
-**Note:** Watcher runs only when the app is running. Files copied while the app is closed are detected on next **Refresh
-**.
 
 ## Smart scheduling not pausing on low battery
 
 **Expected:** Auto-backup pauses when battery is below threshold.
 
 **Cause:**
-
 - **Settings → Smart scheduling** is off, OR
 - Battery is above **Minimum battery (%)**, OR
-- Battery is charging (charging = always allowed)
+- Battery is charging
 
 **Fix:**
-
 1. Verify **Settings → Smart scheduling** is on
 2. Check **Minimum battery (%)** value (default: 20)
-3. Check battery status in the status bar at the bottom
-
-**On desktop (no battery):** Smart scheduling is ignored — auto-backup runs normally.
+3. Check battery status in the status bar
 
 ## Compose file has no images
 
@@ -187,7 +217,7 @@ sudo apt install libwebkit2gtk-4.1-0
 
 ## Where are logs?
 
-- **In the app:** Click the **Activity** bar at the bottom to expand the log drawer. Use the search box to filter.
+- **In the app:** Click the **Activity** bar at the bottom. Use the search box to filter.
 - **On disk:**
     - Windows: `%APPDATA%\com.dockerbackup.manager\logs\`
     - macOS / Linux: `~/.config/com.dockerbackup.manager/logs/`
@@ -197,17 +227,16 @@ Logs are rotated daily (one file per day).
 ## Where is the manifest?
 
 - In your backup folder: `.manifest.json`
-- Contains metadata for every backup: image name, ID, size, checksum, date, encrypted flag
+- Contains metadata for every backup: image name, ID, size, checksum, date, notes, tags, kind, compression
 - If deleted, it's regenerated on the next Save All (existing backups lose metadata but still work)
 
 ## Where are encryption passwords stored?
 
-**They are NOT stored anywhere.** This is by design for security:
+**They are NOT stored anywhere.** By design:
 
-- The password is only held in memory for the current session
+- Password only held in memory for the current session
 - Closing the app clears it
 - You must re-enter it on next launch
-- No plaintext file, no OS keychain integration (yet)
 
 ## Still stuck?
 
