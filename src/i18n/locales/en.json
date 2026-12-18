@@ -697,5 +697,9 @@
     "all": "All",
     "image": "Image",
     "volume": "Volume"
+  },
+  "menu": {
+    "analysis": "Analysis",
+    "tools": "Tools"
   }
 }

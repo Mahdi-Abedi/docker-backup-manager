@@ -697,5 +697,9 @@
     "all": "全部",
     "image": "镜像",
     "volume": "卷"
+  },
+  "menu": {
+    "analysis": "分析",
+    "tools": "工具"
   }
 }

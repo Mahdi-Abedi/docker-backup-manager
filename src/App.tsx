@@ -1973,9 +1973,10 @@ function App() {
     };
 
     // ==================== NEW v1.3.0: HEALTH REPORT ====================
-    const openHealthReport = async () => {
-        await loadHealthReport();
+    const openHealthReport = () => {
+        setHealthReport(null); // Clear previous data → show "loading" state
         setShowHealthReport(true);
+        loadHealthReport();     // Fire and forget — modal will update when ready
     };
 
     // ==================== NEW v1.3.0: RESTORE AS NEW TAG ====================
@@ -2672,8 +2673,7 @@ function App() {
                             <MoreVertical size={16}/>
                         </button>
                         {showMainMenu && (
-                            <div className="dropdown-menu" onClick={(e) => e.stopPropagation()}>
-                                {/* v1.2 items */}
+                            <div className="dropdown-menu more-menu" onClick={(e) => e.stopPropagation()}>
                                 <button className="dropdown-item" onClick={() => {
                                     setShowMainMenu(false);
                                     openDashboard();
@@ -2686,33 +2686,8 @@ function App() {
                                 }}>
                                     <HardDrive size={14}/> <span>{t("diskUsage.open")}</span>
                                 </button>
-                                <div className="dropdown-sep"/>
-                                <button className="dropdown-item" onClick={() => {
-                                    setShowMainMenu(false);
-                                    openSnapshots();
-                                }}>
-                                    <Camera size={14}/> <span>{t("snapshots.open")}</span>
-                                </button>
-                                <button className="dropdown-item" onClick={() => {
-                                    setShowMainMenu(false);
-                                    openCleanup();
-                                }}>
-                                    <Sparkles size={14}/> <span>{t("cleanup.open")}</span>
-                                </button>
-                                <button className="dropdown-item" onClick={() => {
-                                    setShowMainMenu(false);
-                                    setShowReportModal(true);
-                                }}>
-                                    <FileSpreadsheet size={14}/> <span>{t("report.open")}</span>
-                                </button>
-                                <button className="dropdown-item" onClick={() => {
-                                    setShowMainMenu(false);
-                                    setShowPortableModal(true);
-                                }}>
-                                    <Usb size={14}/> <span>{t("portable.open")}</span>
-                                </button>
-                                {/* v1.3.0 new items */}
-                                <div className="dropdown-sep"/>
+
+                                <div className="dropdown-category">{t("menu.analysis")}</div>
                                 <button className="dropdown-item" onClick={() => {
                                     setShowMainMenu(false);
                                     openHealthReport();
@@ -2733,12 +2708,6 @@ function App() {
                                 </button>
                                 <button className="dropdown-item" onClick={() => {
                                     setShowMainMenu(false);
-                                    openImportAnywhere();
-                                }}>
-                                    <FilePlus size={14}/> <span>{t("importAnywhere.open")}</span>
-                                </button>
-                                <button className="dropdown-item" onClick={() => {
-                                    setShowMainMenu(false);
                                     openSizeHistory();
                                 }}>
                                     <BarChart3 size={14}/> <span>{t("sizeHistory.open")}</span>
@@ -2749,12 +2718,45 @@ function App() {
                                 }}>
                                     <Search size={14}/> <span>{t("deepSearch.open")}</span>
                                 </button>
+
+                                <div className="dropdown-category">{t("menu.tools")}</div>
+                                <button className="dropdown-item" onClick={() => {
+                                    setShowMainMenu(false);
+                                    openSnapshots();
+                                }}>
+                                    <Camera size={14}/> <span>{t("snapshots.open")}</span>
+                                </button>
+                                <button className="dropdown-item" onClick={() => {
+                                    setShowMainMenu(false);
+                                    openCleanup();
+                                }}>
+                                    <Sparkles size={14}/> <span>{t("cleanup.open")}</span>
+                                </button>
                                 <button className="dropdown-item" onClick={() => {
                                     setShowMainMenu(false);
                                     openCleanupAge();
                                 }}>
                                     <Trash2 size={14}/> <span>{t("cleanupAge.open")}</span>
                                 </button>
+                                <button className="dropdown-item" onClick={() => {
+                                    setShowMainMenu(false);
+                                    setShowPortableModal(true);
+                                }}>
+                                    <Usb size={14}/> <span>{t("portable.open")}</span>
+                                </button>
+                                <button className="dropdown-item" onClick={() => {
+                                    setShowMainMenu(false);
+                                    openImportAnywhere();
+                                }}>
+                                    <FilePlus size={14}/> <span>{t("importAnywhere.open")}</span>
+                                </button>
+                                <button className="dropdown-item" onClick={() => {
+                                    setShowMainMenu(false);
+                                    setShowReportModal(true);
+                                }}>
+                                    <FileSpreadsheet size={14}/> <span>{t("report.open")}</span>
+                                </button>
+
                                 <div className="dropdown-sep"/>
                                 <button className="dropdown-item" onClick={() => {
                                     setShowMainMenu(false);
@@ -2979,9 +2981,9 @@ function App() {
                                 <Package size={14}/>
                                 <span>{t("volumes.create")}</span>
                             </button>
-                            <button className="btn btn-secondary" onClick={loadVolumes} disabled={isBusy}>
-                                <RefreshCw size={14}/>
-                                <span>Refresh</span>
+                            <button className="icon-btn" onClick={loadVolumes} disabled={isBusy}
+                                    title={t("common.refresh")} aria-label={t("common.refresh")}>
+                                <RefreshCw size={16} className={loading ? "spin" : ""}/>
                             </button>
                         </>
                     )}
@@ -4085,7 +4087,10 @@ function App() {
                             </tbody>
                         </table>
                         <div className="modal-actions">
-                            <button onClick={refreshDiskUsage}>🔄 {t("diskUsage.refresh")}</button>
+                            <button className="icon-btn" onClick={refreshDiskUsage}
+                                    title={t("diskUsage.refresh")} aria-label={t("diskUsage.refresh")}>
+                                <RefreshCw size={16}/>
+                            </button>
                             <span style={{flex: 1}}/>
                             <button onClick={() => setShowDiskUsage(false)}>{t("diskUsage.close")}</button>
                         </div>
@@ -4295,13 +4300,15 @@ function App() {
                                 </div>
                             </div>
                             <div className="modal-actions">
-                                <button onClick={async () => {
+                                <button className="icon-btn" onClick={async () => {
                                     try {
                                         setDiskUsage(await invoke<DiskUsageRow[]>("get_disk_usage"));
                                     } catch {
                                     }
                                     loadDockerContext();
-                                }}>🔄 {t("dashboard.refresh")}</button>
+                                }} title={t("dashboard.refresh")} aria-label={t("dashboard.refresh")}>
+                                    <RefreshCw size={16}/>
+                                </button>
                                 <button onClick={exportManifestFn}>📤 {t("manifest.export")}</button>
                                 <button onClick={importManifestFn}>📥 {t("manifest.import")}</button>
                                 <span style={{flex: 1}}/>
@@ -4382,7 +4389,10 @@ function App() {
                             <button className="btn-primary" onClick={createSnapshot}>
                                 <Camera size={14}/> <span>{t("snapshots.create")}</span>
                             </button>
-                            <button onClick={loadSnapshots}>🔄 {t("snapshots.refresh")}</button>
+                            <button className="icon-btn" onClick={loadSnapshots}
+                                    title={t("snapshots.refresh")} aria-label={t("snapshots.refresh")}>
+                                <RefreshCw size={16}/>
+                            </button>
                             <span style={{flex: 1}}/>
                             <button onClick={() => setShowSnapshots(false)}>{t("snapshots.close")}</button>
                         </div>
@@ -4427,7 +4437,10 @@ function App() {
                             </div>
                         )}
                         <div className="modal-actions">
-                            <button onClick={loadCleanup}>🔄 Refresh</button>
+                            <button className="icon-btn" onClick={loadCleanup}
+                                    title={t("common.refresh")} aria-label={t("common.refresh")}>
+                                <RefreshCw size={16}/>
+                            </button>
                             <span style={{flex: 1}}/>
                             <button onClick={() => setShowCleanup(false)}>{t("cleanup.close")}</button>
                         </div>
@@ -4804,7 +4817,10 @@ function App() {
                             </>
                         )}
                         <div className="modal-actions">
-                            <button onClick={loadHealthReport}>🔄 {t("health.refresh")}</button>
+                            <button className="icon-btn" onClick={loadHealthReport}
+                                    title={t("health.refresh")} aria-label={t("health.refresh")}>
+                                <RefreshCw size={16}/>
+                            </button>
                             <button onClick={openValidateAll}>✓ {t("health.revalidate")}</button>
                             <span style={{flex: 1}}/>
                             <button onClick={() => setShowHealthReport(false)}>{t("health.close")}</button>
@@ -4921,7 +4937,10 @@ function App() {
                             </>
                         )}
                         <div className="modal-actions">
-                            <button onClick={loadSizeHistory}>🔄 {t("common.refresh")}</button>
+                            <button className="icon-btn" onClick={loadSizeHistory}
+                                    title={t("common.refresh")} aria-label={t("common.refresh")}>
+                                <RefreshCw size={16}/>
+                            </button>
                             <span style={{flex: 1}}/>
                             <button onClick={() => setShowSizeHistory(false)}>{t("sizeHistory.close")}</button>
                         </div>
