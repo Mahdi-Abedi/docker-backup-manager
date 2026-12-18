@@ -26,7 +26,7 @@ export default defineConfig({
                     {text: 'Guide', link: '/getting-started'},
                     {text: 'Development', link: '/development-setup'},
                     {
-                        text: 'v1.2.0',
+                        text: 'v1.3.1',
                         items: [
                             {
                                 text: 'Changelog',
@@ -86,7 +86,7 @@ export default defineConfig({
                     {text: 'راهنما', link: '/fa/getting-started'},
                     {text: 'توسعه', link: '/fa/development-setup'},
                     {
-                        text: 'نسخه 1.2.0',
+                        text: 'نسخه 1.3.1',
                         items: [
                             {
                                 text: 'تاریخچه تغییرات',
