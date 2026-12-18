@@ -188,6 +188,7 @@ interface ComposeItem {
     name: string;
     dockerMatch: string | null;
 }
+
 interface ValidationResult {
     valid: boolean;
     message: string;
@@ -195,6 +196,7 @@ interface ValidationResult {
     blob_count_expected: number;
     blob_count_found: number;
 }
+
 interface SnapshotInfo {
     name: string;
     path: string;
@@ -295,6 +297,7 @@ interface LogEntry {
     kind: LogKind;
     text: string;
 }
+
 type Tab = "images" | "backups" | "volumes" | "timeline" | "settings";
 type BusyOp =
     "save"
@@ -3194,7 +3197,7 @@ function App() {
                                             return (
                                                 <tr key={b.path}
                                                     className={selectedBackups.has(b.path) ? "row-selected" : ""}
-                                                    onContextmenu={(e) => {
+                                                    onContextMenu={(e) => {
                                                         e.preventDefault();
                                                         e.stopPropagation();
                                                         const isVolume = b.kind === "volume";
