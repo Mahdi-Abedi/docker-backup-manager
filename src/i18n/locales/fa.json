@@ -3,6 +3,10 @@
     "title": "مدیریت بک‌آپ داکر",
     "refresh": "بروزرسانی"
   },
+  "sidebar": {
+    "collapse": "جمع کردن سایدبار",
+    "expand": "باز کردن سایدبار"
+  },
   "tabs": {
     "images": "ایمیج‌های داکر",
     "backups": "فایل‌های بک‌آپ",
@@ -36,6 +40,23 @@
   "lang": {
     "label": "زبان",
     "switchTo": "تغییر زبان ← {{next}}"
+  },
+  "menu": {
+    "analysis": "تحلیل",
+    "tools": "ابزارها"
+  },
+  "docker": {
+    "running": "داکر در حال اجرا است",
+    "notRunning": "داکر در حال اجرا نیست",
+    "offlineBanner": "داکر در حال اجرا نیست. برخی امکانات در دسترس نیستند.",
+    "reconnected": "داکر دوباره آنلاین شد",
+    "stopped": "داکر متوقف شد — برخی امکانات کار نمی‌کنند"
+  },
+  "backupKind": {
+    "title": "نوع بک‌آپ",
+    "all": "همه",
+    "image": "ایمیج",
+    "volume": "والیوم"
   },
   "table": {
     "repository": "مخزن",
@@ -194,11 +215,33 @@
       "storage": "ذخیره‌سازی",
       "hooks": "Hookها",
       "security": "امنیت",
-      "system": "سیستم"
+      "system": "سیستم",
+      "performance": "عملکرد",
+      "scheduling": "زمان‌بندی و خودکارسازی",
+      "gfsRetention": "نگهداری GFS",
+      "integrityMigration": "یکپارچگی و انتقال"
     },
     "saveChanges": "ذخیره تغییرات",
     "discard": "انصراف",
-    "unsavedChanges": "تغییرات ذخیره نشده"
+    "unsavedChanges": "تغییرات ذخیره نشده",
+    "parallelSaveCount": "تعداد ذخیره‌ی موازی",
+    "parallelSaveCountDesc": "چند ایمیج هم‌زمان ذخیره شوند (۱ = ترتیبی، ۳ = پیش‌فرض، حداکثر ۸)",
+    "resumeEnabled": "ادامه‌ی ذخیره‌های قطع‌شده",
+    "resumeEnabledDesc": "پاک کردن فایل‌های .partial از ذخیره‌های قطع‌شده",
+    "cronEnabled": "فعال‌سازی زمان‌بند cron",
+    "cronEnabledDesc": "اجرای پروفایل‌های زمان‌بندی در زمان‌های cron آن‌ها",
+    "autoValidateInterval": "فاصله‌ی اعتبارسنجی خودکار (روز)",
+    "autoValidateIntervalDesc": "۰ = غیرفعال. اعتبارسنجی خودکار همه‌ی بک‌آپ‌ها هر N روز",
+    "gfsKeepDaily": "نگه‌داشتن روزانه",
+    "gfsKeepDailyDesc": "تعداد بک‌آپ‌های روزانه‌ی هر ایمیج",
+    "gfsKeepWeekly": "نگه‌داشتن هفتگی",
+    "gfsKeepMonthly": "نگه‌داشتن ماهانه",
+    "diskWarningThreshold": "آستانه‌ی هشدار دیسک (MB)",
+    "diskWarningThresholdDesc": "استفاده‌شده توسط پیش‌بینی دیسک",
+    "integrityChain": "زنجیره‌ی یکپارچگی",
+    "integrityChainDesc": "ذخیره‌ی prev_hash در ورودی‌های manifest برای تشخیص دستکاری",
+    "migrationIncludeSettings": "گنجاندن تنظیمات در انتقال",
+    "migrationIncludeSettingsDesc": "کپی settings.json در بسته‌های انتقال"
   },
   "volumes": {
     "title": "والیوم‌ها",
@@ -541,9 +584,9 @@
     "unvalidated": "اعتبارسنجی‌نشده",
     "encrypted": "رمزگذاری‌شده",
     "noManifest": "بدون manifest",
+    "volume": "والیوم",
     "close": "بستن",
-    "refresh": "بروزرسانی",
-    "volume": "والیوم"
+    "refresh": "بروزرسانی"
   },
   "health": {
     "title": "گزارش سلامت",
@@ -554,6 +597,7 @@
     "unvalidated": "اعتبارسنجی‌نشده",
     "withoutManifest": "بدون manifest",
     "encrypted": "رمزگذاری‌شده",
+    "volumeBackups": "بک‌آپ‌های والیوم",
     "totalSize": "حجم کل",
     "oldestBackup": "قدیمی‌ترین بک‌آپ",
     "days": "{{count}} روز",
@@ -567,8 +611,7 @@
     "message": "پیام",
     "refresh": "بروزرسانی",
     "close": "بستن",
-    "revalidate": "اعتبارسنجی مجدد همه",
-    "volumeBackups": "بک‌آپ‌های والیوم"
+    "revalidate": "اعتبارسنجی مجدد همه"
   },
   "restoreAsNewTag": {
     "title": "بازیابی با تگ جدید",
@@ -685,21 +728,160 @@
     "clear": "پاک کردن فیلتر",
     "active": "{{count}} فیلتر فعال"
   },
-  "docker": {
-    "running": "داکر در حال اجرا است",
-    "notRunning": "داکر در حال اجرا نیست",
-    "offlineBanner": "داکر در حال اجرا نیست. برخی امکانات در دسترس نیستند.",
-    "reconnected": "داکر دوباره آنلاین شد",
-    "stopped": "داکر متوقف شد — برخی امکانات کار نمی‌کنند"
+  "schedules": {
+    "title": "پروفایل‌های زمان‌بندی",
+    "open": "پروفایل‌های زمان‌بندی",
+    "new": "زمان‌بندی جدید",
+    "name": "نام",
+    "namePlaceholder": "مثلاً بک‌آپ شبانه",
+    "cronExpression": "عبارت Cron",
+    "cronHint": "فرمت: ثانیه دقیقه ساعت روز ماه dow سال · مثال: \"0 0 2 * * * *\" = هر روز ساعت ۲ بامداد",
+    "previewNext": "پیش‌نمایش ۳ اجرای بعدی",
+    "images": "ایمیج‌ها",
+    "imagesPlaceholder": "nginx:latest, redis:7 (خالی = همه)",
+    "imagesHint": "با کاما جدا کنید. برای همه‌ی ایمیج‌ها خالی بگذارید.",
+    "enabled": "فعال",
+    "disabled": "غیرفعال",
+    "notes": "یادداشت (اختیاری)",
+    "notesPlaceholder": "یادداشت پیوست به هر بک‌آپ",
+    "back": "بازگشت",
+    "save": "ذخیره‌ی زمان‌بندی",
+    "saved": "زمان‌بندی '{{name}}' ذخیره شد",
+    "deleted": "زمان‌بندی '{{name}}' حذف شد",
+    "empty": "هنوز زمان‌بندی‌ای وجود ندارد",
+    "emptyHint": "یک زمان‌بندی بسازید تا بک‌آپ‌ها به‌طور خودکار در زمان‌های مشخص (cron) اجرا شوند",
+    "runNow": "اجرای فوری",
+    "edit": "ویرایش",
+    "delete": "حذف",
+    "runSuccess": "زمان‌بندی '{{name}}': ذخیره={{saved}}، رد={{skipped}}",
+    "close": "بستن",
+    "refresh": "بروزرسانی"
   },
-  "backupKind": {
-    "title": "نوع بک‌آپ",
-    "all": "همه",
-    "image": "ایمیج",
-    "volume": "والیوم"
+  "containerSnapshots": {
+    "title": "اسنپ‌شات‌های کانتینر",
+    "open": "اسنپ‌شات‌های کانتینر",
+    "create": "ساخت اسنپ‌شات",
+    "createPrompt": "نام اسنپ‌شات (اختیاری):",
+    "created": "اسنپ‌شات کانتینر ساخته شد: {{name}} ({{count}} کانتینر)",
+    "restored": "{{count}} کانتینر بازیابی شد",
+    "restoreConfirm": "همه‌ی کانتینرهای اسنپ‌شات «{{name}}» بازیابی شوند؟\n\nکانتینرها با همان ایمیج‌ها شروع می‌شوند.",
+    "empty": "هنوز اسنپ‌شات کانتینری وجود ندارد",
+    "hint": "همه‌ی کانتینرها را با config، env، ports و volumes در یک بسته ذخیره کنید.",
+    "close": "بستن",
+    "refresh": "بروزرسانی",
+    "restore": "بازیابی",
+    "showInFolder": "نمایش در پوشه"
   },
-  "menu": {
-    "analysis": "تحلیل",
-    "tools": "ابزارها"
+  "migration": {
+    "title": "بسته‌ی انتقال",
+    "open": "بسته‌ی انتقال",
+    "hint": "یک پوشه‌ی خودکفا با همه‌ی بک‌آپ‌ها، manifest، تنظیمات، و اسکریپت بازیابی بسازید. به فلش یا کامپیوتر دیگر کپی کنید.",
+    "targetDir": "پوشه‌ی مقصد",
+    "choose": "انتخاب...",
+    "imagesToInclude": "ایمیج‌ها برای گنجاندن (خالی = همه)",
+    "imagesHint": "همه را خالی بگذارید تا همه‌ی ایمیج‌ها گنجانده شوند",
+    "create": "ساخت بسته",
+    "created": "بسته‌ی انتقال ساخته شد: {{files}} فایل ({{size}} MB)",
+    "close": "بستن",
+    "filesCopied": "{{count}} فایل کپی شد ({{size}} MB)",
+    "manifest": "manifest",
+    "settings": "تنظیمات",
+    "script": "اسکریپت"
+  },
+  "pointInTime": {
+    "title": "بازیابی نقطه‌ای",
+    "open": "بازیابی نقطه‌ای",
+    "hint": "همه‌ی بک‌آپ‌های ساخته‌شده قبل از تاریخ مشخص را بازیابی کن. بک‌آپ‌های جدیدتر نادیده گرفته می‌شوند.",
+    "dateLabel": "بازیابی به تاریخ/زمان",
+    "restore": "بازیابی",
+    "confirmTitle": "بازیابی نقطه‌ای",
+    "confirmMessage": "همه‌ی بک‌آپ‌های ساخته‌شده قبل از {{date}} بازیابی شوند؟\n\nبک‌آپ‌های جدیدتر نادیده گرفته می‌شوند.",
+    "restored": "{{count}} فایل بازیابی شد",
+    "cancel": "لغو",
+    "invalidDate": "تاریخ نامعتبر",
+    "selectDate": "یک تاریخ انتخاب کنید"
+  },
+  "layerDiff": {
+    "title": "مقایسه‌ی لایه‌ها",
+    "open": "مقایسه‌ی لایه‌ها",
+    "hint": "مقایسه‌ی لایه‌ها بین دو فایل بک‌آپ.",
+    "firstFile": "فایل اول",
+    "secondFile": "فایل دوم",
+    "select": "انتخاب",
+    "compare": "مقایسه",
+    "inBoth": "در هر دو",
+    "onlyIn1": "فقط در {{name}}",
+    "onlyIn2": "فقط در {{name}}",
+    "selectBoth": "هر دو فایل را انتخاب کنید",
+    "back": "بازگشت",
+    "close": "بستن"
+  },
+  "layerSearch": {
+    "title": "جستجو بر اساس لایه",
+    "open": "جستجو بر اساس لایه",
+    "placeholder": "شناسه‌ی لایه (یا بخشی از آن) را وارد کنید...",
+    "search": "جستجو",
+    "searching": "در حال جستجو...",
+    "noResults": "مطابقتی یافت نشد",
+    "close": "بستن"
+  },
+  "dockerHubImport": {
+    "title": "ورود از Docker Hub",
+    "open": "ورود از Docker Hub",
+    "hint": "نام کاربری Docker Hub را وارد کنید تا همه‌ی مخازن عمومی‌اش دریافت شوند.",
+    "username": "نام کاربری Docker Hub",
+    "usernamePlaceholder": "مثلاً nginx",
+    "import": "ورود",
+    "importing": "در حال ورود...",
+    "imported": "{{imported}} ایمیج وارد شد ({{failed}} خطا)",
+    "cancel": "لغو",
+    "enterUsername": "نام کاربری را وارد کنید"
+  },
+  "exportScript": {
+    "title": "خروجی به‌صورت اسکریپت",
+    "hint": "یک اسکریپت shell/PowerShell تولید کن که این بک‌آپ را بازیابی می‌کند. کنار فایل بک‌آپ ذخیره کن.",
+    "export": "خروجی اسکریپت",
+    "exported": "اسکریپت خروجی گرفته شد",
+    "cancel": "لغو"
+  },
+  "selectiveRestore": {
+    "title": "بازیابی انتخابی",
+    "hint": "فقط فایل‌های خاصی را از این بک‌آپ استخراج کن. الگوها با کاما جدا می‌شوند.",
+    "patterns": "الگوهای فایل",
+    "patternsPlaceholder": "مثلاً etc/nginx/*.conf, app/*.py",
+    "restore": "بازیابی",
+    "restored": "{{count}} فایل استخراج شد",
+    "cancel": "لغو",
+    "enterPatterns": "حداقل یک الگو وارد کنید"
+  },
+  "gfsRotation": {
+    "title": "چرخش GFS",
+    "open": "چرخش GFS",
+    "hint": "سیاست نگهداری Grandfather-Father-Son. N بک‌آپ روزانه، هفتگی و ماهانه برای هر ایمیج نگه دار. بک‌آپ‌های قدیمی‌تر حذف می‌شوند.",
+    "keepDaily": "نگه‌داشتن روزانه",
+    "keepWeekly": "نگه‌داشتن هفتگی",
+    "keepMonthly": "نگه‌داشتن ماهانه",
+    "apply": "اعمال چرخش GFS",
+    "confirmTitle": "چرخش GFS",
+    "confirmMessage": "{{daily}} روزانه، {{weekly}} هفتگی، {{monthly}} ماهانه بک‌آپ برای هر ایمیج نگه داشته شود؟\n\nبک‌آپ‌های قدیمی‌تر حذف می‌شوند.",
+    "applied": "چرخش GFS انجام شد: {{count}} بک‌آپ قدیمی حذف شد",
+    "cancel": "لغو"
+  },
+  "diskForecast": {
+    "title": "پیش‌بینی دیسک",
+    "open": "پیش‌بینی دیسک",
+    "currentSize": "حجم فعلی",
+    "dailyGrowth": "رشد روزانه",
+    "threshold": "آستانه",
+    "close": "بستن",
+    "notEnoughData": "هنوز داده‌ی کافی وجود ندارد"
+  },
+  "integrity": {
+    "title": "زنجیره‌ی یکپارچگی",
+    "open": "بررسی زنجیره‌ی یکپارچگی",
+    "valid": "همه‌ی {{count}} ورودی تأیید شد",
+    "broken": "زنجیره در '{{name}}' شکسته است",
+    "empty": "ورودی برای بررسی وجود ندارد",
+    "ok": "تأیید"
   }
 }

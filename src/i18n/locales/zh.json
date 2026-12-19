@@ -3,6 +3,10 @@
     "title": "Docker 备份管理器",
     "refresh": "刷新"
   },
+  "sidebar": {
+    "collapse": "折叠侧边栏",
+    "expand": "展开侧边栏"
+  },
   "tabs": {
     "images": "Docker 镜像",
     "backups": "备份文件",
@@ -36,6 +40,23 @@
   "lang": {
     "label": "语言",
     "switchTo": "切换语言 → {{next}}"
+  },
+  "menu": {
+    "analysis": "分析",
+    "tools": "工具"
+  },
+  "docker": {
+    "running": "Docker 正在运行",
+    "notRunning": "Docker 未运行",
+    "offlineBanner": "Docker 未运行。部分功能不可用。",
+    "reconnected": "Docker 已重新上线",
+    "stopped": "Docker 已停止 — 部分功能可能无法使用"
+  },
+  "backupKind": {
+    "title": "备份类型",
+    "all": "全部",
+    "image": "镜像",
+    "volume": "卷"
   },
   "table": {
     "repository": "仓库",
@@ -194,11 +215,33 @@
       "storage": "存储",
       "hooks": "钩子",
       "security": "安全",
-      "system": "系统"
+      "system": "系统",
+      "performance": "性能",
+      "scheduling": "计划与自动化",
+      "gfsRetention": "GFS 保留",
+      "integrityMigration": "完整性与迁移"
     },
     "saveChanges": "保存更改",
     "discard": "放弃",
-    "unsavedChanges": "未保存的更改"
+    "unsavedChanges": "未保存的更改",
+    "parallelSaveCount": "并行保存数量",
+    "parallelSaveCountDesc": "同时保存多少个镜像（1 = 顺序，3 = 默认，最多 8）",
+    "resumeEnabled": "恢复中断的保存",
+    "resumeEnabledDesc": "清理中断保存的 .partial 文件",
+    "cronEnabled": "启用 cron 调度器",
+    "cronEnabledDesc": "在 cron 时间运行计划配置文件",
+    "autoValidateInterval": "自动验证间隔（天）",
+    "autoValidateIntervalDesc": "0 = 禁用。每 N 天自动验证所有备份",
+    "gfsKeepDaily": "保留日备份",
+    "gfsKeepDailyDesc": "每个镜像保留的日备份数量",
+    "gfsKeepWeekly": "保留周备份",
+    "gfsKeepMonthly": "保留月备份",
+    "diskWarningThreshold": "磁盘警告阈值（MB）",
+    "diskWarningThresholdDesc": "由磁盘预测用于估算剩余天数",
+    "integrityChain": "完整性链",
+    "integrityChainDesc": "在 manifest 条目中存储 prev_hash 以检测篡改",
+    "migrationIncludeSettings": "在迁移中包含设置",
+    "migrationIncludeSettingsDesc": "将 settings.json 复制到迁移包中"
   },
   "volumes": {
     "title": "卷",
@@ -541,9 +584,9 @@
     "unvalidated": "未验证",
     "encrypted": "已加密",
     "noManifest": "无 manifest",
+    "volume": "卷",
     "close": "关闭",
-    "refresh": "刷新",
-    "volume": "卷"
+    "refresh": "刷新"
   },
   "health": {
     "title": "健康报告",
@@ -554,6 +597,7 @@
     "unvalidated": "未验证",
     "withoutManifest": "无 manifest",
     "encrypted": "已加密",
+    "volumeBackups": "卷备份",
     "totalSize": "总大小",
     "oldestBackup": "最旧的备份",
     "days": "{{count}} 天",
@@ -567,8 +611,7 @@
     "message": "消息",
     "refresh": "刷新",
     "close": "关闭",
-    "revalidate": "重新验证全部",
-    "volumeBackups": "卷备份"
+    "revalidate": "重新验证全部"
   },
   "restoreAsNewTag": {
     "title": "作为新标签恢复",
@@ -685,21 +728,160 @@
     "clear": "清除过滤",
     "active": "{{count}} 个活动过滤器"
   },
-  "docker": {
-    "running": "Docker 正在运行",
-    "notRunning": "Docker 未运行",
-    "offlineBanner": "Docker 未运行。部分功能不可用。",
-    "reconnected": "Docker 已重新上线",
-    "stopped": "Docker 已停止 — 部分功能可能无法使用"
+  "schedules": {
+    "title": "计划配置文件",
+    "open": "计划配置文件",
+    "new": "新建计划",
+    "name": "名称",
+    "namePlaceholder": "例如 夜间备份",
+    "cronExpression": "Cron 表达式",
+    "cronHint": "格式：秒 分 时 日 月 星期 年 · 示例：\"0 0 2 * * * *\" = 每天凌晨 2 点",
+    "previewNext": "预览接下来 3 次运行",
+    "images": "镜像",
+    "imagesPlaceholder": "nginx:latest, redis:7 (留空 = 全部)",
+    "imagesHint": "逗号分隔。留空以包含所有镜像。",
+    "enabled": "已启用",
+    "disabled": "已禁用",
+    "notes": "备注（可选）",
+    "notesPlaceholder": "附加到每个备份的备注",
+    "back": "返回",
+    "save": "保存计划",
+    "saved": "计划 '{{name}}' 已保存",
+    "deleted": "计划 '{{name}}' 已删除",
+    "empty": "还没有计划",
+    "emptyHint": "创建一个计划以在特定时间（cron）自动运行备份",
+    "runNow": "立即运行",
+    "edit": "编辑",
+    "delete": "删除",
+    "runSuccess": "计划 '{{name}}'：已保存={{saved}}，已跳过={{skipped}}",
+    "close": "关闭",
+    "refresh": "刷新"
   },
-  "backupKind": {
-    "title": "备份类型",
-    "all": "全部",
-    "image": "镜像",
-    "volume": "卷"
+  "containerSnapshots": {
+    "title": "容器快照",
+    "open": "容器快照",
+    "create": "创建快照",
+    "createPrompt": "快照名称（可选）：",
+    "created": "容器快照已创建：{{name}}（{{count}} 个容器）",
+    "restored": "已恢复 {{count}} 个容器",
+    "restoreConfirm": "恢复快照 \"{{name}}\" 中的所有容器？\n\n将使用相同镜像启动容器。",
+    "empty": "还没有容器快照",
+    "hint": "将所有容器的配置、环境变量、端口和卷捕获到一个包中。",
+    "close": "关闭",
+    "refresh": "刷新",
+    "restore": "恢复",
+    "showInFolder": "在文件夹中显示"
   },
-  "menu": {
-    "analysis": "分析",
-    "tools": "工具"
+  "migration": {
+    "title": "迁移包",
+    "open": "迁移包",
+    "hint": "创建一个包含所有备份、manifest、设置和恢复脚本的自包含文件夹。复制到 U 盘或其他计算机。",
+    "targetDir": "目标目录",
+    "choose": "选择...",
+    "imagesToInclude": "要包含的镜像（留空 = 全部）",
+    "imagesHint": "全部不勾选则包含所有镜像",
+    "create": "创建包",
+    "created": "迁移包已创建：{{files}} 个文件（{{size}} MB）",
+    "close": "关闭",
+    "filesCopied": "已复制 {{count}} 个文件（{{size}} MB）",
+    "manifest": "manifest",
+    "settings": "设置",
+    "script": "脚本"
+  },
+  "pointInTime": {
+    "title": "时间点恢复",
+    "open": "时间点恢复",
+    "hint": "恢复指定日期之前创建的所有备份。较新的备份将被忽略。",
+    "dateLabel": "恢复到的日期/时间",
+    "restore": "恢复",
+    "confirmTitle": "时间点恢复",
+    "confirmMessage": "恢复 {{date}} 之前创建的所有备份？\n\n较新的备份将被忽略。",
+    "restored": "已恢复 {{count}} 个文件",
+    "cancel": "取消",
+    "invalidDate": "无效日期",
+    "selectDate": "选择日期"
+  },
+  "layerDiff": {
+    "title": "比较层",
+    "open": "比较层",
+    "hint": "比较两个备份文件之间的层。",
+    "firstFile": "第一个文件",
+    "secondFile": "第二个文件",
+    "select": "选择",
+    "compare": "比较",
+    "inBoth": "两者都有",
+    "onlyIn1": "仅在 {{name}} 中",
+    "onlyIn2": "仅在 {{name}} 中",
+    "selectBoth": "选择两个文件",
+    "back": "返回",
+    "close": "关闭"
+  },
+  "layerSearch": {
+    "title": "按层搜索",
+    "open": "按层搜索",
+    "placeholder": "输入层 ID（或其一部分）...",
+    "search": "搜索",
+    "searching": "搜索中...",
+    "noResults": "无匹配",
+    "close": "关闭"
+  },
+  "dockerHubImport": {
+    "title": "从 Docker Hub 导入",
+    "open": "从 Docker Hub 导入",
+    "hint": "输入 Docker Hub 用户名以拉取其所有公开仓库。",
+    "username": "Docker Hub 用户名",
+    "usernamePlaceholder": "例如 nginx",
+    "import": "导入",
+    "importing": "导入中...",
+    "imported": "已导入 {{imported}} 个镜像（{{failed}} 个失败）",
+    "cancel": "取消",
+    "enterUsername": "请输入用户名"
+  },
+  "exportScript": {
+    "title": "导出为脚本",
+    "hint": "生成一个恢复此备份的 shell/PowerShell 脚本。将其保存在备份文件旁边。",
+    "export": "导出脚本",
+    "exported": "脚本已导出",
+    "cancel": "取消"
+  },
+  "selectiveRestore": {
+    "title": "选择性恢复",
+    "hint": "仅从此备份中提取特定文件。模式用逗号分隔。",
+    "patterns": "文件模式",
+    "patternsPlaceholder": "例如 etc/nginx/*.conf, app/*.py",
+    "restore": "恢复",
+    "restored": "已提取 {{count}} 个文件",
+    "cancel": "取消",
+    "enterPatterns": "至少输入一个模式"
+  },
+  "gfsRotation": {
+    "title": "GFS 轮换",
+    "open": "GFS 轮换",
+    "hint": "祖父-父-子保留策略。每个镜像保留 N 个日、周、月备份。较旧的备份将被删除。",
+    "keepDaily": "保留日备份",
+    "keepWeekly": "保留周备份",
+    "keepMonthly": "保留月备份",
+    "apply": "应用 GFS 轮换",
+    "confirmTitle": "GFS 轮换",
+    "confirmMessage": "每个镜像保留 {{daily}} 个日、{{weekly}} 个周、{{monthly}} 个月备份？\n\n较旧的备份将被删除。",
+    "applied": "GFS 轮换完成：已删除 {{count}} 个旧备份",
+    "cancel": "取消"
+  },
+  "diskForecast": {
+    "title": "磁盘预测",
+    "open": "磁盘预测",
+    "currentSize": "当前大小",
+    "dailyGrowth": "每日增长",
+    "threshold": "阈值",
+    "close": "关闭",
+    "notEnoughData": "数据不足"
+  },
+  "integrity": {
+    "title": "完整性链",
+    "open": "验证完整性链",
+    "valid": "所有 {{count}} 个条目已验证",
+    "broken": "链在 '{{name}}' 处断裂",
+    "empty": "没有条目可验证",
+    "ok": "确定"
   }
 }

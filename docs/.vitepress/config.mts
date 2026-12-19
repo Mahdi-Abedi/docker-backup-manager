@@ -26,7 +26,7 @@ export default defineConfig({
                     {text: 'Guide', link: '/getting-started'},
                     {text: 'Development', link: '/development-setup'},
                     {
-                        text: 'v1.3.1',
+                        text: 'v1.4.0',
                         items: [
                             {
                                 text: 'Changelog',
@@ -52,6 +52,12 @@ export default defineConfig({
                         text: 'Help',
                         items: [
                             {text: 'Troubleshooting', link: '/troubleshooting'},
+                        ],
+                    },
+                    {
+                        text: 'Advanced',
+                        items: [
+                            {text: 'Advanced Features', link: '/advanced-features'},
                         ],
                     },
                     {
@@ -86,7 +92,7 @@ export default defineConfig({
                     {text: 'راهنما', link: '/fa/getting-started'},
                     {text: 'توسعه', link: '/fa/development-setup'},
                     {
-                        text: 'نسخه 1.3.1',
+                        text: 'نسخه 1.4.0',
                         items: [
                             {
                                 text: 'تاریخچه تغییرات',
@@ -112,6 +118,12 @@ export default defineConfig({
                         text: 'کمک',
                         items: [
                             {text: 'عیب‌یابی', link: '/fa/troubleshooting'},
+                        ],
+                    },
+                    {
+                        text: 'پیشرفته',
+                        items: [
+                            {text: 'امکانات پیشرفته', link: '/fa/advanced-features'},
                         ],
                     },
                     {

@@ -3482,3 +3482,456 @@ textarea.text-input:focus {
     max-height: calc(100vh - 80px);
     overflow-y: auto;
 }
+
+/* ===================== v1.4.0: SIDEBAR LAYOUT ===================== */
+.app-container {
+    display: flex;
+    height: 100vh;
+    width: 100vw;
+    overflow: hidden;
+}
+
+.sidebar {
+    width: 220px;
+    background: var(--bg);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    transition: width 0.2s ease;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+.sidebar.collapsed {
+    width: 60px;
+}
+
+.sidebar.collapsed .sidebar-item span {
+    display: none;
+}
+
+.sidebar.collapsed .sidebar-item {
+    justify-content: center;
+    padding: 10px;
+}
+
+.sidebar.collapsed .sidebar-group-title {
+    display: none;
+}
+
+.sidebar-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    cursor: pointer;
+    color: var(--fg-muted);
+    font-size: 13px;
+    font-weight: 500;
+    border: none;
+    background: transparent;
+    width: 100%;
+    text-align: start;
+    border-left: 3px solid transparent;
+    transition: all 0.15s;
+    white-space: nowrap;
+}
+
+.sidebar-item:hover {
+    background: var(--bg-subtle);
+    color: var(--fg);
+}
+
+.sidebar-item.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-left-color: var(--accent);
+    font-weight: 600;
+}
+
+.sidebar-item svg {
+    flex-shrink: 0;
+}
+
+.sidebar-group-title {
+    padding: 16px 16px 6px 16px;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--fg-muted);
+    opacity: 0.6;
+}
+
+.sidebar-toggle {
+    margin-top: auto;
+    padding: 12px 16px;
+    border-top: 1px solid var(--border);
+    background: transparent;
+    border: none;
+    color: var(--fg-muted);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    font-size: 12px;
+}
+
+.sidebar-toggle:hover {
+    background: var(--bg-subtle);
+}
+
+.sidebar-divider {
+    height: 1px;
+    background: var(--border);
+    margin: 8px 16px;
+}
+
+/* Main content area */
+.main-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-width: 0;
+}
+
+/* ===================== v1.4.0: SIDEBAR LAYOUT ===================== */
+.app-container {
+    display: flex;
+    height: 100vh;
+    width: 100vw;
+    overflow: hidden;
+    background: var(--bg-secondary);
+}
+
+.sidebar {
+    width: 220px;
+    background: var(--bg);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    transition: width 0.2s ease;
+    overflow: hidden;
+}
+
+.sidebar.collapsed {
+    width: 56px;
+}
+
+.sidebar-brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    font-weight: 600;
+    font-size: 13px;
+    color: var(--fg);
+    flex-shrink: 0;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.sidebar-brand .brand-icon {
+    font-size: 20px;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+.sidebar-brand .brand-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sidebar.collapsed .sidebar-brand {
+    padding: 14px 0;
+    justify-content: center;
+}
+
+.sidebar-scroll {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 8px 0;
+}
+
+.sidebar-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 16px;
+    cursor: pointer;
+    color: var(--fg-muted);
+    font-size: 13px;
+    font-weight: 500;
+    border: none;
+    background: transparent;
+    width: 100%;
+    text-align: start;
+    border-inline-start: 3px solid transparent;
+    transition: all 0.15s;
+    white-space: nowrap;
+    font-family: inherit;
+    position: relative;
+}
+
+.sidebar-item:hover {
+    background: var(--bg-subtle);
+    color: var(--fg);
+}
+
+.sidebar-item.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-inline-start-color: var(--accent);
+    font-weight: 600;
+}
+
+.sidebar-item svg {
+    flex-shrink: 0;
+}
+
+.sidebar.collapsed .sidebar-item {
+    justify-content: center;
+    padding: 9px 0;
+}
+
+.sidebar.collapsed .sidebar-item span:not(.tab-dirty-dot):not(.sidebar-badge) {
+    display: none;
+}
+
+.sidebar-group-title {
+    padding: 16px 16px 6px 16px;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--fg-muted);
+    opacity: 0.6;
+    user-select: none;
+}
+
+.sidebar-divider {
+    height: 1px;
+    background: var(--border);
+    margin: 8px 12px;
+}
+
+.sidebar-badge {
+    margin-inline-start: auto;
+    background: #f59e0b;
+    color: white;
+    border-radius: 8px;
+    padding: 1px 6px;
+    font-size: 9px;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.sidebar-toggle {
+    padding: 12px 16px;
+    border-top: 1px solid var(--border);
+    background: transparent;
+    border: none;
+    color: var(--fg-muted);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    font-family: inherit;
+    flex-shrink: 0;
+    transition: background 0.15s;
+}
+
+.sidebar-toggle:hover {
+    background: var(--bg-subtle);
+    color: var(--fg);
+}
+
+/* Main content wrapper */
+.main-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-width: 0;
+    background: var(--bg-secondary);
+}
+
+/* Remove the old .app styles conflict */
+.app-container .app-header {
+    background: var(--header-bg);
+    border-bottom: 1px solid var(--border);
+    padding: 0 var(--sp-4);
+    height: 56px;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+/* Hide app-brand in header since it's in sidebar now (optional) */
+.app-container .app-brand {
+    display: none;
+}
+
+/* Sidebar scroll on small screens */
+@media (max-width: 720px) {
+    .sidebar {
+        width: 56px;
+    }
+
+    .sidebar .sidebar-group-title {
+        display: none;
+    }
+
+    .sidebar .sidebar-item span:not(.tab-dirty-dot):not(.sidebar-badge) {
+        display: none;
+    }
+
+    .sidebar .sidebar-item {
+        justify-content: center;
+        padding: 9px 0;
+    }
+}
+
+/* ===================== v1.4.0: SCHEDULES ===================== */
+.modal-schedules {
+    width: 620px;
+    max-width: 95vw;
+    max-height: 85vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.schedule-list {
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    background: var(--bg-subtle);
+    padding: 4px;
+    max-height: 45vh;
+    overflow-y: auto;
+    margin-bottom: 12px;
+    flex: 1;
+}
+
+.schedule-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 4px;
+    border-bottom: 1px solid var(--border);
+}
+
+.schedule-row:last-child {
+    border-bottom: none;
+}
+
+.schedule-row:hover {
+    background: var(--bg);
+}
+
+.schedule-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.schedule-name {
+    font-weight: 600;
+    color: var(--fg);
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.schedule-disabled-tag {
+    font-size: 10px;
+    padding: 1px 6px;
+    background: var(--bg-subtle);
+    color: var(--fg-muted);
+    border-radius: 8px;
+    font-weight: 400;
+}
+
+.schedule-meta {
+    font-size: 11px;
+    color: var(--fg-muted);
+    margin-top: 3px;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+
+.schedule-meta code {
+    font-family: "Cascadia Code", Consolas, monospace;
+    font-size: 11px;
+    background: var(--bg);
+    padding: 1px 6px;
+    border-radius: 4px;
+    direction: ltr;
+}
+
+.schedule-actions {
+    display: flex;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.cron-preview {
+    margin-top: 8px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--bg-subtle);
+    padding: 6px 10px;
+}
+
+.cron-preview-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--fg);
+    padding: 2px 0;
+    font-family: "Cascadia Code", Consolas, monospace;
+    direction: ltr;
+}
+
+/* ===================== v1.4.0: MIGRATION ===================== */
+.modal-migration {
+    width: 600px;
+    max-width: 95vw;
+    max-height: 85vh;
+    overflow-y: auto;
+}
+
+.migration-image-list {
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    background: var(--bg-subtle);
+    padding: 4px;
+    max-height: 20vh;
+    overflow-y: auto;
+    margin-bottom: 6px;
+}
+
+.migration-image-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+    font-family: "Cascadia Code", Consolas, monospace;
+}
+
+.migration-image-row:hover {
+    background: var(--bg);
+}

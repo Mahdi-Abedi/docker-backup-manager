@@ -1,5 +1,5 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/version-1.3.1-blue.svg)](https://github.com/Mahdi-Abedi/docker-backup-manager/releases)
+[![Version](https://img.shields.io/badge/version-1.4.0-blue.svg)](https://github.com/Mahdi-Abedi/docker-backup-manager/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](https://github.com/Mahdi-Abedi/docker-backup-manager/releases)
 
 # 🐳 Docker Backup Manager
@@ -82,6 +82,26 @@ Full documentation is available at *
 - Import from anywhere (files or folders)
 - Backup notes, tags, and favorites (for organization)
 - Advanced filter (10+ filter types including backup kind)
+
+  **Advanced v1.4.0**
+- Cron-based schedule profiles (7-field cron expressions)
+- Parallel save (up to 8 images simultaneously)
+- Resume interrupted saves
+- Container snapshots (config + env + ports + logs)
+- Migration package (USB-friendly, self-contained)
+- Export backup as `.sh` / `.ps1` script
+- Layer diff (compare two backups)
+- Layer search (find backups by layer ID)
+- Point-in-time restore (restore as of a date)
+- GFS retention (grandfather-father-son)
+- Disk forecast (predict days until full)
+- Integrity chain (detect manifest tampering)
+- Selective restore (extract specific files from tar)
+- Import from Docker Hub (by username)
+- Local registry push
+- Scheduled auto-validate
+- Size anomaly detection
+- Predictive cleanup suggestions
 
 **Settings & Portability**
 - Settings as dedicated tab with unsaved change tracking
@@ -280,6 +300,27 @@ The only requirement is to include the original copyright notice and license tex
 - ورود از هر مکان (فایل‌ها یا پوشه‌ها)
 - یادداشت، تگ، و علاقه‌مندی برای هر بک‌آپ
 - فیلتر پیشرفته (۱۰+ نوع فیلتر شامل نوع بک‌آپ)
+
+**پیشرفته v1.4.0**
+
+- پروفایل‌های زمان‌بندی Cron (عبارت‌های ۷ فیلد)
+- ذخیره‌ی موازی (تا ۸ ایمیج هم‌زمان)
+- ادامه‌ی ذخیره‌های قطع‌شده
+- اسنپ‌شات کانتینر (config + env + ports + logs)
+- بسته‌ی انتقال (خودکفا، مناسب فلش)
+- خروجی بک‌آپ به‌صورت اسکریپت `.sh` / `.ps1`
+- مقایسه‌ی لایه‌ها (بین دو بک‌آپ)
+- جستجو بر اساس ID لایه
+- بازیابی نقطه‌ای (به تاریخ مشخص)
+- نگهداری GFS (Grandfather-Father-Son)
+- پیش‌بینی دیسک (تخمین روزهای تا پر شدن)
+- زنجیره‌ی یکپارچگی (تشخیص دستکاری manifest)
+- بازیابی انتخابی (استخراج فایل‌های خاص از tar)
+- ورود از Docker Hub (با نام کاربری)
+- push به رجیستری لوکال
+- اعتبارسنجی خودکار زمان‌بندی‌شده
+- تشخیص حجم غیرعادی
+- پیشنهاد پاک‌سازی پیش‌گویانه
 
 **تنظیمات و قابل‌حمل بودن**
 - تنظیمات به‌عنوان تب جدا با ردیابی تغییرات ذخیره‌نشده

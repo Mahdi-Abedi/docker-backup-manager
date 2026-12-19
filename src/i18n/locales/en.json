@@ -3,6 +3,10 @@
     "title": "Docker Backup Manager",
     "refresh": "Refresh"
   },
+  "sidebar": {
+    "collapse": "Collapse sidebar",
+    "expand": "Expand sidebar"
+  },
   "tabs": {
     "images": "Docker Images",
     "backups": "Backup Files",
@@ -36,6 +40,23 @@
   "lang": {
     "label": "Language",
     "switchTo": "Switch language → {{next}}"
+  },
+  "menu": {
+    "analysis": "Analysis",
+    "tools": "Tools"
+  },
+  "docker": {
+    "running": "Docker is running",
+    "notRunning": "Docker is not running",
+    "offlineBanner": "Docker is not running. Some features are unavailable.",
+    "reconnected": "Docker is back online",
+    "stopped": "Docker stopped — some features may not work"
+  },
+  "backupKind": {
+    "title": "Backup kind",
+    "all": "All",
+    "image": "Image",
+    "volume": "Volume"
   },
   "table": {
     "repository": "Repository",
@@ -194,11 +215,33 @@
       "storage": "Storage",
       "hooks": "Hooks",
       "security": "Security",
-      "system": "System"
+      "system": "System",
+      "performance": "Performance",
+      "scheduling": "Scheduling & Automation",
+      "gfsRetention": "GFS Retention",
+      "integrityMigration": "Integrity & Migration"
     },
     "saveChanges": "Save changes",
     "discard": "Discard",
-    "unsavedChanges": "Unsaved changes"
+    "unsavedChanges": "Unsaved changes",
+    "parallelSaveCount": "Parallel save count",
+    "parallelSaveCountDesc": "How many images to save simultaneously (1 = sequential, 3 = default, max 8)",
+    "resumeEnabled": "Resume interrupted saves",
+    "resumeEnabledDesc": "Clean up .partial files from interrupted saves",
+    "cronEnabled": "Enable cron scheduler",
+    "cronEnabledDesc": "Run schedule profiles at their cron times",
+    "autoValidateInterval": "Auto-validate interval (days)",
+    "autoValidateIntervalDesc": "0 = disabled. Automatically validate all backups every N days",
+    "gfsKeepDaily": "Keep daily",
+    "gfsKeepDailyDesc": "Number of daily backups to keep per image",
+    "gfsKeepWeekly": "Keep weekly",
+    "gfsKeepMonthly": "Keep monthly",
+    "diskWarningThreshold": "Disk warning threshold (MB)",
+    "diskWarningThresholdDesc": "Used by Disk Forecast to estimate days until full",
+    "integrityChain": "Integrity chain",
+    "integrityChainDesc": "Store prev_hash in manifest entries to detect tampering",
+    "migrationIncludeSettings": "Include settings in migration",
+    "migrationIncludeSettingsDesc": "Copy settings.json into migration packages"
   },
   "volumes": {
     "title": "Volumes",
@@ -541,9 +584,9 @@
     "unvalidated": "Unvalidated",
     "encrypted": "Encrypted",
     "noManifest": "No manifest",
+    "volume": "Volume",
     "close": "Close",
-    "refresh": "Refresh",
-    "volume": "Volume"
+    "refresh": "Refresh"
   },
   "health": {
     "title": "Health Report",
@@ -554,6 +597,7 @@
     "unvalidated": "Unvalidated",
     "withoutManifest": "Without manifest",
     "encrypted": "Encrypted",
+    "volumeBackups": "Volume backups",
     "totalSize": "Total size",
     "oldestBackup": "Oldest backup",
     "days": "{{count}} day(s)",
@@ -567,8 +611,7 @@
     "message": "Message",
     "refresh": "Refresh",
     "close": "Close",
-    "revalidate": "Re-validate all",
-    "volumeBackups": "Volume backups"
+    "revalidate": "Re-validate all"
   },
   "restoreAsNewTag": {
     "title": "Restore as New Tag",
@@ -685,21 +728,160 @@
     "clear": "Clear filter",
     "active": "{{count}} active filter(s)"
   },
-  "docker": {
-    "running": "Docker is running",
-    "notRunning": "Docker is not running",
-    "offlineBanner": "Docker is not running. Some features are unavailable.",
-    "reconnected": "Docker is back online",
-    "stopped": "Docker stopped — some features may not work"
+  "schedules": {
+    "title": "Schedule Profiles",
+    "open": "Schedule Profiles",
+    "new": "New Schedule",
+    "name": "Name",
+    "namePlaceholder": "e.g. Nightly Backup",
+    "cronExpression": "Cron expression",
+    "cronHint": "Format: sec min hour day month dow year · Example: \"0 0 2 * * * *\" = 2 AM daily",
+    "previewNext": "Preview next 3 runs",
+    "images": "Images",
+    "imagesPlaceholder": "nginx:latest, redis:7 (empty for all)",
+    "imagesHint": "Comma-separated. Leave empty to include all images.",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "notes": "Notes (optional)",
+    "notesPlaceholder": "Notes to attach to each backup",
+    "back": "← Back",
+    "save": "Save Schedule",
+    "saved": "Schedule '{{name}}' saved",
+    "deleted": "Schedule '{{name}}' deleted",
+    "empty": "No schedules yet",
+    "emptyHint": "Create a schedule to run backups automatically at specific times (cron)",
+    "runNow": "Run now",
+    "edit": "Edit",
+    "delete": "Delete",
+    "runSuccess": "Schedule '{{name}}': saved {{saved}}, skipped {{skipped}}",
+    "close": "Close",
+    "refresh": "Refresh"
   },
-  "backupKind": {
-    "title": "Backup kind",
-    "all": "All",
-    "image": "Image",
-    "volume": "Volume"
+  "containerSnapshots": {
+    "title": "Container Snapshots",
+    "open": "Container Snapshots",
+    "create": "Create Snapshot",
+    "createPrompt": "Snapshot name (optional):",
+    "created": "Container snapshot created: {{name}} ({{count}} containers)",
+    "restored": "Restored {{count}} container(s)",
+    "restoreConfirm": "Restore all containers from snapshot \"{{name}}\"?\n\nThis will try to start containers using the same images.",
+    "empty": "No container snapshots yet",
+    "hint": "Capture all containers' config, env, ports, and volumes in one bundle.",
+    "close": "Close",
+    "refresh": "Refresh",
+    "restore": "Restore",
+    "showInFolder": "Show in folder"
   },
-  "menu": {
-    "analysis": "Analysis",
-    "tools": "Tools"
+  "migration": {
+    "title": "Migration Package",
+    "open": "Migration Package",
+    "hint": "Create a self-contained folder with all backups, manifest, settings, and a restore script. Copy it to a USB drive or another computer.",
+    "targetDir": "Target directory",
+    "choose": "Choose...",
+    "imagesToInclude": "Images to include (leave empty = all images)",
+    "imagesHint": "Leave all unchecked to include every image",
+    "create": "Create Package",
+    "created": "Migration package created: {{files}} files ({{size}} MB)",
+    "close": "Close",
+    "filesCopied": "{{count}} file(s) copied ({{size}} MB)",
+    "manifest": "manifest",
+    "settings": "settings",
+    "script": "script"
+  },
+  "pointInTime": {
+    "title": "Point-in-time Restore",
+    "open": "Point-in-time Restore",
+    "hint": "Restore all backups created before the specified date. Newer backups are ignored.",
+    "dateLabel": "Restore to date/time",
+    "restore": "Restore",
+    "confirmTitle": "Point-in-time Restore",
+    "confirmMessage": "Restore all backups created before {{date}}?\n\nNewer backups are ignored.",
+    "restored": "Restored {{count}} file(s)",
+    "cancel": "Cancel",
+    "invalidDate": "Invalid date",
+    "selectDate": "Select a date"
+  },
+  "layerDiff": {
+    "title": "Compare Layers",
+    "open": "Compare Layers",
+    "hint": "Compare layers between two backup files.",
+    "firstFile": "First file",
+    "secondFile": "Second file",
+    "select": "Select",
+    "compare": "Compare",
+    "inBoth": "In both",
+    "onlyIn1": "Only in {{name}}",
+    "onlyIn2": "Only in {{name}}",
+    "selectBoth": "Select both files",
+    "back": "← Back",
+    "close": "Close"
+  },
+  "layerSearch": {
+    "title": "Search by Layer",
+    "open": "Search by Layer",
+    "placeholder": "Enter layer ID (or part of it)...",
+    "search": "Search",
+    "searching": "Searching...",
+    "noResults": "No matches",
+    "close": "Close"
+  },
+  "dockerHubImport": {
+    "title": "Import from Docker Hub",
+    "open": "Import from Docker Hub",
+    "hint": "Enter a Docker Hub username to pull all their public repositories.",
+    "username": "Docker Hub username",
+    "usernamePlaceholder": "e.g. nginx",
+    "import": "Import",
+    "importing": "Importing...",
+    "imported": "Imported {{imported}} images ({{failed}} failed)",
+    "cancel": "Cancel",
+    "enterUsername": "Enter a username"
+  },
+  "exportScript": {
+    "title": "Export as Script",
+    "hint": "Generate a shell/PowerShell script that restores this backup. Save it next to the backup file.",
+    "export": "Export Script",
+    "exported": "Script exported",
+    "cancel": "Cancel"
+  },
+  "selectiveRestore": {
+    "title": "Selective Restore",
+    "hint": "Extract only specific files from this backup. Patterns are comma-separated.",
+    "patterns": "File patterns",
+    "patternsPlaceholder": "e.g. etc/nginx/*.conf, app/*.py",
+    "restore": "Restore",
+    "restored": "Extracted {{count}} file(s)",
+    "cancel": "Cancel",
+    "enterPatterns": "Enter at least one pattern"
+  },
+  "gfsRotation": {
+    "title": "GFS Rotation",
+    "open": "GFS Rotation",
+    "hint": "Grandfather-Father-Son retention policy. Keep N daily, weekly, and monthly backups per image. Older backups are deleted.",
+    "keepDaily": "Keep daily",
+    "keepWeekly": "Keep weekly",
+    "keepMonthly": "Keep monthly",
+    "apply": "Apply GFS Rotation",
+    "confirmTitle": "GFS Rotation",
+    "confirmMessage": "Keep {{daily}} daily, {{weekly}} weekly, {{monthly}} monthly backups per image?\n\nOlder backups will be deleted.",
+    "applied": "GFS rotation complete: {{count}} old backup(s) removed",
+    "cancel": "Cancel"
+  },
+  "diskForecast": {
+    "title": "Disk Forecast",
+    "open": "Disk Forecast",
+    "currentSize": "Current size",
+    "dailyGrowth": "Daily growth",
+    "threshold": "Threshold",
+    "close": "Close",
+    "notEnoughData": "Not enough data yet"
+  },
+  "integrity": {
+    "title": "Integrity Chain",
+    "open": "Verify Integrity Chain",
+    "valid": "All {{count}} entries verified",
+    "broken": "Chain broken at '{{name}}'",
+    "empty": "No entries to verify",
+    "ok": "OK"
   }
 }

@@ -8,17 +8,22 @@ import {open, save} from "@tauri-apps/plugin-dialog";
 import {getCurrentWebview} from "@tauri-apps/api/webview";
 import {
     AlertTriangle,
+    Archive,
     ArrowUpDown,
     BarChart3,
     Battery,
     BatteryCharging,
     BatteryLow,
+    Box,
+    Calculator,
+    Calendar,
     Camera,
     CheckCircle,
     ChevronDown,
     ChevronUp,
     Clock,
     CloudDownload,
+    Container,
     Download,
     Eraser,
     Eye,
@@ -27,22 +32,27 @@ import {
     FileText,
     Filter,
     FolderOpen,
+    GitBranch,
     GitCompare,
     Globe,
     HardDrive,
     Heart,
     Layers,
     LayoutDashboard,
+    ListChecks,
     Lock,
     Moon,
     MoreVertical,
     Package,
+    PanelLeftClose,
+    PanelLeftOpen,
     Pencil,
     RefreshCw,
     Save,
     Search,
     SearchX,
     Settings as SettingsIcon,
+    ShieldAlert,
     ShieldCheck,
     Sparkles,
     Square,
@@ -52,6 +62,7 @@ import {
     Trash2,
     Unlock,
     Usb,
+    Wand2,
     X,
 } from "lucide-react";
 import "./App.css";
@@ -106,7 +117,6 @@ interface Settings {
     smart_schedule: boolean;
     min_battery_percent: number;
     watch_folder: boolean;
-    // v1.3.0
     compression_algorithm: string;
     compression_level: number;
     split_size_mb: number;
@@ -116,6 +126,17 @@ interface Settings {
     smart_backup_only_changed: boolean;
     cleanup_max_age_days: number;
     export_format: string;
+    // v1.4.0
+    parallel_save_count: number;
+    auto_validate_interval_days: number;
+    gfs_keep_daily: number;
+    gfs_keep_weekly: number;
+    gfs_keep_monthly: number;
+    disk_warning_threshold_mb: number;
+    cron_enabled: boolean;
+    integrity_chain_enabled: boolean;
+    resume_enabled: boolean;
+    migration_include_settings: boolean;
 }
 
 interface SaveProgress {
@@ -290,6 +311,72 @@ interface CleanupAgeResult {
     files: string[];
 }
 
+// ==================== NEW v1.4.0 INTERFACES ====================
+interface ScheduleProfile {
+    name: string;
+    enabled: boolean;
+    cron_expression: string;
+    images: string[];
+    compress: boolean;
+    encrypt: boolean;
+    versioned_filenames: boolean;
+    notes: string;
+    tags: string[];
+    created_at: string;
+}
+
+interface CronNextRun {
+    iso: string;
+    unix: number;
+}
+
+interface IntegrityCheckResult {
+    total_entries: number;
+    chain_valid: boolean;
+    first_broken: string | null;
+    message: string;
+}
+
+interface MigrationPackageResult {
+    files_copied: number;
+    total_size_mb: number;
+    manifest_included: boolean;
+    settings_included: boolean;
+    script_generated: boolean;
+    target_dir: string;
+}
+
+interface ContainerSnapshot {
+    name: string;
+    path: string;
+    container_count: number;
+    size_mb: number;
+}
+
+interface LayerDiffResult {
+    file1_name: string;
+    file2_name: string;
+    layers_only_in_1: string[];
+    layers_only_in_2: string[];
+    layers_in_both: string[];
+}
+
+interface DiskForecast {
+    enough_data: boolean;
+    current_size_mb?: number;
+    daily_growth_mb?: number;
+    threshold_mb?: number;
+    days_until_full?: number | null;
+    message: string;
+}
+
+interface PredictiveCleanup {
+    days_until_full: number | null;
+    suggestions: string[];
+    urgent: boolean;
+    message: string;
+}
+
 type LogKind = "info" | "success" | "warn" | "error";
 
 interface LogEntry {
@@ -450,6 +537,9 @@ function App() {
 
     // Core state
     const [tab, setTab] = useState<Tab>("images");
+    const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+        return localStorage.getItem("dbm-sidebar-collapsed") === "true";
+    });
     const [images, setImages] = useState<ImageInfo[]>([]);
     const [backups, setBackups] = useState<BackupFile[]>([]);
     const [volumes, setVolumes] = useState<VolumeInfo[]>([]);
@@ -591,6 +681,69 @@ function App() {
     const [showFilterModal, setShowFilterModal] = useState(false);
     const [filters, setFilters] = useState<BackupFilters>(DEFAULT_FILTERS);
 
+    // ==================== NEW v1.4.0 STATE ====================
+    // Schedule profiles
+    const [showSchedules, setShowSchedules] = useState(false);
+    const [schedules, setSchedules] = useState<ScheduleProfile[]>([]);
+    const [scheduleDraft, setScheduleDraft] = useState<ScheduleProfile | null>(null);
+    const [cronPreview, setCronPreview] = useState<CronNextRun[]>([]);
+
+    // Container snapshots
+    const [showContainerSnapshots, setShowContainerSnapshots] = useState(false);
+    const [containerSnapshots, setContainerSnapshots] = useState<ContainerSnapshot[]>([]);
+
+    // Migration
+    const [showMigration, setShowMigration] = useState(false);
+    const [migrationTargetDir, setMigrationTargetDir] = useState("");
+    const [migrationSelectedImages, setMigrationSelectedImages] = useState<Set<string>>(new Set());
+    const [migrationResult, setMigrationResult] = useState<MigrationPackageResult | null>(null);
+
+    // Point-in-time restore
+    const [showPointInTime, setShowPointInTime] = useState(false);
+    const [pointInTimeDate, setPointInTimeDate] = useState("");
+
+    // Integrity
+    const [integrityResult, setIntegrityResult] = useState<IntegrityCheckResult | null>(null);
+
+    // Layer diff
+    const [showLayerDiff, setShowLayerDiff] = useState(false);
+    const [layerDiffResult, setLayerDiffResult] = useState<LayerDiffResult | null>(null);
+    const [layerDiffFile1, setLayerDiffFile1] = useState("");
+    const [layerDiffFile2, setLayerDiffFile2] = useState("");
+
+    // Disk forecast
+    const [diskForecast, setDiskForecast] = useState<DiskForecast | null>(null);
+
+    // Docker Hub import
+    const [showDockerHubImport, setShowDockerHubImport] = useState(false);
+    const [dockerHubUsername, setDockerHubUsername] = useState("");
+    const [dockerHubImporting, setDockerHubImporting] = useState(false);
+
+    // Export script
+    const [showExportScript, setShowExportScript] = useState(false);
+    const [exportScriptFile, setExportScriptFile] = useState<BackupFile | null>(null);
+
+    // Selective restore
+    const [showSelectiveRestore, setShowSelectiveRestore] = useState(false);
+    const [selectiveRestoreFile, setSelectiveRestoreFile] = useState<BackupFile | null>(null);
+    const [selectiveRestorePatterns, setSelectiveRestorePatterns] = useState("");
+
+    // Predictive cleanup
+    const [predictiveCleanup, setPredictiveCleanup] = useState<PredictiveCleanup | null>(null);
+
+    // GFS rotation
+    const [showGfsRotation, setShowGfsRotation] = useState(false);
+    const [gfsDaily, setGfsDaily] = useState(7);
+    const [gfsWeekly, setGfsWeekly] = useState(4);
+    const [gfsMonthly, setGfsMonthly] = useState(12);
+
+    // Search by layer
+    const [showLayerSearch, setShowLayerSearch] = useState(false);
+    const [layerSearchQuery, setLayerSearchQuery] = useState("");
+    const [layerSearchResults, setLayerSearchResults] = useState<SearchHit[]>([]);
+    const [layerSearching, setLayerSearching] = useState(false);
+    const [layerSearchDone, setLayerSearchDone] = useState(false);
+
     const toastIdRef = useRef(0);
     const searchRef = useRef<HTMLInputElement>(null);
 
@@ -612,6 +765,10 @@ function App() {
         document.documentElement.setAttribute("data-theme", darkMode ? "dark" : "light");
         localStorage.setItem("dbm-theme", darkMode ? "dark" : "light");
     }, [darkMode]);
+
+    useEffect(() => {
+        localStorage.setItem("dbm-sidebar-collapsed", String(sidebarCollapsed));
+    }, [sidebarCollapsed]);
 
     // ==================== LOG ====================
     const addLog = useCallback((kind: LogKind, text: string) => {
@@ -1269,6 +1426,40 @@ function App() {
                 addLog("error", msg);
                 showToast("error", msg);
             }
+        }
+    };
+
+    // ==================== NEW v1.4.0 HANDLERS ====================
+    const createContainerSnapshot = async () => {
+        const name = window.prompt("Snapshot name (optional):", "");
+        if (name === null) return;
+        try {
+            const info = await invoke<ContainerSnapshotInfo>("create_container_snapshot", {name: name || ""});
+            showToast("success", `Snapshot created: ${info.name} (${info.container_count} containers)`);
+            await loadContainerSnapshots();
+        } catch (e) {
+            showToast("error", String(e).split("\n")[0]);
+        }
+    };
+
+    const runDiskForecast = async () => {
+        try {
+            const forecast = await invoke("get_disk_forecast");
+            setDiskForecast(forecast);
+        } catch (e) {
+            console.error(e);
+        }
+    };
+
+    const runPredictiveCleanup = async () => {
+        try {
+            const result = await invoke("get_predictive_cleanup");
+            setPredictiveCleanup(result);
+            if (result.urgent) {
+                showToast("warn", result.message);
+            }
+        } catch (e) {
+            console.error(e);
         }
     };
 
@@ -2167,6 +2358,407 @@ function App() {
 
     const clearFilters = () => setFilters(DEFAULT_FILTERS);
 
+    // ==================== NEW v1.4.0 HANDLERS ====================
+
+    // --- Cron ---
+    const previewCron = async (expression: string) => {
+        try {
+            const results = await invoke<CronNextRun[]>("parse_cron_expression", {expression, count: 3});
+            setCronPreview(results);
+            return results;
+        } catch (e) {
+            showToast("error", String(e).split("\n")[0]);
+            setCronPreview([]);
+            return [];
+        }
+    };
+
+    // --- Schedule profiles ---
+    const loadSchedules = async () => {
+        try {
+            setSchedules(await invoke<ScheduleProfile[]>("list_schedule_profiles"));
+        } catch (e) {
+            console.error(e);
+        }
+    };
+
+    const openSchedules = async () => {
+        await loadSchedules();
+        setScheduleDraft(null);
+        setCronPreview([]);
+        setShowSchedules(true);
+    };
+
+    const editSchedule = (profile: ScheduleProfile | null) => {
+        if (profile) {
+            setScheduleDraft({...profile});
+        } else {
+            setScheduleDraft({
+                name: "",
+                enabled: true,
+                cron_expression: "0 0 2 * * * *",
+                images: [],
+                compress: false,
+                encrypt: false,
+                versioned_filenames: false,
+                notes: "",
+                tags: [],
+                created_at: "",
+            });
+        }
+        setCronPreview([]);
+    };
+
+    const saveSchedule = async () => {
+        if (!scheduleDraft) return;
+        if (!scheduleDraft.name.trim()) {
+            showToast("warn", "Enter a name");
+            return;
+        }
+        try {
+            await invoke("save_schedule_profile", {profile: scheduleDraft});
+            showToast("success", `Schedule '${scheduleDraft.name}' saved`);
+            setScheduleDraft(null);
+            await loadSchedules();
+        } catch (e) {
+            showToast("error", String(e).split("\n")[0]);
+        }
+    };
+
+    const deleteSchedule = async (name: string) => {
+        try {
+            await invoke("delete_schedule_profile", {name});
+            showToast("success", `Schedule '${name}' deleted`);
+            await loadSchedules();
+        } catch (e) {
+            showToast("error", String(e).split("\n")[0]);
+        }
+    };
+
+    const runSchedule = async (name: string) => {
+        setBusyOp("save");
+        try {
+            const r = await invoke<SaveResult>("run_schedule_profile", {name});
+            showToast("success", `Schedule '${name}': saved ${r.saved}, skipped ${r.skipped}`);
+            await loadBackups();
+        } catch (e) {
+            showToast("error", String(e).split("\n")[0]);
+        } finally {
+            setBusyOp(null);
+        }
+    };
+
+    // --- Container snapshots ---
+    const loadContainerSnapshots = async () => {
+        try {
+            setContainerSnapshots(await invoke<ContainerSnapshot[]>("list_container_snapshots"));
+        } catch (e) {
+            console.error(e);
+        }
+    };
+
+    const openContainerSnapshots = async () => {
+        await loadContainerSnapshots();
+        setShowContainerSnapshots(true);
+    };
+
+
+    const restoreContainerSnapshot = (name: string) => {
+        setConfirmState({
+            title: "Restore Container Snapshot",
+            message: `Restore all containers from snapshot "${name}"?\n\nThis will try to start containers using the same images.`,
+            onConfirm: async () => {
+                setBusyOp("snapshot");
+                try {
+                    const count = await invoke<number>("restore_container_snapshot", {name});
+                    showToast("success", `Restored ${count} container(s)`);
+                } catch (e) {
+                    showToast("error", String(e).split("\n")[0]);
+                } finally {
+                    setBusyOp(null);
+                }
+            },
+        });
+    };
+
+    // --- Migration ---
+    const openMigration = () => {
+        setMigrationTargetDir("");
+        setMigrationSelectedImages(new Set());
+        setMigrationResult(null);
+        setShowMigration(true);
+    };
+
+    const pickMigrationTargetDir = async () => {
+        const dir = await open({directory: true});
+        if (dir && typeof dir === "string") setMigrationTargetDir(dir);
+    };
+
+    const createMigration = async () => {
+        if (!migrationTargetDir) {
+            showToast("warn", "Select a target directory");
+            return;
+        }
+        setBusyOp("save");
+        try {
+            const r = await invoke<MigrationPackageResult>("create_migration_package", {
+                targetDir: migrationTargetDir,
+                imageNames: Array.from(migrationSelectedImages),
+            });
+            setMigrationResult(r);
+            showToast("success", `Migration package created: ${r.files_copied} files (${r.total_size_mb.toFixed(1)} MB)`);
+        } catch (e) {
+            showToast("error", String(e).split("\n")[0]);
+        } finally {
+            setBusyOp(null);
+        }
+    };
+
+    // --- Point-in-time restore ---
+    const openPointInTime = () => {
+        const now = new Date();
+        now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+        setPointInTimeDate(now.toISOString().slice(0, 16));
+        setShowPointInTime(true);
+    };
+
+    const runPointInTime = () => {
+        if (!pointInTimeDate) {
+            showToast("warn", "Select a date");
+            return;
+        }
+        const ts = Math.floor(new Date(pointInTimeDate).getTime() / 1000);
+        if (isNaN(ts)) {
+            showToast("warn", "Invalid date");
+            return;
+        }
+        setConfirmState({
+            title: "Point-in-time Restore",
+            message: `Restore all backups created before ${pointInTimeDate}?\n\nNewer backups are ignored.`,
+            onConfirm: async () => {
+                setBusyOp("load");
+                try {
+                    const r = await invoke<LoadResult>("restore_point_in_time", {timestamp: ts});
+                    showToast("success", `Restored ${r.loaded} file(s)`);
+                    await loadImages();
+                } catch (e) {
+                    showToast("error", String(e).split("\n")[0]);
+                } finally {
+                    setBusyOp(null);
+                }
+            },
+        });
+        setShowPointInTime(false);
+    };
+
+    // --- Integrity chain ---
+    const verifyIntegrity = async () => {
+        setBusyOp("validate");
+        try {
+            const r = await invoke<IntegrityCheckResult>("verify_integrity_chain");
+            setIntegrityResult(r);
+            if (r.chain_valid) showToast("success", r.message);
+            else showToast("error", r.message);
+        } catch (e) {
+            showToast("error", String(e).split("\n")[0]);
+        } finally {
+            setBusyOp(null);
+        }
+    };
+
+    // --- Layer diff ---
+    const openLayerDiff = () => {
+        setLayerDiffFile1("");
+        setLayerDiffFile2("");
+        setLayerDiffResult(null);
+        setShowLayerDiff(true);
+    };
+
+    const pickLayerDiffFile1 = async () => {
+        const path = await open({multiple: false, filters: [{name: "Backup", extensions: ["tar", "gz", "zst"]}]});
+        if (path && typeof path === "string") setLayerDiffFile1(path);
+    };
+
+    const pickLayerDiffFile2 = async () => {
+        const path = await open({multiple: false, filters: [{name: "Backup", extensions: ["tar", "gz", "zst"]}]});
+        if (path && typeof path === "string") setLayerDiffFile2(path);
+    };
+
+    const runLayerDiff = async () => {
+        if (!layerDiffFile1 || !layerDiffFile2) {
+            showToast("warn", "Select both files");
+            return;
+        }
+        setBusyOp("compare");
+        try {
+            const r = await invoke<LayerDiffResult>("compare_backup_layers", {
+                file1: layerDiffFile1,
+                file2: layerDiffFile2,
+            });
+            setLayerDiffResult(r);
+        } catch (e) {
+            showToast("error", String(e).split("\n")[0]);
+        } finally {
+            setBusyOp(null);
+        }
+    };
+
+    // --- Disk forecast ---
+    const loadDiskForecast = async () => {
+        try {
+            const r = await invoke<DiskForecast>("get_disk_forecast");
+            setDiskForecast(r);
+            return r;
+        } catch (e) {
+            console.error(e);
+            return null;
+        }
+    };
+
+    // --- DockerHub import ---
+    const openDockerHubImport = () => {
+        setDockerHubUsername("");
+        setShowDockerHubImport(true);
+    };
+
+    const runDockerHubImport = async () => {
+        if (!dockerHubUsername.trim()) {
+            showToast("warn", "Enter a username");
+            return;
+        }
+        setDockerHubImporting(true);
+        try {
+            const r = await invoke<ImportResult>("import_from_dockerhub", {username: dockerHubUsername.trim()});
+            showToast("success", `Imported ${r.imported} images (${r.failed} failed)`);
+            setShowDockerHubImport(false);
+            await loadImages();
+            await loadBackups();
+        } catch (e) {
+            showToast("error", String(e).split("\n")[0]);
+        } finally {
+            setDockerHubImporting(false);
+        }
+    };
+
+    // --- Export as script ---
+    const openExportScript = (backup: BackupFile) => {
+        setExportScriptFile(backup);
+        setShowExportScript(true);
+    };
+
+    const runExportScript = async () => {
+        if (!exportScriptFile) return;
+        const isWindows = navigator.platform.toLowerCase().includes("win");
+        const ext = isWindows ? "ps1" : "sh";
+        const baseName = exportScriptFile.name.replace(/\.tar(\.gz|\.zst)?(\.enc)?$/, "");
+        const path = await save({
+            defaultPath: `restore-${baseName}.${ext}`,
+            filters: [{name: isWindows ? "PowerShell" : "Bash", extensions: [ext]}],
+        });
+        if (!path || typeof path !== "string") return;
+        try {
+            await invoke("export_backup_as_script", {backupPath: exportScriptFile.path, outputPath: path});
+            showToast("success", "Script exported");
+            setShowExportScript(false);
+        } catch (e) {
+            showToast("error", String(e).split("\n")[0]);
+        }
+    };
+
+    // --- Selective restore ---
+    const openSelectiveRestore = (backup: BackupFile) => {
+        setSelectiveRestoreFile(backup);
+        setSelectiveRestorePatterns("");
+        setShowSelectiveRestore(true);
+    };
+
+    const runSelectiveRestore = async () => {
+        if (!selectiveRestoreFile) return;
+        const patterns = selectiveRestorePatterns.split(",").map((s) => s.trim()).filter((s) => s.length > 0);
+        if (patterns.length === 0) {
+            showToast("warn", "Enter at least one pattern");
+            return;
+        }
+        setBusyOp("load");
+        try {
+            const count = await invoke<number>("selective_restore", {
+                backupPath: selectiveRestoreFile.path,
+                patterns,
+            });
+            showToast("success", `Extracted ${count} file(s)`);
+            setShowSelectiveRestore(false);
+        } catch (e) {
+            showToast("error", String(e).split("\n")[0]);
+        } finally {
+            setBusyOp(null);
+        }
+    };
+
+    // --- Predictive cleanup ---
+    const loadPredictiveCleanup = async () => {
+        try {
+            const r = await invoke<PredictiveCleanup>("get_predictive_cleanup");
+            setPredictiveCleanup(r);
+        } catch (e) {
+            console.error(e);
+        }
+    };
+
+    // --- GFS rotation ---
+    const openGfsRotation = () => {
+        setGfsDaily(settings?.gfs_keep_daily ?? 7);
+        setGfsWeekly(settings?.gfs_keep_weekly ?? 4);
+        setGfsMonthly(settings?.gfs_keep_monthly ?? 12);
+        setShowGfsRotation(true);
+    };
+
+    const runGfsRotation = () => {
+        setConfirmState({
+            title: "GFS Rotation",
+            message: `Keep ${gfsDaily} daily, ${gfsWeekly} weekly, ${gfsMonthly} monthly backups per image?\n\nOlder backups will be deleted.`,
+            onConfirm: async () => {
+                setBusyOp("prune");
+                try {
+                    const deleted = await invoke<number>("rotate_gfs", {
+                        keepDaily: gfsDaily,
+                        keepWeekly: gfsWeekly,
+                        keepMonthly: gfsMonthly,
+                    });
+                    showToast("success", `GFS rotation complete: ${deleted} old backup(s) removed`);
+                    await loadBackups();
+                    setShowGfsRotation(false);
+                } catch (e) {
+                    showToast("error", String(e).split("\n")[0]);
+                } finally {
+                    setBusyOp(null);
+                }
+            },
+        });
+    };
+
+    // --- Search by layer ---
+    const openLayerSearch = () => {
+        setLayerSearchQuery("");
+        setLayerSearchResults([]);
+        setLayerSearchDone(false);
+        setShowLayerSearch(true);
+    };
+
+    const runLayerSearch = async () => {
+        if (!layerSearchQuery.trim()) return;
+        setLayerSearching(true);
+        setLayerSearchDone(false);
+        try {
+            const results = await invoke<SearchHit[]>("search_backups_by_layer", {layerId: layerSearchQuery.trim()});
+            setLayerSearchResults(results);
+            setLayerSearchDone(true);
+        } catch (e) {
+            showToast("error", String(e).split("\n")[0]);
+        } finally {
+            setLayerSearching(false);
+        }
+    };
+
     // ==================== COMMAND PALETTE ====================
     const commandList: CmdItem[] = [
         {
@@ -2373,6 +2965,77 @@ function App() {
             action: () => setDarkMode(d => !d),
             keywords: "theme dark light mode"
         },
+        // NEW v1.4.0
+        {
+            id: "schedules",
+            label: "Schedule Profiles",
+            icon: Calendar,
+            action: () => openSchedules(),
+            keywords: "schedule cron profile backup timer"
+        },
+        {
+            id: "containerSnapshots",
+            label: "Container Snapshots",
+            icon: Container,
+            action: () => openContainerSnapshots(),
+            keywords: "container snapshot capture state"
+        },
+        {
+            id: "migration",
+            label: "Migration Package",
+            icon: Wand2,
+            action: () => openMigration(),
+            keywords: "migration package transfer export"
+        },
+        {
+            id: "pointInTime",
+            label: "Point-in-time Restore",
+            icon: Archive,
+            action: () => openPointInTime(),
+            keywords: "point in time restore rollback date"
+        },
+        {
+            id: "layerDiff",
+            label: "Compare Layers",
+            icon: GitBranch,
+            action: () => openLayerDiff(),
+            keywords: "layer diff compare image"
+        },
+        {
+            id: "layerSearch",
+            label: "Search by Layer",
+            icon: Search,
+            action: () => openLayerSearch(),
+            keywords: "layer search find image"
+        },
+        {
+            id: "dockerHubImport",
+            label: "Import from Docker Hub",
+            icon: CloudDownload,
+            action: () => openDockerHubImport(),
+            keywords: "dockerhub import user repository"
+        },
+        {
+            id: "gfsRotation",
+            label: "GFS Rotation",
+            icon: ListChecks,
+            action: () => openGfsRotation(),
+            keywords: "gfs rotation keep daily weekly monthly"
+        },
+        {
+            id: "integrity",
+            label: "Verify Integrity Chain",
+            icon: ShieldAlert,
+            action: () => verifyIntegrity(),
+            keywords: "integrity chain verify hash"
+        },
+        {
+            id: "diskForecast",
+            label: "Disk Forecast",
+            icon: Calculator,
+            action: () => loadDiskForecast(),
+            keywords: "disk forecast predict growth"
+        },
     ];
 
     const filteredCommands = useMemo(() => {
@@ -2403,8 +3066,12 @@ function App() {
             const inInput = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
             const mod = e.ctrlKey || e.metaKey;
 
-            if (mod && e.key.toLowerCase() === "k") {
+            // Command Palette: Ctrl+K OR Ctrl+Shift+P (fallback)
+            const isK = e.key.toLowerCase() === "k" || e.code === "KeyK";
+            const isShiftP = e.shiftKey && (e.key.toLowerCase() === "p" || e.code === "KeyP");
+            if (mod && (isK || isShiftP)) {
                 e.preventDefault();
+                e.stopPropagation();
                 openCommandPalette();
                 return;
             }
@@ -2439,25 +3106,37 @@ function App() {
                 setShowDeepSearch(false);
                 setShowCleanupAge(false);
                 setShowFilterModal(false);
+                // v1.4.0 modals
+                setShowSchedules(false);
+                setScheduleDraft(null);
+                setShowContainerSnapshots(false);
+                setShowMigration(false);
+                setShowPointInTime(false);
+                setShowLayerDiff(false);
+                setShowDockerHubImport(false);
+                setShowExportScript(false);
+                setShowSelectiveRestore(false);
+                setShowGfsRotation(false);
+                setShowLayerSearch(false);
                 return;
             }
             if (inInput) return;
-            if (mod && e.key.toLowerCase() === "s") {
+            if (mod && (e.key.toLowerCase() === "s" || e.code === "KeyS")) {
                 e.preventDefault();
                 saveAll();
                 return;
             }
-            if (mod && e.key.toLowerCase() === "r") {
+            if (mod && (e.key.toLowerCase() === "r" || e.code === "KeyR")) {
                 e.preventDefault();
                 refreshAll();
                 return;
             }
-            if (mod && e.key.toLowerCase() === "f") {
+            if (mod && (e.key.toLowerCase() === "f" || e.code === "KeyF")) {
                 e.preventDefault();
                 searchRef.current?.focus();
                 return;
             }
-            if (mod && e.key.toLowerCase() === "e") {
+            if (mod && (e.key.toLowerCase() === "e" || e.code === "KeyE")) {
                 e.preventDefault();
                 exportSettingsFn();
                 return;
@@ -2467,8 +3146,8 @@ function App() {
                 deleteSelectedBackups();
             }
         };
-        window.addEventListener("keydown", handler);
-        return () => window.removeEventListener("keydown", handler);
+        window.addEventListener("keydown", handler, true);  // ← capture: true
+        return () => window.removeEventListener("keydown", handler, true);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [tab, selectedBackups, saveAll, exportSettingsFn, deleteSelectedBackups]);
 
@@ -2618,9 +3297,257 @@ function App() {
     // ==================== END OF PART 3 ====================
     // ==================== RENDER ====================
     return (
-        <div className="app">
-            {/* ==================== HEADER ==================== */}
-            <header className="app-header">
+        <div className="app-container">
+            {/* ==================== SIDEBAR ==================== */}
+            <aside className={`sidebar ${sidebarCollapsed ? "collapsed" : ""}`}>
+                {/* Brand at top */}
+                <div className="sidebar-brand">
+                    <span className="brand-icon">🐳</span>
+                    {!sidebarCollapsed && <span className="brand-text">{t("app.title")}</span>}
+                </div>
+
+                {/* Main navigation */}
+                <div className="sidebar-scroll">
+                    <button
+                        className={`sidebar-item ${tab === "images" ? "active" : ""}`}
+                        onClick={() => setTab("images")}
+                        title={t("tabs.images")}
+                    >
+                        <Box size={18}/>
+                        {!sidebarCollapsed && <span>{t("tabs.images")}</span>}
+                    </button>
+                    <button
+                        className={`sidebar-item ${tab === "backups" ? "active" : ""}`}
+                        onClick={() => setTab("backups")}
+                        title={t("tabs.backups")}
+                    >
+                        <FileText size={18}/>
+                        {!sidebarCollapsed && <span>{t("tabs.backups")}</span>}
+                        {!sidebarCollapsed && favoriteCount > 0 && (
+                            <span className="sidebar-badge">★{favoriteCount}</span>
+                        )}
+                    </button>
+                    <button
+                        className={`sidebar-item ${tab === "volumes" ? "active" : ""}`}
+                        onClick={() => setTab("volumes")}
+                        title={t("volumes.title")}
+                    >
+                        <HardDrive size={18}/>
+                        {!sidebarCollapsed && <span>{t("volumes.title")}</span>}
+                    </button>
+                    <button
+                        className={`sidebar-item ${tab === "timeline" ? "active" : ""}`}
+                        onClick={() => setTab("timeline")}
+                        title={t("tabs.timeline")}
+                    >
+                        <Clock size={18}/>
+                        {!sidebarCollapsed && <span>{t("tabs.timeline")}</span>}
+                    </button>
+
+                    {!sidebarCollapsed && (
+                        <div className="sidebar-group-title">{t("menu.analysis")}</div>
+                    )}
+                    <button
+                        className="sidebar-item"
+                        onClick={() => openHealthReport()}
+                        title={t("health.open")}
+                    >
+                        <Heart size={18}/>
+                        {!sidebarCollapsed && <span>{t("health.open")}</span>}
+                    </button>
+                    <button
+                        className="sidebar-item"
+                        onClick={() => openValidateAll()}
+                        title={t("validateAll.open")}
+                    >
+                        <ShieldCheck size={18}/>
+                        {!sidebarCollapsed && <span>{t("validateAll.open")}</span>}
+                    </button>
+                    <button
+                        className="sidebar-item"
+                        onClick={() => openCompareTwo()}
+                        title={t("compareTwo.open")}
+                    >
+                        <GitCompare size={18}/>
+                        {!sidebarCollapsed && <span>{t("compareTwo.open")}</span>}
+                    </button>
+                    <button
+                        className="sidebar-item"
+                        onClick={() => openSizeHistory()}
+                        title={t("sizeHistory.open")}
+                    >
+                        <BarChart3 size={18}/>
+                        {!sidebarCollapsed && <span>{t("sizeHistory.open")}</span>}
+                    </button>
+                    <button
+                        className="sidebar-item"
+                        onClick={() => openDeepSearch()}
+                        title={t("deepSearch.open")}
+                    >
+                        <Search size={18}/>
+                        {!sidebarCollapsed && <span>{t("deepSearch.open")}</span>}
+                    </button>
+
+                    {!sidebarCollapsed && (
+                        <div className="sidebar-group-title">{t("menu.tools")}</div>
+                    )}
+                    <button
+                        className="sidebar-item"
+                        onClick={() => openSnapshots()}
+                        title={t("snapshots.open")}
+                    >
+                        <Camera size={18}/>
+                        {!sidebarCollapsed && <span>{t("snapshots.open")}</span>}
+                    </button>
+                    <button
+                        className="sidebar-item"
+                        onClick={() => openCleanup()}
+                        title={t("cleanup.open")}
+                    >
+                        <Sparkles size={18}/>
+                        {!sidebarCollapsed && <span>{t("cleanup.open")}</span>}
+                    </button>
+                    <button
+                        className="sidebar-item"
+                        onClick={() => openCleanupAge()}
+                        title={t("cleanupAge.open")}
+                    >
+                        <Trash2 size={18}/>
+                        {!sidebarCollapsed && <span>{t("cleanupAge.open")}</span>}
+                    </button>
+                    <button
+                        className="sidebar-item"
+                        onClick={() => setShowPortableModal(true)}
+                        title={t("portable.open")}
+                    >
+                        <Usb size={18}/>
+                        {!sidebarCollapsed && <span>{t("portable.open")}</span>}
+                    </button>
+                    <button
+                        className="sidebar-item"
+                        onClick={() => openImportAnywhere()}
+                        title={t("importAnywhere.open")}
+                    >
+                        <FilePlus size={18}/>
+                        {!sidebarCollapsed && <span>{t("importAnywhere.open")}</span>}
+                    </button>
+                    <button
+                        className="sidebar-item"
+                        onClick={() => setShowReportModal(true)}
+                        title={t("report.open")}
+                    >
+                        <FileSpreadsheet size={18}/>
+                        {!sidebarCollapsed && <span>{t("report.open")}</span>}
+                    </button>
+
+                    <button
+                        className="sidebar-item"
+                        onClick={() => openSchedules()}
+                        title="Schedule Profiles"
+                    >
+                        <Calendar size={18}/>
+                        {!sidebarCollapsed && <span>Schedule Profiles</span>}
+                    </button>
+                    <button
+                        className="sidebar-item"
+                        onClick={() => openContainerSnapshots()}
+                        title="Container Snapshots"
+                    >
+                        <Container size={18}/>
+                        {!sidebarCollapsed && <span>Container Snapshots</span>}
+                    </button>
+                    <button
+                        className="sidebar-item"
+                        onClick={() => openMigration()}
+                        title="Migration Package"
+                    >
+                        <Wand2 size={18}/>
+                        {!sidebarCollapsed && <span>Migration Package</span>}
+                    </button>
+                    <button
+                        className="sidebar-item"
+                        onClick={() => openPointInTime()}
+                        title="Point-in-time Restore"
+                    >
+                        <Archive size={18}/>
+                        {!sidebarCollapsed && <span>Point-in-time Restore</span>}
+                    </button>
+                    <button
+                        className="sidebar-item"
+                        onClick={() => openLayerDiff()}
+                        title="Compare Layers"
+                    >
+                        <GitBranch size={18}/>
+                        {!sidebarCollapsed && <span>Compare Layers</span>}
+                    </button>
+                    <button
+                        className="sidebar-item"
+                        onClick={() => openLayerSearch()}
+                        title="Search by Layer"
+                    >
+                        <ListChecks size={18}/>
+                        {!sidebarCollapsed && <span>Search by Layer</span>}
+                    </button>
+                    <button
+                        className="sidebar-item"
+                        onClick={() => openDockerHubImport()}
+                        title="Import from Docker Hub"
+                    >
+                        <CloudDownload size={18}/>
+                        {!sidebarCollapsed && <span>Import from Docker Hub</span>}
+                    </button>
+                    <button
+                        className="sidebar-item"
+                        onClick={() => openGfsRotation()}
+                        title="GFS Rotation"
+                    >
+                        <ListChecks size={18}/>
+                        {!sidebarCollapsed && <span>GFS Rotation</span>}
+                    </button>
+                    <button
+                        className="sidebar-item"
+                        onClick={() => verifyIntegrity()}
+                        title="Verify Integrity Chain"
+                    >
+                        <ShieldAlert size={18}/>
+                        {!sidebarCollapsed && <span>Verify Integrity</span>}
+                    </button>
+                    <button
+                        className="sidebar-item"
+                        onClick={() => loadDiskForecast()}
+                        title="Disk Forecast"
+                    >
+                        <Calculator size={18}/>
+                        {!sidebarCollapsed && <span>Disk Forecast</span>}
+                    </button>
+
+                    <div className="sidebar-divider"/>
+
+                    <button
+                        className={`sidebar-item ${tab === "settings" ? "active" : ""}`}
+                        onClick={() => setTab("settings")}
+                        title={t("settings.title")}
+                    >
+                        <SettingsIcon size={18}/>
+                        {!sidebarCollapsed && <span>{t("settings.title")}</span>}
+                        {!sidebarCollapsed && settingsDirty && <span className="tab-dirty-dot"/>}
+                    </button>
+                </div>
+
+                {/* Toggle button at bottom */}
+                <button
+                    className="sidebar-toggle"
+                    onClick={() => setSidebarCollapsed((v) => !v)}
+                    title={sidebarCollapsed ? t("sidebar.expand") : t("sidebar.collapse")}
+                >
+                    {sidebarCollapsed ? <PanelLeftOpen size={16}/> : <PanelLeftClose size={16}/>}
+                </button>
+            </aside>
+
+            {/* ==================== MAIN CONTENT ==================== */}
+            <div className="main-content">
+                {/* ==================== HEADER ==================== */}
+                <header className="app-header">
                 <div className="app-brand">
                     <span className="brand-icon">🐳</span>
                     <h1>{t("app.title")}</h1>
@@ -2690,77 +3617,8 @@ function App() {
                                     <HardDrive size={14}/> <span>{t("diskUsage.open")}</span>
                                 </button>
 
-                                <div className="dropdown-category">{t("menu.analysis")}</div>
-                                <button className="dropdown-item" onClick={() => {
-                                    setShowMainMenu(false);
-                                    openHealthReport();
-                                }}>
-                                    <Heart size={14}/> <span>{t("health.open")}</span>
-                                </button>
-                                <button className="dropdown-item" onClick={() => {
-                                    setShowMainMenu(false);
-                                    openValidateAll();
-                                }}>
-                                    <ShieldCheck size={14}/> <span>{t("validateAll.open")}</span>
-                                </button>
-                                <button className="dropdown-item" onClick={() => {
-                                    setShowMainMenu(false);
-                                    openCompareTwo();
-                                }}>
-                                    <GitCompare size={14}/> <span>{t("compareTwo.open")}</span>
-                                </button>
-                                <button className="dropdown-item" onClick={() => {
-                                    setShowMainMenu(false);
-                                    openSizeHistory();
-                                }}>
-                                    <BarChart3 size={14}/> <span>{t("sizeHistory.open")}</span>
-                                </button>
-                                <button className="dropdown-item" onClick={() => {
-                                    setShowMainMenu(false);
-                                    openDeepSearch();
-                                }}>
-                                    <Search size={14}/> <span>{t("deepSearch.open")}</span>
-                                </button>
-
-                                <div className="dropdown-category">{t("menu.tools")}</div>
-                                <button className="dropdown-item" onClick={() => {
-                                    setShowMainMenu(false);
-                                    openSnapshots();
-                                }}>
-                                    <Camera size={14}/> <span>{t("snapshots.open")}</span>
-                                </button>
-                                <button className="dropdown-item" onClick={() => {
-                                    setShowMainMenu(false);
-                                    openCleanup();
-                                }}>
-                                    <Sparkles size={14}/> <span>{t("cleanup.open")}</span>
-                                </button>
-                                <button className="dropdown-item" onClick={() => {
-                                    setShowMainMenu(false);
-                                    openCleanupAge();
-                                }}>
-                                    <Trash2 size={14}/> <span>{t("cleanupAge.open")}</span>
-                                </button>
-                                <button className="dropdown-item" onClick={() => {
-                                    setShowMainMenu(false);
-                                    setShowPortableModal(true);
-                                }}>
-                                    <Usb size={14}/> <span>{t("portable.open")}</span>
-                                </button>
-                                <button className="dropdown-item" onClick={() => {
-                                    setShowMainMenu(false);
-                                    openImportAnywhere();
-                                }}>
-                                    <FilePlus size={14}/> <span>{t("importAnywhere.open")}</span>
-                                </button>
-                                <button className="dropdown-item" onClick={() => {
-                                    setShowMainMenu(false);
-                                    setShowReportModal(true);
-                                }}>
-                                    <FileSpreadsheet size={14}/> <span>{t("report.open")}</span>
-                                </button>
-
                                 <div className="dropdown-sep"/>
+
                                 <button className="dropdown-item" onClick={() => {
                                     setShowMainMenu(false);
                                     openEncryptionModal();
@@ -2810,45 +3668,6 @@ function App() {
                     </button>
                 </div>
             )}
-
-            {/* ==================== TABS ==================== */}
-            <div className="tabs">
-                <button className={tab === "images" ? "tab active" : "tab"} onClick={() => {
-                    setTab("images");
-                    setSearchQuery("");
-                }}>
-                    🐳 {t("tabs.images")} <span className="tab-count">{images.length}</span>
-                </button>
-                <button className={tab === "backups" ? "tab active" : "tab"} onClick={() => {
-                    setTab("backups");
-                    setSearchQuery("");
-                }}>
-                    📁 {t("tabs.backups")} <span className="tab-count">{backups.length}</span>
-                    {favoriteCount > 0 && <span className="fav-count-badge">★{favoriteCount}</span>}
-                </button>
-                <button className={tab === "volumes" ? "tab active" : "tab"} onClick={() => {
-                    setTab("volumes");
-                    setSearchQuery("");
-                }}>
-                    💾 {t("volumes.title")} <span className="tab-count">{volumes.length}</span>
-                </button>
-                <button className={tab === "timeline" ? "tab active" : "tab"} onClick={() => {
-                    setTab("timeline");
-                    setSearchQuery("");
-                }}>
-                    <Clock size={14}/> {t("tabs.timeline")}
-                </button>
-                <button className={tab === "settings" ? "tab active" : "tab"} onClick={() => {
-                    setTab("settings");
-                    setSearchQuery("");
-                }}>
-                    <SettingsIcon size={14}/> {t("settings.title")}
-                    {settingsDirty && <span className="tab-dirty-dot" title={t("settings.unsavedChanges")}/>}
-                </button>
-                <div className="backup-dir" dir="ltr" title={settings?.backup_dir}>
-                    📂 <span className="dir-text">{settings?.backup_dir || "..."}</span>
-                </div>
-            </div>
 
             {/* ==================== TOOLBAR ==================== */}
             {tab !== "settings" && tab !== "timeline" && (
@@ -3226,6 +4045,17 @@ function App() {
                                                                     label: b.favorite ? `☆ ${t("common.unfavorite")}` : `★ ${t("common.favorite")}`,
                                                                     onClick: () => toggleFavorite(b)
                                                                 },
+                                                                // NEW v1.4.0
+                                                                ...(isVolume || b.encrypted ? [] : [
+                                                                    {
+                                                                        label: `📜 Export as Script`,
+                                                                        onClick: () => openExportScript(b)
+                                                                    },
+                                                                    {
+                                                                        label: `📦 Selective Restore`,
+                                                                        onClick: () => openSelectiveRestore(b)
+                                                                    },
+                                                                ]),
                                                                 {
                                                                     label: `📂 ${t("common.showInFolder")}`,
                                                                     onClick: () => openFileLocation(b.path)
@@ -3889,6 +4719,149 @@ function App() {
                                         <option value="docker">{t("format.docker")}</option>
                                         <option value="oci">{t("format.oci")}</option>
                                     </select>
+                                </div>
+                            </section>
+
+                            {/* PERFORMANCE (v1.4.0) */}
+                            <section className="settings-section">
+                                <h3>Performance</h3>
+                                <div className="settings-row">
+                                    <div className="settings-label">
+                                        <div className="settings-label-title">Parallel save count</div>
+                                        <div className="settings-label-desc">How many images to save simultaneously (1 =
+                                            sequential, 3 = default, max 8)
+                                        </div>
+                                    </div>
+                                    <input className="text-input" type="number" min={1} max={8} style={{width: 100}}
+                                           dir="ltr"
+                                           value={settingsDraft.parallel_save_count}
+                                           onChange={(e) => setSettingsDraft({
+                                               ...settingsDraft,
+                                               parallel_save_count: Math.min(8, Math.max(1, Number(e.target.value)))
+                                           })}/>
+                                </div>
+                                <div className="settings-row">
+                                    <div className="settings-label">
+                                        <div className="settings-label-title">Resume interrupted saves</div>
+                                        <div className="settings-label-desc">Clean up .partial files from interrupted
+                                            saves
+                                        </div>
+                                    </div>
+                                    <Toggle value={settingsDraft.resume_enabled}
+                                            onChange={(v) => setSettingsDraft({...settingsDraft, resume_enabled: v})}/>
+                                </div>
+                            </section>
+
+                            {/* SCHEDULING (v1.4.0) */}
+                            <section className="settings-section">
+                                <h3>Scheduling & Automation</h3>
+                                <div className="settings-row">
+                                    <div className="settings-label">
+                                        <div className="settings-label-title">Enable cron scheduler</div>
+                                        <div className="settings-label-desc">Run schedule profiles at their cron times
+                                        </div>
+                                    </div>
+                                    <Toggle value={settingsDraft.cron_enabled}
+                                            onChange={(v) => setSettingsDraft({...settingsDraft, cron_enabled: v})}/>
+                                </div>
+                                <div className="settings-row">
+                                    <div className="settings-label">
+                                        <div className="settings-label-title">Auto-validate interval (days)</div>
+                                        <div className="settings-label-desc">0 = disabled. Automatically validate all
+                                            backups every N days
+                                        </div>
+                                    </div>
+                                    <input className="text-input" type="number" min={0} style={{width: 100}} dir="ltr"
+                                           value={settingsDraft.auto_validate_interval_days}
+                                           onChange={(e) => setSettingsDraft({
+                                               ...settingsDraft,
+                                               auto_validate_interval_days: Math.max(0, Number(e.target.value))
+                                           })}/>
+                                </div>
+                            </section>
+
+                            {/* RETENTION (v1.4.0) */}
+                            <section className="settings-section">
+                                <h3>GFS Retention</h3>
+                                <div className="settings-row">
+                                    <div className="settings-label">
+                                        <div className="settings-label-title">Keep daily</div>
+                                        <div className="settings-label-desc">Number of daily backups to keep per image
+                                        </div>
+                                    </div>
+                                    <input className="text-input" type="number" min={0} style={{width: 100}} dir="ltr"
+                                           value={settingsDraft.gfs_keep_daily}
+                                           onChange={(e) => setSettingsDraft({
+                                               ...settingsDraft,
+                                               gfs_keep_daily: Math.max(0, Number(e.target.value))
+                                           })}/>
+                                </div>
+                                <div className="settings-row">
+                                    <div className="settings-label">
+                                        <div className="settings-label-title">Keep weekly</div>
+                                    </div>
+                                    <input className="text-input" type="number" min={0} style={{width: 100}} dir="ltr"
+                                           value={settingsDraft.gfs_keep_weekly}
+                                           onChange={(e) => setSettingsDraft({
+                                               ...settingsDraft,
+                                               gfs_keep_weekly: Math.max(0, Number(e.target.value))
+                                           })}/>
+                                </div>
+                                <div className="settings-row">
+                                    <div className="settings-label">
+                                        <div className="settings-label-title">Keep monthly</div>
+                                    </div>
+                                    <input className="text-input" type="number" min={0} style={{width: 100}} dir="ltr"
+                                           value={settingsDraft.gfs_keep_monthly}
+                                           onChange={(e) => setSettingsDraft({
+                                               ...settingsDraft,
+                                               gfs_keep_monthly: Math.max(0, Number(e.target.value))
+                                           })}/>
+                                </div>
+                                <div className="settings-row">
+                                    <div className="settings-label">
+                                        <div className="settings-label-title">Disk warning threshold (MB)</div>
+                                        <div className="settings-label-desc">Used by Disk Forecast to estimate days
+                                            until full
+                                        </div>
+                                    </div>
+                                    <input className="text-input" type="number" min={100} style={{width: 120}} dir="ltr"
+                                           value={settingsDraft.disk_warning_threshold_mb}
+                                           onChange={(e) => setSettingsDraft({
+                                               ...settingsDraft,
+                                               disk_warning_threshold_mb: Math.max(100, Number(e.target.value))
+                                           })}/>
+                                </div>
+                            </section>
+
+                            {/* INTEGRITY (v1.4.0) */}
+                            <section className="settings-section">
+                                <h3>Integrity & Migration</h3>
+                                <div className="settings-row">
+                                    <div className="settings-label">
+                                        <div className="settings-label-title">Integrity chain</div>
+                                        <div className="settings-label-desc">Store prev_hash in manifest entries to
+                                            detect tampering
+                                        </div>
+                                    </div>
+                                    <Toggle value={settingsDraft.integrity_chain_enabled}
+                                            onChange={(v) => setSettingsDraft({
+                                                ...settingsDraft,
+                                                integrity_chain_enabled: v
+                                            })}/>
+                                </div>
+                                <div className="settings-row">
+                                    <div className="settings-label">
+                                        <div className="settings-label-title">Include settings in migration</div>
+                                        <div className="settings-label-desc">Copy settings.json into migration
+                                            packages
+                                        </div>
+                                    </div>
+                                    <Toggle value={settingsDraft.migration_include_settings}
+                                            onChange={(v) => setSettingsDraft({
+                                                ...settingsDraft,
+                                                migration_include_settings: v
+                                            })}/>
                                 </div>
                             </section>
 
@@ -5218,21 +6191,609 @@ function App() {
                 </div>
             )}
 
+                {/* ==================== NEW v1.4.0 MODALS ==================== */}
+
+                {/* ============ SCHEDULES MODAL ============ */}
+                {showSchedules && (
+                    <div className="modal-overlay" onClick={() => setShowSchedules(false)}>
+                        <div className="modal modal-schedules" onClick={(e) => e.stopPropagation()}>
+                            <h2><Calendar size={18} style={{display: "inline", marginInlineEnd: 6}}/>Schedule Profiles
+                            </h2>
+                            {!scheduleDraft ? (
+                                <>
+                                    {schedules.length === 0 ? (
+                                        <EmptyState iconNode={<Calendar size={36}/>} title="No schedules yet"
+                                                    hint="Create a schedule to run backups automatically at specific times (cron)"/>
+                                    ) : (
+                                        <div className="schedule-list">
+                                            {schedules.map((s) => (
+                                                <div key={s.name} className="schedule-row">
+                                                    <div className="schedule-info">
+                                                        <div className="schedule-name">
+                                                            {s.name}
+                                                            {!s.enabled &&
+                                                                <span className="schedule-disabled-tag">disabled</span>}
+                                                        </div>
+                                                        <div className="schedule-meta">
+                                                            <code>{s.cron_expression}</code>
+                                                            <span className="muted">·</span>
+                                                            <span
+                                                                className="muted">{s.images.length === 0 ? "all images" : `${s.images.length} image(s)`}</span>
+                                                        </div>
+                                                    </div>
+                                                    <div className="schedule-actions">
+                                                        <button className="mini-btn" onClick={() => runSchedule(s.name)}
+                                                                disabled={isBusy} title="Run now">▶
+                                                        </button>
+                                                        <button className="mini-btn" onClick={() => editSchedule(s)}
+                                                                disabled={isBusy} title="Edit">✏
+                                                        </button>
+                                                        <button className="mini-btn danger"
+                                                                onClick={() => deleteSchedule(s.name)} disabled={isBusy}
+                                                                title="Delete">🗑
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                    <div className="modal-actions">
+                                        <button className="btn-primary" onClick={() => editSchedule(null)}>
+                                            <Calendar size={14}/> <span>New Schedule</span>
+                                        </button>
+                                        <span style={{flex: 1}}/>
+                                        <button onClick={() => setShowSchedules(false)}>Close</button>
+                                    </div>
+                                </>
+                            ) : (
+                                <>
+                                    <div className="form-group">
+                                        <label>Name</label>
+                                        <input className="text-input" value={scheduleDraft.name}
+                                               onChange={(e) => setScheduleDraft({
+                                                   ...scheduleDraft,
+                                                   name: e.target.value
+                                               })}
+                                               placeholder="e.g. Nightly Backup" autoFocus/>
+                                    </div>
+                                    <div className="form-group">
+                                        <label>Cron expression</label>
+                                        <input className="text-input" value={scheduleDraft.cron_expression}
+                                               onChange={(e) => setScheduleDraft({
+                                                   ...scheduleDraft,
+                                                   cron_expression: e.target.value
+                                               })}
+                                               placeholder="0 0 2 * * * *" dir="ltr"/>
+                                        <div className="settings-label-desc" style={{marginTop: 4}}>
+                                            Format: sec min hour day month dow year · Example: "0 0 2 * * * *" = 2 AM
+                                            daily
+                                        </div>
+                                        <button className="btn btn-secondary mini" style={{marginTop: 6}}
+                                                onClick={() => previewCron(scheduleDraft.cron_expression)}>
+                                            Preview next 3 runs
+                                        </button>
+                                        {cronPreview.length > 0 && (
+                                            <div className="cron-preview">
+                                                {cronPreview.map((r, i) => (
+                                                    <div key={i} className="cron-preview-row">
+                                                        <Calendar size={12}/> {r.iso}
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                    <div className="form-group">
+                                        <label>Images (comma-separated, empty = all)</label>
+                                        <input className="text-input" value={scheduleDraft.images.join(", ")}
+                                               onChange={(e) => setScheduleDraft({
+                                                   ...scheduleDraft,
+                                                   images: e.target.value.split(",").map(s => s.trim()).filter(s => s.length > 0),
+                                               })}
+                                               placeholder="nginx:latest, redis:7 (empty for all)" dir="ltr"/>
+                                    </div>
+                                    <div className="form-group">
+                                        <label style={{display: "flex", alignItems: "center", gap: 8}}>
+                                            <Toggle value={scheduleDraft.enabled}
+                                                    onChange={(v) => setScheduleDraft({...scheduleDraft, enabled: v})}/>
+                                            <span>Enabled</span>
+                                        </label>
+                                    </div>
+                                    <div className="form-group">
+                                        <label>Notes (optional)</label>
+                                        <input className="text-input" value={scheduleDraft.notes}
+                                               onChange={(e) => setScheduleDraft({
+                                                   ...scheduleDraft,
+                                                   notes: e.target.value
+                                               })}
+                                               placeholder="Notes to attach to each backup"/>
+                                    </div>
+                                    <div className="modal-actions">
+                                        <button onClick={() => setScheduleDraft(null)}>← Back</button>
+                                        <span style={{flex: 1}}/>
+                                        <button onClick={() => setScheduleDraft(null)}>Cancel</button>
+                                        <button className="btn-primary" onClick={saveSchedule}
+                                                disabled={!scheduleDraft.name.trim()}>
+                                            <Save size={14}/> <span>Save Schedule</span>
+                                        </button>
+                                    </div>
+                                </>
+                            )}
+                        </div>
+                    </div>
+                )}
+
+                {/* ============ CONTAINER SNAPSHOTS MODAL ============ */}
+                {showContainerSnapshots && (
+                    <div className="modal-overlay" onClick={() => setShowContainerSnapshots(false)}>
+                        <div className="modal modal-snapshots" onClick={(e) => e.stopPropagation()}>
+                            <h2><Container size={18} style={{display: "inline", marginInlineEnd: 6}}/>Container
+                                Snapshots</h2>
+                            <p className="confirm-message" style={{marginBottom: 12}}>
+                                Capture all containers' config, env, ports, and volumes in one bundle.
+                            </p>
+                            {containerSnapshots.length === 0 ? (
+                                <EmptyState iconNode={<Container size={36}/>} title="No container snapshots yet"/>
+                            ) : (
+                                <div className="snapshot-list">
+                                    {containerSnapshots.map((s) => (
+                                        <div key={s.name} className="snapshot-row">
+                                            <div className="snapshot-info">
+                                                <div className="snapshot-name">{s.name}</div>
+                                                <div className="snapshot-meta">{s.container_count} container(s)
+                                                    · {s.size_mb.toFixed(1)} MB
+                                                </div>
+                                            </div>
+                                            <div className="snapshot-actions">
+                                                <button className="mini-btn"
+                                                        onClick={() => restoreContainerSnapshot(s.name)}
+                                                        disabled={isBusy} title="Restore">📥
+                                                </button>
+                                                <button className="mini-btn" onClick={() => openFileLocation(s.path)}
+                                                        title="Show in folder">📂
+                                                </button>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                            <div className="modal-actions">
+                                <button className="btn-primary" onClick={createContainerSnapshot} disabled={isBusy}>
+                                    <Container size={14}/> <span>Create Snapshot</span>
+                                </button>
+                                <button className="icon-btn" onClick={loadContainerSnapshots} title="Refresh">
+                                    <RefreshCw size={16}/>
+                                </button>
+                                <span style={{flex: 1}}/>
+                                <button onClick={() => setShowContainerSnapshots(false)}>Close</button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* ============ MIGRATION MODAL ============ */}
+                {showMigration && (
+                    <div className="modal-overlay" onClick={() => setShowMigration(false)}>
+                        <div className="modal modal-migration" onClick={(e) => e.stopPropagation()}>
+                            <h2><Wand2 size={18} style={{display: "inline", marginInlineEnd: 6}}/>Migration Package</h2>
+                            <p className="confirm-message" style={{marginBottom: 12}}>
+                                Create a self-contained folder with all backups, manifest, settings, and a restore
+                                script.
+                                Copy it to a USB drive or another computer.
+                            </p>
+                            <div className="form-group">
+                                <label>Target directory</label>
+                                <div style={{display: "flex", gap: 8}}>
+                                    <input className="text-input" value={migrationTargetDir} readOnly dir="ltr"
+                                           style={{flex: 1}}/>
+                                    <button className="btn btn-secondary" onClick={pickMigrationTargetDir}>
+                                        <FolderOpen size={14}/> <span>Choose...</span>
+                                    </button>
+                                </div>
+                            </div>
+                            <div className="form-group">
+                                <label>Images to include (leave empty = all images)</label>
+                                <div className="migration-image-list">
+                                    {backups.filter((b) => b.kind !== "volume" && b.image_name).map((b) => {
+                                        const name = b.image_name!;
+                                        return (
+                                            <label key={name} className="migration-image-row">
+                                                <input type="checkbox" checked={migrationSelectedImages.has(name)}
+                                                       onChange={() => setMigrationSelectedImages((p) => {
+                                                           const n = new Set(p);
+                                                           n.has(name) ? n.delete(name) : n.add(name);
+                                                           return n;
+                                                       })}/>
+                                                <span className="ltr-cell">{name}</span>
+                                            </label>
+                                        );
+                                    })}
+                                </div>
+                                <div className="settings-label-desc">Leave all unchecked to include every image</div>
+                            </div>
+                            {migrationResult && (
+                                <div className="compare-section">
+                                    <div className="compare-item"><span
+                                        style={{color: "var(--success)"}}>✓</span> {migrationResult.files_copied} file(s)
+                                        copied ({migrationResult.total_size_mb.toFixed(1)} MB)
+                                    </div>
+                                    <div className="compare-item">
+                                        <span>📄</span> manifest {migrationResult.manifest_included ? "✓" : "✗"} ·
+                                        settings {migrationResult.settings_included ? "✓" : "✗"} ·
+                                        script {migrationResult.script_generated ? "✓" : "✗"}</div>
+                                </div>
+                            )}
+                            <div className="modal-actions">
+                                <button className="btn-primary" onClick={createMigration}
+                                        disabled={!migrationTargetDir || isBusy}>
+                                    <Wand2 size={14}/> <span>Create Package</span>
+                                </button>
+                                <span style={{flex: 1}}/>
+                                <button onClick={() => setShowMigration(false)}>Close</button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* ============ POINT-IN-TIME RESTORE MODAL ============ */}
+                {showPointInTime && (
+                    <div className="modal-overlay" onClick={() => setShowPointInTime(false)}>
+                        <div className="modal modal-confirm" onClick={(e) => e.stopPropagation()}>
+                            <h2><Archive size={18} style={{display: "inline", marginInlineEnd: 6}}/>Point-in-time
+                                Restore</h2>
+                            <p className="confirm-message" style={{marginBottom: 12}}>
+                                Restore all backups created before the specified date. Newer backups are ignored.
+                            </p>
+                            <div className="form-group">
+                                <label>Restore to date/time</label>
+                                <input className="text-input" type="datetime-local" value={pointInTimeDate}
+                                       onChange={(e) => setPointInTimeDate(e.target.value)}/>
+                            </div>
+                            <div className="modal-actions">
+                                <span style={{flex: 1}}/>
+                                <button onClick={() => setShowPointInTime(false)}>Cancel</button>
+                                <button className="btn-primary" onClick={runPointInTime}
+                                        disabled={!pointInTimeDate || isBusy}>
+                                    <Archive size={14}/> <span>Restore</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* ============ LAYER DIFF MODAL ============ */}
+                {showLayerDiff && (
+                    <div className="modal-overlay" onClick={() => setShowLayerDiff(false)}>
+                        <div className="modal modal-compare-two" onClick={(e) => e.stopPropagation()}>
+                            <h2><GitBranch size={18} style={{display: "inline", marginInlineEnd: 6}}/>Compare Layers
+                            </h2>
+                            {!layerDiffResult ? (
+                                <>
+                                    <p className="confirm-message" style={{marginBottom: 12}}>
+                                        Compare layers between two backup files.
+                                    </p>
+                                    <div className="form-group">
+                                        <label>First file</label>
+                                        <div style={{display: "flex", gap: 8}}>
+                                            <input className="text-input" value={layerDiffFile1} readOnly dir="ltr"
+                                                   style={{flex: 1}}/>
+                                            <button className="btn btn-secondary" onClick={pickLayerDiffFile1}>Select
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div className="form-group">
+                                        <label>Second file</label>
+                                        <div style={{display: "flex", gap: 8}}>
+                                            <input className="text-input" value={layerDiffFile2} readOnly dir="ltr"
+                                                   style={{flex: 1}}/>
+                                            <button className="btn btn-secondary" onClick={pickLayerDiffFile2}>Select
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div className="modal-actions">
+                                        <span style={{flex: 1}}/>
+                                        <button onClick={() => setShowLayerDiff(false)}>Cancel</button>
+                                        <button className="btn-primary" onClick={runLayerDiff}
+                                                disabled={!layerDiffFile1 || !layerDiffFile2 || isBusy}>
+                                            Compare
+                                        </button>
+                                    </div>
+                                </>
+                            ) : (
+                                <>
+                                    <div className="compare-section">
+                                        <h3 className="compare-common-title">✓ In both
+                                            ({layerDiffResult.layers_in_both.length})</h3>
+                                        <div className="compare-list">
+                                            {layerDiffResult.layers_in_both.map((l) => (
+                                                <div key={l} className="compare-item"><code>{l.slice(0, 16)}...</code>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                    <div className="compare-section">
+                                        <h3 className="compare-missing-title">✗ Only
+                                            in {layerDiffResult.file1_name} ({layerDiffResult.layers_only_in_1.length})</h3>
+                                        <div className="compare-list">
+                                            {layerDiffResult.layers_only_in_1.map((l) => (
+                                                <div key={l} className="compare-item missing">
+                                                    <code>{l.slice(0, 16)}...</code></div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                    <div className="compare-section">
+                                        <h3 className="compare-extra-title">➕ Only
+                                            in {layerDiffResult.file2_name} ({layerDiffResult.layers_only_in_2.length})</h3>
+                                        <div className="compare-list">
+                                            {layerDiffResult.layers_only_in_2.map((l) => (
+                                                <div key={l} className="compare-item extra">
+                                                    <code>{l.slice(0, 16)}...</code></div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                    <div className="modal-actions">
+                                        <button onClick={() => setLayerDiffResult(null)}>← Back</button>
+                                        <span style={{flex: 1}}/>
+                                        <button onClick={() => setShowLayerDiff(false)}>Close</button>
+                                    </div>
+                                </>
+                            )}
+                        </div>
+                    </div>
+                )}
+
+                {/* ============ DOCKERHUB IMPORT MODAL ============ */}
+                {showDockerHubImport && (
+                    <div className="modal-overlay" onClick={() => setShowDockerHubImport(false)}>
+                        <div className="modal modal-confirm" onClick={(e) => e.stopPropagation()}>
+                            <h2><CloudDownload size={18} style={{display: "inline", marginInlineEnd: 6}}/>Import from
+                                Docker Hub</h2>
+                            <p className="confirm-message" style={{marginBottom: 12}}>
+                                Enter a Docker Hub username to pull all their public repositories.
+                            </p>
+                            <div className="form-group">
+                                <label>Docker Hub username</label>
+                                <input className="text-input" value={dockerHubUsername}
+                                       onChange={(e) => setDockerHubUsername(e.target.value)}
+                                       placeholder="e.g. nginx" dir="ltr" autoFocus/>
+                            </div>
+                            <div className="modal-actions">
+                                <span style={{flex: 1}}/>
+                                <button onClick={() => setShowDockerHubImport(false)}>Cancel</button>
+                                <button className="btn-primary" onClick={runDockerHubImport}
+                                        disabled={!dockerHubUsername.trim() || dockerHubImporting}>
+                                    {dockerHubImporting ? "Importing..." : "Import"}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* ============ EXPORT SCRIPT MODAL ============ */}
+                {showExportScript && exportScriptFile && (
+                    <div className="modal-overlay" onClick={() => setShowExportScript(false)}>
+                        <div className="modal modal-confirm" onClick={(e) => e.stopPropagation()}>
+                            <h2>📜 Export as Script</h2>
+                            <p className="confirm-message" style={{marginBottom: 12}}>
+                                Generate a shell/PowerShell script that restores this backup. Save it next to the backup
+                                file.
+                            </p>
+                            <p className="confirm-message">
+                                <code className="ltr-cell">{exportScriptFile.name}</code>
+                            </p>
+                            <div className="modal-actions">
+                                <span style={{flex: 1}}/>
+                                <button onClick={() => setShowExportScript(false)}>Cancel</button>
+                                <button className="btn-primary" onClick={runExportScript}>
+                                    <FileText size={14}/> <span>Export Script</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* ============ SELECTIVE RESTORE MODAL ============ */}
+                {showSelectiveRestore && selectiveRestoreFile && (
+                    <div className="modal-overlay" onClick={() => setShowSelectiveRestore(false)}>
+                        <div className="modal modal-confirm" onClick={(e) => e.stopPropagation()}>
+                            <h2><Archive size={18} style={{display: "inline", marginInlineEnd: 6}}/>Selective Restore
+                            </h2>
+                            <p className="confirm-message" style={{marginBottom: 12}}>
+                                Extract only specific files from this backup. Patterns are comma-separated.
+                            </p>
+                            <p className="confirm-message">
+                                <code className="ltr-cell">{selectiveRestoreFile.name}</code>
+                            </p>
+                            <div className="form-group">
+                                <label>File patterns</label>
+                                <input className="text-input" value={selectiveRestorePatterns}
+                                       onChange={(e) => setSelectiveRestorePatterns(e.target.value)}
+                                       placeholder="e.g. etc/nginx/*.conf, app/*.py" dir="ltr"/>
+                            </div>
+                            <div className="modal-actions">
+                                <span style={{flex: 1}}/>
+                                <button onClick={() => setShowSelectiveRestore(false)}>Cancel</button>
+                                <button className="btn-primary" onClick={runSelectiveRestore}
+                                        disabled={!selectiveRestorePatterns.trim() || isBusy}>
+                                    <Archive size={14}/> <span>Restore</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* ============ GFS ROTATION MODAL ============ */}
+                {showGfsRotation && (
+                    <div className="modal-overlay" onClick={() => setShowGfsRotation(false)}>
+                        <div className="modal modal-confirm" onClick={(e) => e.stopPropagation()}>
+                            <h2><ListChecks size={18} style={{display: "inline", marginInlineEnd: 6}}/>GFS Rotation</h2>
+                            <p className="confirm-message" style={{marginBottom: 12}}>
+                                Grandfather-Father-Son retention policy. Keep N daily, weekly, and monthly backups per
+                                image. Older backups are deleted.
+                            </p>
+                            <div className="form-group">
+                                <label>Keep daily</label>
+                                <input className="text-input" type="number" min={0} value={gfsDaily}
+                                       onChange={(e) => setGfsDaily(Math.max(0, Number(e.target.value)))} dir="ltr"
+                                       style={{width: 100}}/>
+                            </div>
+                            <div className="form-group">
+                                <label>Keep weekly</label>
+                                <input className="text-input" type="number" min={0} value={gfsWeekly}
+                                       onChange={(e) => setGfsWeekly(Math.max(0, Number(e.target.value)))} dir="ltr"
+                                       style={{width: 100}}/>
+                            </div>
+                            <div className="form-group">
+                                <label>Keep monthly</label>
+                                <input className="text-input" type="number" min={0} value={gfsMonthly}
+                                       onChange={(e) => setGfsMonthly(Math.max(0, Number(e.target.value)))} dir="ltr"
+                                       style={{width: 100}}/>
+                            </div>
+                            <div className="modal-actions">
+                                <span style={{flex: 1}}/>
+                                <button onClick={() => setShowGfsRotation(false)}>Cancel</button>
+                                <button className="btn-danger" onClick={runGfsRotation} disabled={isBusy}>
+                                    <ListChecks size={14}/> <span>Apply GFS Rotation</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* ============ LAYER SEARCH MODAL ============ */}
+                {showLayerSearch && (
+                    <div className="modal-overlay" onClick={() => setShowLayerSearch(false)}>
+                        <div className="modal modal-deep-search" onClick={(e) => e.stopPropagation()}>
+                            <h2><ListChecks size={18} style={{display: "inline", marginInlineEnd: 6}}/>Search by Layer
+                            </h2>
+                            <div className="form-group">
+                                <div style={{display: "flex", gap: 8}}>
+                                    <input className="text-input" value={layerSearchQuery}
+                                           onChange={(e) => setLayerSearchQuery(e.target.value)}
+                                           placeholder="Enter layer ID (or part of it)..."
+                                           onKeyDown={(e) => {
+                                               if (e.key === "Enter") runLayerSearch();
+                                           }}
+                                           autoFocus style={{flex: 1}} dir="ltr"/>
+                                    <button className="btn-primary" onClick={runLayerSearch}
+                                            disabled={!layerSearchQuery.trim() || layerSearching}>
+                                        {layerSearching ? "Searching..." : "Search"}
+                                    </button>
+                                </div>
+                            </div>
+                            {layerSearchDone && layerSearchResults.length === 0 && (
+                                <EmptyState iconNode={<SearchX size={36}/>} title="No matches"/>
+                            )}
+                            {layerSearchResults.length > 0 && (
+                                <div className="deep-search-list">
+                                    {layerSearchResults.map((hit) => (
+                                        <div key={hit.file_name} className="deep-search-hit">
+                                            <div className="deep-search-header">
+                                                <code className="ltr-cell">{hit.file_name}</code>
+                                                <div className="deep-search-actions">
+                                                    <button className="mini-btn"
+                                                            onClick={() => openFileLocation(hit.file_path)}
+                                                            title="Show in folder">📂
+                                                    </button>
+                                                </div>
+                                            </div>
+                                            {hit.matched_images.length > 0 && (
+                                                <div className="deep-search-meta">
+                                                    <span
+                                                        className="badge badge-image">{hit.matched_images.slice(0, 3).join(", ")}</span>
+                                                </div>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                            <div className="modal-actions">
+                                <span style={{flex: 1}}/>
+                                <button onClick={() => setShowLayerSearch(false)}>Close</button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* ============ INTEGRITY RESULT (toast-like modal) ============ */}
+                {integrityResult && (
+                    <div className="modal-overlay" onClick={() => setIntegrityResult(null)}>
+                        <div className="modal modal-confirm" onClick={(e) => e.stopPropagation()}>
+                            <h2>
+                                {integrityResult.chain_valid
+                                    ? <CheckCircle size={18} style={{
+                                        display: "inline",
+                                        color: "var(--success)",
+                                        marginInlineEnd: 6
+                                    }}/>
+                                    : <AlertTriangle size={18} style={{
+                                        display: "inline",
+                                        color: "var(--error)",
+                                        marginInlineEnd: 6
+                                    }}/>}
+                                Integrity Chain
+                            </h2>
+                            <p className="confirm-message">{integrityResult.message}</p>
+                            {integrityResult.first_broken && (
+                                <p className="confirm-message">
+                                    First broken entry: <code className="ltr-cell">{integrityResult.first_broken}</code>
+                                </p>
+                            )}
+                            <div className="modal-actions">
+                                <span style={{flex: 1}}/>
+                                <button className="btn-primary" onClick={() => setIntegrityResult(null)}>OK</button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* ============ DISK FORECAST MODAL ============ */}
+                {diskForecast && (
+                    <div className="modal-overlay" onClick={() => setDiskForecast(null)}>
+                        <div className="modal modal-confirm" onClick={(e) => e.stopPropagation()}>
+                            <h2><Calculator size={18} style={{display: "inline", marginInlineEnd: 6}}/>Disk Forecast
+                            </h2>
+                            <p className="confirm-message">{diskForecast.message}</p>
+                            {diskForecast.enough_data && (
+                                <div className="dash-grid" style={{marginTop: 12}}>
+                                    <div className="dash-card">
+                                        <div className="dash-label">Current size</div>
+                                        <div className="dash-value">{diskForecast.current_size_mb?.toFixed(1)} MB</div>
+                                    </div>
+                                    <div className="dash-card">
+                                        <div className="dash-label">Daily growth</div>
+                                        <div className="dash-value">{diskForecast.daily_growth_mb?.toFixed(1)} MB</div>
+                                    </div>
+                                    <div className="dash-card">
+                                        <div className="dash-label">Threshold</div>
+                                        <div className="dash-value">{diskForecast.threshold_mb?.toFixed(0)} MB</div>
+                                    </div>
+                                </div>
+                            )}
+                            <div className="modal-actions">
+                                <span style={{flex: 1}}/>
+                                <button className="btn-primary" onClick={() => setDiskForecast(null)}>Close</button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
             {renderContextMenu()}
 
-            <div className="toast-container" aria-live="polite" aria-atomic="true">
-                {toasts.map((tt) => (
-                    <div key={tt.id} className={`toast toast-${tt.kind}`} role="status">
+                <div className="toast-container" aria-live="polite" aria-atomic="true">
+                    {toasts.map((tt) => (
+                        <div key={tt.id} className={`toast toast-${tt.kind}`} role="status">
                         <span className="toast-icon">
                             {tt.kind === "success" && "✓"}
                             {tt.kind === "error" && "✗"}
                             {tt.kind === "warn" && "⚠"}
                             {tt.kind === "info" && "ℹ"}
                         </span>
-                        <span className="toast-message">{tt.message}</span>
-                    </div>
-                ))}
+                            <span className="toast-message">{tt.message}</span>
+                        </div>
+                    ))}
+                </div>
             </div>
+            {/* end .main-content */}
         </div>
     );
 }
