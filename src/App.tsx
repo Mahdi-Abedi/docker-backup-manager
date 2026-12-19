@@ -370,13 +370,6 @@ interface DiskForecast {
     message: string;
 }
 
-interface PredictiveCleanup {
-    days_until_full: number | null;
-    suggestions: string[];
-    urgent: boolean;
-    message: string;
-}
-
 type LogKind = "info" | "success" | "warn" | "error";
 
 interface LogEntry {
@@ -727,9 +720,6 @@ function App() {
     const [showSelectiveRestore, setShowSelectiveRestore] = useState(false);
     const [selectiveRestoreFile, setSelectiveRestoreFile] = useState<BackupFile | null>(null);
     const [selectiveRestorePatterns, setSelectiveRestorePatterns] = useState("");
-
-    // Predictive cleanup
-    const [predictiveCleanup, setPredictiveCleanup] = useState<PredictiveCleanup | null>(null);
 
     // GFS rotation
     const [showGfsRotation, setShowGfsRotation] = useState(false);
@@ -1434,32 +1424,11 @@ function App() {
         const name = window.prompt("Snapshot name (optional):", "");
         if (name === null) return;
         try {
-            const info = await invoke<ContainerSnapshotInfo>("create_container_snapshot", {name: name || ""});
+            const info = await invoke<ContainerSnapshot>("create_container_snapshot", {name: name || ""});
             showToast("success", `Snapshot created: ${info.name} (${info.container_count} containers)`);
             await loadContainerSnapshots();
         } catch (e) {
             showToast("error", String(e).split("\n")[0]);
-        }
-    };
-
-    const runDiskForecast = async () => {
-        try {
-            const forecast = await invoke("get_disk_forecast");
-            setDiskForecast(forecast);
-        } catch (e) {
-            console.error(e);
-        }
-    };
-
-    const runPredictiveCleanup = async () => {
-        try {
-            const result = await invoke("get_predictive_cleanup");
-            setPredictiveCleanup(result);
-            if (result.urgent) {
-                showToast("warn", result.message);
-            }
-        } catch (e) {
-            console.error(e);
         }
     };
 
@@ -2691,16 +2660,6 @@ function App() {
             showToast("error", String(e).split("\n")[0]);
         } finally {
             setBusyOp(null);
-        }
-    };
-
-    // --- Predictive cleanup ---
-    const loadPredictiveCleanup = async () => {
-        try {
-            const r = await invoke<PredictiveCleanup>("get_predictive_cleanup");
-            setPredictiveCleanup(r);
-        } catch (e) {
-            console.error(e);
         }
     };
 
