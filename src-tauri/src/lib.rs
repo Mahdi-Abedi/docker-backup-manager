@@ -41,6 +41,8 @@ const CREATE_NO_WINDOW: u32 = 0x08000000;
 const ENC_MAGIC: &[u8; 4] = b"DBM1";
 const ENC_NONCE_LEN: usize = 12;
 const ENC_TAG_LEN: usize = 16;
+const REGISTRY_CONTAINER: &str = "dbm-local-registry";
+const REGISTRY_PORT: u16 = 5000;
 
 // ==================== DATA TYPES ====================
 #[derive(Serialize, Deserialize, Clone)]
@@ -68,6 +70,7 @@ pub struct BackupFile {
     pub is_split: bool,
     pub parts: Vec<String>,
     pub kind: String, // "image" | "volume"
+    pub backend: String, // "tar" | "registry"
 }
 
 #[derive(Serialize, Clone)]
@@ -329,9 +332,15 @@ pub struct ManifestEntry {
     pub layer_ids: Vec<String>, // NEW: for layer search
     #[serde(default)]
     pub prev_hash: String, // NEW: for integrity chain
+    #[serde(default = "default_backend")]
+    pub backend: String, // "tar" | "registry"
+    #[serde(default)]
+    pub registry_ref: String,
 }
 
 fn default_kind() -> String { "image".to_string() }
+
+fn default_backend() -> String { "tar".to_string() }
 
 // ==================== SETTINGS ====================
 #[derive(Serialize, Deserialize, Clone)]
@@ -374,6 +383,7 @@ pub struct Settings {
     pub integrity_chain_enabled: bool,
     pub resume_enabled: bool,
     pub migration_include_settings: bool,
+    pub incremental_backup_enabled: bool,
 }
 
 impl Default for Settings {
@@ -414,6 +424,7 @@ impl Default for Settings {
             integrity_chain_enabled: true,
             resume_enabled: true,
             migration_include_settings: true,
+            incremental_backup_enabled: false,
         }
     }
 }
@@ -1394,6 +1405,17 @@ async fn save_images_impl(
             break;
         }
 
+        // Mid-operation Docker health check
+        if run_docker(&["ps", "-q"]).is_err() {
+            let _ = app.emit("save-progress", SaveProgress {
+                current: i, total,
+                image: "(docker stopped)".into(),
+                status: "docker-stopped".into(),
+            });
+            send_notification(app, "Docker Stopped", "Docker stopped during backup. Operation paused.");
+            break;
+        }
+
         let full = format!("{}:{}", img.repository, img.tag);
         let image_id = get_image_id(&full).unwrap_or_default();
 
@@ -1412,6 +1434,78 @@ async fn save_images_impl(
                 }
             }
         }
+
+            // Incremental path via local registry
+            if settings.incremental_backup_enabled {
+                let _ = app.emit("save-progress", SaveProgress {
+                    current: i + 1, total, image: full.clone(), status: "saving".into(),
+                });
+
+                if let Err(e) = ensure_registry_running(app) {
+                    failed += 1;
+                    let _ = app.emit("save-progress", SaveProgress {
+                        current: i + 1, total, image: full.clone(),
+                        status: format!("failed|registry: {}", e),
+                    });
+                    continue;
+                }
+
+                let registry_ref = registry_image_ref(&full);
+                let push_res: Result<(), String> = (|| -> Result<(), String> {
+                    run_docker(&["tag", &full, &registry_ref])?;
+                    run_docker(&["push", &registry_ref])?;
+                    Ok(())
+                })();
+
+                match push_res {
+                    Ok(_) => {
+                        let new_size_mb = get_image_size_mb(&full).unwrap_or(0.0);
+
+                        // Size anomaly check (registry backend)
+                        if let Some(prev) = manifest.entries.values()
+                            .filter(|e| e.image_name == full && e.kind == "image" && e.backend == "registry")
+                            .max_by(|a, b| a.created_at.cmp(&b.created_at))
+                        {
+                            emit_size_anomaly(app, &full, new_size_mb, prev.size_mb);
+                        }
+
+                        let manifest_key = format!("registry_{}", sanitize_filename(&full.replace(":", "_")));
+                        manifest.entries.insert(manifest_key, ManifestEntry {
+                            image_name: full.clone(),
+                            image_id: image_id.clone(),
+                            size_mb: new_size_mb,
+                            created_at: chrono_now_iso(),
+                            sha256: String::new(),
+                            encrypted: false,
+                            notes: meta.notes.clone(),
+                            tags: meta.tags.clone(),
+                            favorite: meta.favorite,
+                            compression: "registry".to_string(),
+                            is_split: false,
+                            parts: Vec::new(),
+                            format: "registry".to_string(),
+                            kind: "image".to_string(),
+                            layer_ids: Vec::new(),
+                            prev_hash: String::new(),
+                            backend: "registry".to_string(),
+                            registry_ref,
+                        });
+
+                        saved += 1;
+                        let _ = app.emit("save-progress", SaveProgress {
+                            current: i + 1, total, image: full.clone(), status: "saved".into(),
+                        });
+                    }
+                    Err(e) => {
+                        failed += 1;
+                        let _ = app.emit("save-progress", SaveProgress {
+                            current: i + 1, total, image: full.clone(),
+                            status: format!("failed|{}", e),
+                        });
+                    }
+                }
+                continue;
+            }
 
         // Build filename based on compression
         let base_ext = match compression_algo.as_str() {
@@ -1579,6 +1673,15 @@ async fn save_images_impl(
                 } else {
                     Vec::new()
                 };
+
+                // Size anomaly check (tar backend)
+                if let Some(prev) = manifest.entries.values()
+                    .filter(|e| e.image_name == full && e.kind == "image" && e.backend != "registry")
+                    .max_by(|a, b| a.created_at.cmp(&b.created_at))
+                {
+                    emit_size_anomaly(app, &full, (final_size as f64) / 1024.0 / 1024.0, prev.size_mb);
+                }
+
                 manifest.entries.insert(final_name.clone(), ManifestEntry {
                     image_name: full.clone(),
                     image_id: image_id.clone(),
@@ -1596,6 +1699,8 @@ async fn save_images_impl(
                     kind: "image".to_string(),
                     layer_ids,
                     prev_hash: String::new(),
+                    backend: "tar".to_string(),
+                    registry_ref: String::new(),
                 });
 
         saved += 1;
@@ -1632,6 +1737,15 @@ async fn save_images_impl(
     Ok(SaveResult { saved, skipped, failed, dir: dir_str, rotated, smart_skipped })
 }
 
+fn pull_registry_entry(entry: &ManifestEntry) -> Result<(), String> {
+    run_docker(&["pull", &entry.registry_ref])?;
+    if entry.registry_ref != entry.image_name {
+        run_docker(&["tag", &entry.registry_ref, &entry.image_name])?;
+        let _ = run_docker(&["rmi", &entry.registry_ref]);
+    }
+    Ok(())
+}
+
 // ==================== LOAD IMPL (v1.3.0 — 19 features) ====================
 async fn load_files_impl(
     app: &AppHandle,
@@ -1644,9 +1758,42 @@ async fn load_files_impl(
     let verify = settings.verify_checksums;
     let manifest = load_manifest(app);
 
-    let to_load: Vec<PathBuf> = match files {
-        Some(list) => list.into_iter().map(PathBuf::from).collect(),
+    let mut tar_files: Vec<PathBuf> = Vec::new();
+    let mut reg_entries: Vec<(String, ManifestEntry)> = Vec::new();
+
+    match files {
+        Some(list) => {
+            for f in list {
+                // Registry entry passed with "registry://" prefix
+                if f.starts_with("registry://") {
+                    let key = f.trim_start_matches("registry://").to_string();
+                    if let Some(entry) = manifest.entries.get(&key) {
+                        if entry.backend == "registry" {
+                            reg_entries.push((key, entry.clone()));
+                            continue;
+                        }
+                    }
+                }
+                // Try as file path
+                let p = Path::new(&f);
+                let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+                if let Some(entry) = manifest.entries.get(&name) {
+                    if entry.backend == "registry" {
+                        reg_entries.push((name, entry.clone()));
+                        continue;
+                    }
+                }
+                tar_files.push(PathBuf::from(&f));
+            }
+        }
         None => {
+            // Registry entries from manifest
+            for (fname, entry) in &manifest.entries {
+                if entry.backend == "registry" {
+                    reg_entries.push((fname.clone(), entry.clone()));
+                }
+            }
+            // Tar files from directory
             let mut v: Vec<PathBuf> = std::fs::read_dir(&dir)
                 .map_err(|e| format!("{}", e))?
                 .flatten()
@@ -1654,7 +1801,6 @@ async fn load_files_impl(
                     let p = e.path();
                     let name = p.file_name()?.to_string_lossy().to_string();
                     if name.starts_with('.') { return None; }
-                    // Skip split part files — they're handled via manifest
                     if name.contains(".part") { return None; }
                     if name.ends_with(".tar") || name.ends_with(".tar.gz")
                         || name.ends_with(".tar.zst") || name.ends_with(".tar.enc")
@@ -1665,30 +1811,98 @@ async fn load_files_impl(
                 })
                 .collect();
             v.sort();
-            v
+            tar_files = v;
         }
-    };
+    }
 
-    let total = to_load.len();
+    let total = tar_files.len() + reg_entries.len();
     let mut loaded = 0;
     let mut skipped = 0;
     let mut failed = 0;
     let cancel_state = app.state::<CancelFlag>();
     cancel_state.reset();
     let mut was_cancelled = false;
+    let mut idx = 0usize;
 
-    for (i, file) in to_load.iter().enumerate() {
+    // ===== REGISTRY ENTRIES =====
+    for (name, entry) in &reg_entries {
         if cancel_state.is_cancelled() {
             was_cancelled = true;
             let _ = app.emit("load-progress", LoadProgress {
-                current: i, total, file: "(cancelled)".into(), status: "cancelled".into(),
+                current: idx, total, file: "(cancelled)".into(), status: "cancelled".into(),
             });
+            break;
+        }
+        idx += 1;
+
+        // Mid-operation Docker health check
+        if run_docker(&["ps", "-q"]).is_err() {
+            let _ = app.emit("load-progress", LoadProgress {
+                current: idx, total,
+                file: "(docker stopped)".into(),
+                status: "docker-stopped".into(),
+            });
+            send_notification(app, "Docker Stopped", "Docker stopped during load. Operation paused.");
+            was_cancelled = true;
+            break;
+        }
+
+        if !force && check_image_exists(&entry.image_name) {
+            skipped += 1;
+            let _ = app.emit("load-progress", LoadProgress {
+                current: idx, total, file: name.clone(), status: "skipped".into(),
+            });
+            continue;
+        }
+
+        let _ = app.emit("load-progress", LoadProgress {
+            current: idx, total, file: name.clone(), status: "loading".into(),
+        });
+
+        let result = pull_registry_entry(entry);
+
+        match result {
+            Ok(_) => {
+                loaded += 1;
+                let _ = app.emit("load-progress", LoadProgress {
+                    current: idx, total, file: name.clone(), status: "loaded".into(),
+                });
+            }
+            Err(e) => {
+                failed += 1;
+                let _ = app.emit("load-progress", LoadProgress {
+                    current: idx, total, file: name.clone(), status: format!("failed|{}", e),
+                });
+            }
+        }
+    }
+
+    // ===== TAR FILES =====
+    for file in &tar_files {
+        if cancel_state.is_cancelled() {
+            was_cancelled = true;
+            let _ = app.emit("load-progress", LoadProgress {
+                current: idx, total, file: "(cancelled)".into(), status: "cancelled".into(),
+            });
+            break;
+        }
+        idx += 1;
+
+        // Mid-operation Docker health check
+        if run_docker(&["ps", "-q"]).is_err() {
+            let _ = app.emit("load-progress", LoadProgress {
+                current: idx, total,
+                file: "(docker stopped)".into(),
+                status: "docker-stopped".into(),
+            });
+            send_notification(app, "Docker Stopped", "Docker stopped during load. Operation paused.");
+            was_cancelled = true;
             break;
         }
 
         let name = file.file_name().unwrap_or_default().to_string_lossy().to_string();
         let _ = app.emit("load-progress", LoadProgress {
-            current: i + 1, total, file: name.clone(), status: "checking".into(),
+            current: idx, total, file: name.clone(), status: "checking".into(),
         });
 
         let mut temps: Vec<PathBuf> = Vec::new();
@@ -1705,7 +1919,7 @@ async fn load_files_impl(
                 if parts.len() != entry.parts.len() {
                     failed += 1;
                     let _ = app.emit("load-progress", LoadProgress {
-                        current: i + 1, total, file: name.clone(),
+                        current: idx, total, file: name.clone(),
                         status: format!("failed|split parts missing ({}/{})", parts.len(), entry.parts.len()),
                     });
                     continue;
@@ -1714,7 +1928,7 @@ async fn load_files_impl(
                 if let Err(e) = join_split_parts(&parts, &joined) {
                     failed += 1;
                     let _ = app.emit("load-progress", LoadProgress {
-                        current: i + 1, total, file: name.clone(),
+                        current: idx, total, file: name.clone(),
                         status: format!("failed|join: {}", e),
                     });
                     continue;
@@ -1739,7 +1953,7 @@ async fn load_files_impl(
                         for t in &temps { let _ = std::fs::remove_file(t); }
                         failed += 1;
                         let _ = app.emit("load-progress", LoadProgress {
-                            current: i + 1, total, file: name.clone(),
+                            current: idx, total, file: name.clone(),
                             status: format!("failed|decrypt: {}", e),
                         });
                         continue;
@@ -1749,7 +1963,7 @@ async fn load_files_impl(
                     for t in &temps { let _ = std::fs::remove_file(t); }
                     failed += 1;
                     let _ = app.emit("load-progress", LoadProgress {
-                        current: i + 1, total, file: name.clone(),
+                        current: idx, total, file: name.clone(),
                         status: "failed|password required".into(),
                     });
                     continue;
@@ -1757,7 +1971,7 @@ async fn load_files_impl(
             }
         }
 
-        // Step 3: Verify checksum (only if not encrypted with password changed, etc.)
+        // Step 3: Verify checksum
         if verify && !is_enc {
             if let Some(entry) = &manifest_entry {
                 if !entry.sha256.is_empty() && !entry.is_split {
@@ -1766,7 +1980,7 @@ async fn load_files_impl(
                             for t in &temps { let _ = std::fs::remove_file(t); }
                             failed += 1;
                             let _ = app.emit("load-progress", LoadProgress {
-                                current: i + 1, total, file: name.clone(),
+                                current: idx, total, file: name.clone(),
                                 status: "failed|checksum mismatch".into(),
                             });
                             continue;
@@ -1776,10 +1990,9 @@ async fn load_files_impl(
             }
         }
 
-        // Step 4: Check status (would load?)
+        // Step 4: Check status
         let current_str = current_file.to_string_lossy().to_string();
         let (would_load, _reason) = if is_enc || current_file.extension().map(|e| e == "tar").unwrap_or(false) {
-            // For encrypted/decrypted files, check via manifest entry or skip check
             if force { (true, None) } else {
                 if let Some(entry) = &manifest_entry {
                     let exists = !entry.image_id.is_empty() && check_image_exists(&entry.image_name);
@@ -1796,14 +2009,14 @@ async fn load_files_impl(
             for t in &temps { let _ = std::fs::remove_file(t); }
             skipped += 1;
             let _ = app.emit("load-progress", LoadProgress {
-                current: i + 1, total, file: name.clone(), status: "skipped".into(),
+                current: idx, total, file: name.clone(), status: "skipped".into(),
             });
             continue;
         }
 
-        // Step 5: Load into docker (auto-detect compression)
+        // Step 5: Load into docker
         let _ = app.emit("load-progress", LoadProgress {
-            current: i + 1, total, file: name.clone(), status: "loading".into(),
+            current: idx, total, file: name.clone(), status: "loading".into(),
         });
 
         let load_result = if is_gzip_file(&current_file) {
@@ -1820,13 +2033,13 @@ async fn load_files_impl(
             Ok(_) => {
                 loaded += 1;
                 let _ = app.emit("load-progress", LoadProgress {
-                    current: i + 1, total, file: name.clone(), status: "loaded".into(),
+                    current: idx, total, file: name.clone(), status: "loaded".into(),
                 });
             }
             Err(e) => {
                 failed += 1;
                 let _ = app.emit("load-progress", LoadProgress {
-                    current: i + 1, total, file: name.clone(), status: format!("failed|{}", e),
+                    current: idx, total, file: name.clone(), status: format!("failed|{}", e),
                 });
             }
         }
@@ -2587,6 +2800,30 @@ async fn list_backup_files(app: AppHandle) -> Result<Vec<BackupFile>, String> {
         } else {
             "image".to_string()
         };
+
+        // Registry backend: no file on disk, use manifest data
+        if entry.backend == "registry" {
+            files.push(BackupFile {
+                name: fname.clone(),
+                path: format!("registry://{}", fname),
+                size_mb: entry.size_mb,
+                modified: 0,
+                image_name: Some(entry.image_name.clone()),
+                image_id: Some(entry.image_id.clone()),
+                sha256: None,
+                encrypted: false,
+                notes: entry.notes.clone(),
+                tags: entry.tags.clone(),
+                favorite: entry.favorite,
+                compression: "registry".to_string(),
+                is_split: false,
+                parts: Vec::new(),
+                kind,
+                backend: "registry".to_string(),
+            });
+            continue;
+        }
+
         files.push(BackupFile {
             name: fname.clone(),
             path: path.to_string_lossy().to_string(),
@@ -2603,6 +2840,7 @@ async fn list_backup_files(app: AppHandle) -> Result<Vec<BackupFile>, String> {
             is_split: entry.is_split,
             parts: entry.parts.clone(),
             kind,
+            backend: "tar".to_string(),
         });
     }
 
@@ -2644,6 +2882,7 @@ async fn list_backup_files(app: AppHandle) -> Result<Vec<BackupFile>, String> {
             is_split: false,
             parts: Vec::new(),
             kind: if name.starts_with("volume_") { "volume".to_string() } else { "image".to_string() },
+            backend: "tar".to_string(),
         });
     }
 
@@ -2653,12 +2892,26 @@ async fn list_backup_files(app: AppHandle) -> Result<Vec<BackupFile>, String> {
 
 #[tauri::command]
 async fn delete_backup_file(app: AppHandle, path: String) -> Result<(), String> {
-    let name = Path::new(&path).file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
     let mut manifest = load_manifest(&app);
     let dir = backup_dir(&app)?;
 
-    // If split, delete all parts too
-    if let Some(entry) = manifest.entries.get(&name) {
+    // Registry backend: identify by path being empty OR "registry://..."
+    // Frontend passes name via path if it starts with "registry://"
+    let name = if path.starts_with("registry://") {
+        path.trim_start_matches("registry://").to_string()
+    } else {
+        Path::new(&path).file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default()
+    };
+
+    // Check if registry backend
+    if let Some(entry) = manifest.entries.get(&name).cloned() {
+        if entry.backend == "registry" {
+            // Remove from manifest (registry data left untouched — user can clean manually)
+            manifest.entries.remove(&name);
+            let _ = save_manifest_disk(&app, &manifest);
+            return Ok(());
+        }
+        // Tar backend: existing logic
         if entry.is_split {
             for p in &entry.parts {
                 let _ = std::fs::remove_file(dir.join(p));
@@ -2666,7 +2919,10 @@ async fn delete_backup_file(app: AppHandle, path: String) -> Result<(), String> 
         }
     }
 
-    std::fs::remove_file(&path).map_err(|e| format!("Cannot delete: {}", e))?;
+    // Tar file: delete from disk
+    if !path.starts_with("registry://") {
+        let _ = std::fs::remove_file(&path);
+    }
     manifest.entries.remove(&name);
     let _ = save_manifest_disk(&app, &manifest);
     Ok(())
@@ -2679,10 +2935,18 @@ async fn delete_backup_files(app: AppHandle, paths: Vec<String>) -> Result<usize
     let dir = backup_dir(&app)?;
 
     for p in paths {
-        let name = Path::new(&p).file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+        let name = if p.starts_with("registry://") {
+            p.trim_start_matches("registry://").to_string()
+        } else {
+            Path::new(&p).file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default()
+        };
 
-        // If split, delete all parts
-        if let Some(entry) = manifest.entries.get(&name) {
+        if let Some(entry) = manifest.entries.get(&name).cloned() {
+            if entry.backend == "registry" {
+                manifest.entries.remove(&name);
+                count += 1;
+                continue;
+            }
             if entry.is_split {
                 for part in &entry.parts {
                     let _ = std::fs::remove_file(dir.join(part));
@@ -2690,7 +2954,7 @@ async fn delete_backup_files(app: AppHandle, paths: Vec<String>) -> Result<usize
             }
         }
 
-        if std::fs::remove_file(Path::new(&p)).is_ok() {
+        if !p.starts_with("registry://") && std::fs::remove_file(Path::new(&p)).is_ok() {
             count += 1;
             manifest.entries.remove(&name);
         }
@@ -3041,6 +3305,8 @@ async fn backup_volume(app: AppHandle, volume: String, compress: Option<bool>) -
                     kind: "volume".to_string(),
                     layer_ids: Vec::new(),
                     prev_hash: String::new(),
+                    backend: "tar".to_string(),
+                    registry_ref: String::new(),
                 });
                 let _ = save_manifest_disk(&app, &manifest);
             }
@@ -3984,6 +4250,8 @@ async fn import_from_anywhere(app: AppHandle, source_path: String) -> Result<Imp
                         kind,
                         layer_ids,
                         prev_hash: String::new(),
+                        backend: "tar".to_string(),
+                        registry_ref: String::new(),
                     });
                 }
             }
@@ -4665,6 +4933,157 @@ fn build_tray_menu(app: &AppHandle) -> Result<Menu<tauri::Wry>, Box<dyn std::err
     Ok(Menu::with_items(app, &all_items)?)
 }
 
+// ==================== HELPERS: Size Anomaly ====================
+fn emit_size_anomaly(app: &AppHandle, image: &str, new_size_mb: f64, prev_size_mb: f64) {
+    if prev_size_mb <= 0.0 { return; }
+    let ratio = new_size_mb / prev_size_mb;
+    if ratio > 1.5 || ratio < 0.5 {
+        let _ = app.emit("size-anomaly-detected", SizeAnomalyInfo {
+            image: image.to_string(),
+            previous_size_mb: prev_size_mb,
+            new_size_mb,
+            ratio,
+            direction: if ratio > 1.0 { "larger".into() } else { "smaller".into() },
+        });
+    }
+}
+
+fn get_image_size_mb(image: &str) -> Option<f64> {
+    run_docker(&["inspect", "--format", "{{.Size}}", image])
+        .ok()
+        .and_then(|s| s.trim().parse::<u64>().ok())
+        .map(|b| b as f64 / 1024.0 / 1024.0)
+}
+
+// ==================== HELPERS: Local Registry ====================
+fn registry_data_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    let home = app.path().home_dir().map_err(|e| format!("{}", e))?;
+    let dir = home.join("DockerBackupRegistryData");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}", e))?;
+    Ok(dir)
+}
+
+fn ensure_registry_running(app: &AppHandle) -> Result<(), String> {
+    // Check if running
+    if let Ok(out) = run_docker(&["ps", "--filter", &format!("name={}", REGISTRY_CONTAINER), "--format", "{{.Names}}"]) {
+        if out.trim().contains(REGISTRY_CONTAINER) { return Ok(()); }
+    }
+    // Check if exists (stopped)
+    if let Ok(out) = run_docker(&["ps", "-a", "--filter", &format!("name={}", REGISTRY_CONTAINER), "--format", "{{.Names}}"]) {
+        if out.trim().contains(REGISTRY_CONTAINER) {
+            run_docker(&["start", REGISTRY_CONTAINER])?;
+            std::thread::sleep(Duration::from_secs(1));
+            return Ok(());
+        }
+    }
+    // Create new with persistent volume
+    let data_dir = registry_data_dir(app)?;
+    let mount = format!("{}:/var/lib/registry", data_dir.to_string_lossy());
+    run_docker(&[
+        "run", "-d",
+        "--name", REGISTRY_CONTAINER,
+        "-p", &format!("{}:5000", REGISTRY_PORT),
+        "-v", &mount,
+        "--restart=always",
+        "registry:2",
+    ])?;
+    std::thread::sleep(Duration::from_secs(2));
+    Ok(())
+}
+
+fn registry_image_ref(image: &str) -> String {
+    let sanitized = sanitize_filename(&image.replace(":", "_"));
+    format!("localhost:{}/dbm/{}:latest", REGISTRY_PORT, sanitized)
+}
+
+// ==================== START DOCKER DESKTOP ====================
+#[cfg(target_os = "windows")]
+fn start_docker_desktop() -> Result<(), String> {
+    // 1) Try Docker Desktop CLI — non-blocking spawn
+    let _ = Command::new("docker")
+        .args(["desktop", "start"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
+
+    // 2) Also try full path — harmless if both run (single-instance app)
+    let full_path = r"C:\Program Files\Docker\Docker\Docker Desktop.exe";
+    if std::path::Path::new(full_path).exists() {
+        let _ = Command::new(full_path).spawn();
+    }
+
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn start_docker_desktop() -> Result<(), String> {
+    // 1) Docker Desktop CLI
+    let _ = Command::new("docker")
+        .args(["desktop", "start"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
+
+    // 2) open -a Docker
+    let _ = Command::new("open").args(["-a", "Docker"]).spawn();
+
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+fn start_docker_desktop() -> Result<(), String> {
+    // 1) Docker Desktop CLI
+    let _ = Command::new("docker")
+        .args(["desktop", "start"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
+
+    // 2) systemctl --user (Docker Desktop for Linux)
+    let _ = Command::new("systemctl")
+        .args(["--user", "start", "docker-desktop"])
+        .spawn();
+
+    // 3) systemctl system-wide (may fail without sudo)
+    if Command::new("systemctl")
+        .args(["start", "docker"])
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false)
+    {
+        return Ok(());
+    }
+
+    // Return Ok even if systemctl failed — the loop will detect if docker came up
+    Ok(())
+}
+
+#[tauri::command]
+async fn start_docker(app: AppHandle) -> Result<bool, String> {
+    // Already running?
+    if run_docker(&["ps", "-q"]).is_ok() {
+        let _ = app.emit("docker-started", true);
+        return Ok(true);
+    }
+
+    // Start Docker Desktop (non-blocking)
+    start_docker_desktop()?;
+
+    // Wait for daemon to be ready (up to 90 seconds)
+    // Emit progress BEFORE checking so UI updates immediately
+    for i in 1..=90u64 {
+        let _ = app.emit("docker-start-progress", i);
+
+        if run_docker(&["ps", "-q"]).is_ok() {
+            let _ = app.emit("docker-started", true);
+            return Ok(true);
+        }
+        tokio::time::sleep(Duration::from_secs(1)).await;
+    }
+
+    Err("Docker did not become ready within 90 seconds. Please start Docker Desktop manually.".to_string())
+}
+
 // ==================== TRAY ====================
 fn create_tray(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let menu = build_tray_menu(app)?;
@@ -4763,6 +5182,182 @@ fn create_tray(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
             }
         })
         .build(app)?;
+    Ok(())
+}
+
+// ==================== Types: Size Anomaly ====================
+#[derive(Serialize, Clone)]
+struct SizeAnomalyInfo {
+    image: String,
+    previous_size_mb: f64,
+    new_size_mb: f64,
+    ratio: f64,
+    direction: String, // "larger" | "smaller"
+}
+
+// ==================== Types: Local Registry ====================
+#[derive(Serialize, Clone)]
+struct RegistryStatus {
+    running: bool,
+    port: u16,
+    container_name: String,
+}
+
+#[derive(Serialize, Clone)]
+struct RegistryImage {
+    repository: String,
+    tags: Vec<String>,
+    size_mb: f64,
+}
+
+// ==================== COMMANDS: Size Anomaly ====================
+// (فقط event است، command ندارد)
+
+// ==================== COMMANDS: Local Registry ====================
+#[tauri::command]
+async fn start_local_registry(app: AppHandle) -> Result<RegistryStatus, String> {
+    ensure_registry_running(&app)?;
+    Ok(RegistryStatus {
+        running: true,
+        port: REGISTRY_PORT,
+        container_name: REGISTRY_CONTAINER.to_string(),
+    })
+}
+
+#[tauri::command]
+async fn stop_local_registry() -> Result<(), String> {
+    run_docker(&["stop", REGISTRY_CONTAINER]).map(|_| ())
+}
+
+#[tauri::command]
+async fn local_registry_status() -> Result<RegistryStatus, String> {
+    let running = run_docker(&[
+        "ps", "--filter", &format!("name={}", REGISTRY_CONTAINER),
+        "--format", "{{.Names}}"
+    ])
+    .ok()
+    .map(|s| s.trim().contains(REGISTRY_CONTAINER))
+    .unwrap_or(false);
+    Ok(RegistryStatus {
+        running,
+        port: REGISTRY_PORT,
+        container_name: REGISTRY_CONTAINER.to_string(),
+    })
+}
+
+#[tauri::command]
+async fn list_local_registry_images() -> Result<Vec<RegistryImage>, String> {
+    let client = reqwest::Client::new();
+    let resp = client
+        .get(&format!("http://localhost:{}/v2/_catalog", REGISTRY_PORT))
+        .send()
+        .await
+        .map_err(|e| format!("Registry not reachable: {}", e))?;
+    let json: serde_json::Value = resp.json().await.map_err(|e| format!("JSON: {}", e))?;
+
+    let mut images = Vec::new();
+    if let Some(repos) = json.get("repositories").and_then(|r| r.as_array()) {
+        for repo in repos {
+            if let Some(name) = repo.as_str() {
+                // Get tags
+                let tags_resp = client
+                    .get(&format!("http://localhost:{}/v2/{}/tags/list", REGISTRY_PORT, name))
+                    .send()
+                    .await;
+                let tags: Vec<String> = if let Ok(r) = tags_resp {
+                    if let Ok(j) = r.json::<serde_json::Value>().await {
+                        j.get("tags")
+                            .and_then(|t| t.as_array())
+                            .map(|arr| arr.iter().filter_map(|t| t.as_str().map(String::from)).collect())
+                            .unwrap_or_default()
+                    } else { Vec::new() }
+                } else { Vec::new() };
+
+                // Get size from first tag
+                let mut size_mb = 0.0;
+                if let Some(first_tag) = tags.first() {
+                    let manifest_url = format!(
+                        "http://localhost:{}/v2/{}/manifests/{}",
+                        REGISTRY_PORT, name, first_tag
+                    );
+                    if let Ok(mr) = client
+                        .get(&manifest_url)
+                        .header("Accept", "application/vnd.docker.distribution.manifest.v2+json")
+                        .send()
+                        .await
+                    {
+                        if let Ok(mj) = mr.json::<serde_json::Value>().await {
+                            let mut total: u64 = 0;
+                            if let Some(cfg) = mj.get("config") {
+                                total += cfg.get("size").and_then(|s| s.as_u64()).unwrap_or(0);
+                            }
+                            if let Some(layers) = mj.get("layers").and_then(|l| l.as_array()) {
+                                for layer in layers {
+                                    total += layer.get("size").and_then(|s| s.as_u64()).unwrap_or(0);
+                                }
+                            }
+                            size_mb = total as f64 / 1024.0 / 1024.0;
+                        }
+                    }
+                }
+
+                images.push(RegistryImage {
+                    repository: name.to_string(),
+                    tags,
+                    size_mb,
+                });
+            }
+        }
+    }
+    Ok(images)
+}
+
+#[tauri::command]
+async fn push_image_to_local_registry(app: AppHandle, image: String) -> Result<(), String> {
+    ensure_registry_running(&app)?;
+    let registry_ref = registry_image_ref(&image);
+    run_docker(&["tag", &image, &registry_ref])?;
+    run_docker(&["push", &registry_ref])?;
+    Ok(())
+}
+
+#[tauri::command]
+async fn pull_image_from_local_registry(repository: String, tag: String) -> Result<(), String> {
+    let ref_full = format!("localhost:{}/{}:{}", REGISTRY_PORT, repository, tag);
+    run_docker(&["pull", &ref_full]).map(|_| ())
+}
+
+#[tauri::command]
+async fn delete_image_from_local_registry(repository: String, tag: String) -> Result<(), String> {
+    let client = reqwest::Client::new();
+    let url = format!(
+        "http://localhost:{}/v2/{}/manifests/{}",
+        REGISTRY_PORT, repository, tag
+    );
+
+    // Get digest
+    let head_resp = client
+        .head(&url)
+        .header("Accept", "application/vnd.docker.distribution.manifest.v2+json")
+        .send()
+        .await
+        .map_err(|e| format!("HEAD: {}", e))?;
+    let digest = head_resp
+        .headers()
+        .get("docker-content-digest")
+        .and_then(|d| d.to_str().ok())
+        .ok_or("No digest in response")?
+        .to_string();
+
+    // Delete by digest
+    let del_url = format!(
+        "http://localhost:{}/v2/{}/manifests/{}",
+        REGISTRY_PORT, repository, digest
+    );
+    let del_resp = client.delete(&del_url).send().await.map_err(|e| format!("DELETE: {}", e))?;
+    if !del_resp.status().is_success() {
+        return Err(format!("Delete failed: {}", del_resp.status()));
+    }
     Ok(())
 }
 
@@ -4870,6 +5465,7 @@ pub fn run() {
             get_docker_context,
             get_battery_info,
             check_docker,
+            start_docker,
             start_file_watcher,
             stop_file_watcher,
             // encryption
@@ -4921,6 +5517,15 @@ pub fn run() {
             create_migration_package,
             list_container_snapshots,
             restore_container_snapshot,
+            // Size Anomaly — no command (event only)
+            // Local Registry (v1.4.0)
+            start_local_registry,
+            stop_local_registry,
+            local_registry_status,
+            list_local_registry_images,
+            push_image_to_local_registry,
+            pull_image_from_local_registry,
+            delete_image_from_local_registry,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

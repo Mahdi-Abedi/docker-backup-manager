@@ -50,7 +50,11 @@
     "notRunning": "Docker is not running",
     "offlineBanner": "Docker is not running. Some features are unavailable.",
     "reconnected": "Docker is back online",
-    "stopped": "Docker stopped — some features may not work"
+    "stopped": "Docker stopped — some features may not work",
+    "start": "Start Docker",
+    "starting": "Starting...",
+    "started": "Docker started successfully",
+    "stoppedMidOperation": "Docker stopped during operation. The process was paused."
   },
   "backupKind": {
     "title": "Backup kind",
@@ -241,7 +245,9 @@
     "integrityChain": "Integrity chain",
     "integrityChainDesc": "Store prev_hash in manifest entries to detect tampering",
     "migrationIncludeSettings": "Include settings in migration",
-    "migrationIncludeSettingsDesc": "Copy settings.json into migration packages"
+    "migrationIncludeSettingsDesc": "Copy settings.json into migration packages",
+    "incrementalBackup": "Incremental backup (local registry)",
+    "incrementalBackupDesc": "Save images to a local registry instead of tar files. Docker automatically deduplicates layers — only new layers are transferred on repeated saves. Requires local registry running."
   },
   "volumes": {
     "title": "Volumes",
@@ -275,7 +281,27 @@
   },
   "registry": {
     "pull": "Pull from Registry",
-    "prompt": "Enter image name (e.g. nginx:latest)"
+    "prompt": "Enter image name (e.g. nginx:latest)",
+    "open": "Local Registry",
+    "title": "Local Registry",
+    "running": "Running",
+    "notRunning": "Not running",
+    "start": "Start",
+    "stop": "Stop",
+    "push": "Push selected",
+    "pushHint": "Select images in Images tab first",
+    "empty": "No images in registry",
+    "delete": "Delete",
+    "deleteTitle": "Delete from Registry",
+    "deleteConfirm": "Delete \"{{repo}}:{{tag}}\" from local registry?\n\nThis removes it from the registry permanently.",
+    "started": "Local registry started",
+    "stopped": "Local registry stopped",
+    "pushed": "Pushed {{count}} image(s) to registry",
+    "pulled": "Pulled {{repo}}:{{tag}}",
+    "deleted": "Deleted {{repo}}:{{tag}} from registry",
+    "noSelection": "Select images in Images tab first",
+    "backendBadge": "Stored in local registry (incremental)",
+    "close": "Close"
   },
   "compare": {
     "title": "Compare with another system",
@@ -728,6 +754,9 @@
     "clear": "Clear filter",
     "active": "{{count}} active filter(s)"
   },
+  "sizeAnomaly": {
+    "detected": "⚠ {{image}}: size changed from {{previous}} MB to {{current}} MB ({{ratio}}x)"
+  },
   "schedules": {
     "title": "Schedule Profiles",
     "open": "Schedule Profiles",
@@ -875,6 +904,17 @@
     "threshold": "Threshold",
     "close": "Close",
     "notEnoughData": "Not enough data yet"
+  },
+  "docker": {
+    "running": "Docker is running",
+    "notRunning": "Docker is not running",
+    "offlineBanner": "Docker is not running. Some features are unavailable.",
+    "reconnected": "Docker is back online",
+    "stopped": "Docker stopped — some features may not work",
+    "start": "Start Docker",
+    "starting": "Starting...",
+    "started": "Docker started successfully",
+    "stoppedMidOperation": "Docker stopped during operation. The process was paused."
   },
   "integrity": {
     "title": "Integrity Chain",

@@ -91,6 +91,7 @@ interface BackupFile {
     is_split: boolean;
     parts: string[];
     kind: string; // "image" | "volume"
+    backend: string; // "tar" | "registry"
 }
 
 interface VolumeInfo {
@@ -137,6 +138,7 @@ interface Settings {
     integrity_chain_enabled: boolean;
     resume_enabled: boolean;
     migration_include_settings: boolean;
+    incremental_backup_enabled: boolean;
 }
 
 interface SaveProgress {
@@ -309,6 +311,26 @@ interface CleanupAgeResult {
     freed_mb: number;
     kept: number;
     files: string[];
+}
+
+interface RegistryStatus {
+    running: boolean;
+    port: number;
+    container_name: string;
+}
+
+interface RegistryImage {
+    repository: string;
+    tags: string[];
+    size_mb: number;
+}
+
+interface SizeAnomalyInfo {
+    image: string;
+    previous_size_mb: number;
+    new_size_mb: number;
+    ratio: number;
+    direction: string;
 }
 
 // ==================== NEW v1.4.0 INTERFACES ====================
@@ -597,6 +619,8 @@ function App() {
     // Batch 2
     const [batteryInfo, setBatteryInfo] = useState<BatteryInfo | null>(null);
     const [dockerRunning, setDockerRunning] = useState<boolean | null>(null);
+    const [startingDocker, setStartingDocker] = useState(false);
+    const [dockerStartProgress, setDockerStartProgress] = useState(0);
     const [pendingFileFromWatcher, setPendingFileFromWatcher] = useState<string | null>(null);
 
     // Batch 3
@@ -667,6 +691,10 @@ function App() {
 
     // Cleanup by age
     const [showCleanupAge, setShowCleanupAge] = useState(false);
+    const [showRegistryModal, setShowRegistryModal] = useState(false);
+    const [registryStatus, setRegistryStatus] = useState<RegistryStatus | null>(null);
+    const [registryImages, setRegistryImages] = useState<RegistryImage[]>([]);
+    const [registryLoading, setRegistryLoading] = useState(false);
     const [cleanupAgeDays, setCleanupAgeDays] = useState(30);
     const [cleanupAgeResult, setCleanupAgeResult] = useState<CleanupAgeResult | null>(null);
 
@@ -884,6 +912,45 @@ function App() {
         loadDockerContext();
     };
 
+    const startDocker = async () => {
+        if (startingDocker) return;
+        setStartingDocker(true);
+        setDockerStartProgress(0);
+        try {
+            await invoke<boolean>("start_docker");
+            // docker-started event will handle the rest
+        } catch (e) {
+            showToast("error", String(e).split("\n")[0], 6000);
+            setStartingDocker(false);
+            setDockerStartProgress(0);
+        }
+    };
+
+    useEffect(() => {
+        let un: UnlistenFn | undefined;
+        let cancelled = false;
+        (async () => {
+            un = await listen<SizeAnomalyInfo>("size-anomaly-detected", (evt) => {
+                const d = evt.payload;
+                const msg = t("sizeAnomaly.detected", {
+                    image: d.image,
+                    previous: d.previous_size_mb.toFixed(1),
+                    current: d.new_size_mb.toFixed(1),
+                    ratio: d.ratio.toFixed(1),
+                });
+                addLog("warn", msg);
+                showToast("warn", msg, 8000);
+            });
+            if (cancelled) {
+                un?.();
+            }
+        })();
+        return () => {
+            cancelled = true;
+            un?.();
+        };
+    }, [addLog, showToast, t]);
+
     useEffect(() => {
         refreshAll();
         loadSettingsFn();
@@ -943,6 +1010,35 @@ function App() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
+    // Docker start progress
+    useEffect(() => {
+        let un1: UnlistenFn | undefined;
+        let un2: UnlistenFn | undefined;
+        let cancelled = false;
+        (async () => {
+            un1 = await listen<number>("docker-start-progress", (evt) => {
+                setDockerStartProgress(evt.payload);
+            });
+            un2 = await listen("docker-started", () => {
+                setStartingDocker(false);
+                setDockerStartProgress(0);
+                setDockerRunning(true);  // ← اضافه شد: حالت docker را هم true کن
+                showToast("success", t("docker.started"), 4000);
+                refreshAll();
+            });
+            if (cancelled) {
+                un1?.();
+                un2?.();
+            }
+        })();
+        return () => {
+            cancelled = true;
+            un1?.();
+            un2?.();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [showToast, t]);
+
     useEffect(() => {
         if (tab === "timeline") loadTimeline();
     }, [tab]);
@@ -985,6 +1081,10 @@ function App() {
                 else if (p.status === "saved") addLog("success", t("log.saved", {image: p.image}));
                 else if (p.status === "skipped") addLog("warn", t("log.skippedExists", {image: p.image}));
                 else if (p.status === "cancelled") addLog("warn", t("log.cancelled"));
+                else if (p.status === "docker-stopped") {
+                    addLog("warn", t("docker.stoppedMidOperation"));
+                    showToast("warn", t("docker.stoppedMidOperation"), 8000);
+                }
                 else if (p.status.startsWith("failed|"))
                     addLog("error", t("log.saveFailed", {
                         image: p.image,
@@ -1013,6 +1113,10 @@ function App() {
                 else if (p.status === "loaded") addLog("success", t("log.loaded", {file: p.file}));
                 else if (p.status === "skipped") addLog("warn", t("log.skippedLoaded", {file: p.file}));
                 else if (p.status === "cancelled") addLog("warn", t("log.cancelled"));
+                else if (p.status === "docker-stopped") {
+                    addLog("warn", t("docker.stoppedMidOperation"));
+                    showToast("warn", t("docker.stoppedMidOperation"), 8000);
+                }
                 else if (p.status.startsWith("failed|"))
                     addLog("error", t("log.loadFailed", {
                         file: p.file,
@@ -2177,6 +2281,99 @@ function App() {
         }
     };
 
+    const openRegistryModal = async () => {
+        setShowRegistryModal(true);
+        await refreshRegistryStatus();
+        if (registryStatus?.running) {
+            await refreshRegistryImages();
+        }
+    };
+
+    const refreshRegistryStatus = async () => {
+        try {
+            setRegistryStatus(await invoke<RegistryStatus>("local_registry_status"));
+        } catch (e) {
+            showToast("error", String(e).split("\n")[0]);
+        }
+    };
+
+    const refreshRegistryImages = async () => {
+        setRegistryLoading(true);
+        try {
+            setRegistryImages(await invoke<RegistryImage[]>("list_local_registry_images"));
+        } catch (e) {
+            showToast("error", String(e).split("\n")[0]);
+        } finally {
+            setRegistryLoading(false);
+        }
+    };
+
+    const startRegistry = async () => {
+        try {
+            setRegistryStatus(await invoke<RegistryStatus>("start_local_registry"));
+            showToast("success", t("registry.started"));
+            await refreshRegistryImages();
+        } catch (e) {
+            showToast("error", String(e).split("\n")[0]);
+        }
+    };
+
+    const stopRegistry = async () => {
+        try {
+            await invoke("stop_local_registry");
+            await refreshRegistryStatus();
+            showToast("success", t("registry.stopped"));
+        } catch (e) {
+            showToast("error", String(e).split("\n")[0]);
+        }
+    };
+
+    const pushImageToRegistry = () => {
+        if (selectedImages.size === 0) {
+            showToast("warn", t("registry.noSelection"));
+            return;
+        }
+        (async () => {
+            let ok = 0;
+            for (const img of Array.from(selectedImages)) {
+                try {
+                    await invoke("push_image_to_local_registry", {image: img});
+                    ok++;
+                } catch (e) {
+                    addLog("error", `Push ${img}: ${String(e).split("\n")[0]}`);
+                }
+            }
+            showToast("success", t("registry.pushed", {count: ok}));
+            await refreshRegistryImages();
+        })();
+    };
+
+    const pullImageFromRegistry = async (repo: string, tag: string) => {
+        try {
+            await invoke("pull_image_from_local_registry", {repository: repo, tag});
+            showToast("success", t("registry.pulled", {repo, tag}));
+            await loadImages();
+        } catch (e) {
+            showToast("error", String(e).split("\n")[0]);
+        }
+    };
+
+    const deleteImageFromRegistry = async (repo: string, tag: string) => {
+        setConfirmState({
+            title: t("registry.deleteTitle"),
+            message: t("registry.deleteConfirm", {repo, tag}),
+            onConfirm: async () => {
+                try {
+                    await invoke("delete_image_from_local_registry", {repository: repo, tag});
+                    showToast("success", t("registry.deleted", {repo, tag}));
+                    await refreshRegistryImages();
+                } catch (e) {
+                    showToast("error", String(e).split("\n")[0]);
+                }
+            },
+        });
+    };
+
     // ==================== NEW v1.3.0: IMPORT FROM ANYWHERE ====================
     const openImportAnywhere = () => {
         setImportResult(null);
@@ -2901,6 +3098,13 @@ function App() {
             keywords: "cleanup age old delete"
         },
         {
+            id: "registry",
+            label: t("registry.open"),
+            icon: Package,
+            action: () => openRegistryModal(),
+            keywords: "registry local docker push pull images"
+        },
+        {
             id: "lang",
             label: t("lang.switchTo", {
                 next: (() => {
@@ -3575,6 +3779,12 @@ function App() {
                                 }}>
                                     <HardDrive size={14}/> <span>{t("diskUsage.open")}</span>
                                 </button>
+                                <button className="dropdown-item" onClick={() => {
+                                    setShowMainMenu(false);
+                                    openRegistryModal();
+                                }}>
+                                    <Package size={14}/> <span>{t("registry.open")}</span>
+                                </button>
 
                                 <div className="dropdown-sep"/>
 
@@ -3606,13 +3816,22 @@ function App() {
                 </div>
             )}
 
-            {/* Docker offline banner */}
-            {dockerRunning === false && (
-                <div className="docker-offline-banner">
-                    <AlertTriangle size={14}/>
-                    <span>{t("docker.offlineBanner")}</span>
-                </div>
-            )}
+                {/* Docker offline banner */}
+                {dockerRunning === false && (
+                    <div className="docker-offline-banner">
+                        <AlertTriangle size={14}/>
+                        <span>{t("docker.offlineBanner")}</span>
+                        <button
+                            className="btn btn-primary docker-start-btn"
+                            onClick={startDocker}
+                            disabled={startingDocker}
+                        >
+                            {startingDocker
+                                ? `${t("docker.starting")} ${dockerStartProgress}s`
+                                : t("docker.start")}
+                        </button>
+                    </div>
+                )}
 
             {/* File watcher notification */}
             {pendingFileFromWatcher && (
@@ -4065,6 +4284,8 @@ function App() {
                                                                               title={t("encryption.encryptedBadge")}> 🔐</span>}
                                                         {b.is_split && <span className="split-badge"
                                                                              title={t("split.badge")}> ⧉</span>}
+                                                        {b.backend === "registry" && <span className="registry-badge"
+                                                                                           title={t("registry.backendBadge")}> 🐋</span>}
                                                     </td>
                                                     <td className="ltr-cell">
                                                         <span className="file-name-cell">{b.name}</span>
@@ -4432,6 +4653,17 @@ function App() {
                                             onChange={(v) => setSettingsDraft({
                                                 ...settingsDraft,
                                                 smart_backup_only_changed: v
+                                            })}/>
+                                </div>
+                                <div className="settings-row">
+                                    <div className="settings-label">
+                                        <div className="settings-label-title">{t("settings.incrementalBackup")}</div>
+                                        <div className="settings-label-desc">{t("settings.incrementalBackupDesc")}</div>
+                                    </div>
+                                    <Toggle value={settingsDraft.incremental_backup_enabled}
+                                            onChange={(v) => setSettingsDraft({
+                                                ...settingsDraft,
+                                                incremental_backup_enabled: v
                                             })}/>
                                 </div>
                             </section>
@@ -5992,6 +6224,84 @@ function App() {
                     </div>
                 </div>
             )}
+
+                {showRegistryModal && (
+                    <div className="modal-overlay" onClick={() => setShowRegistryModal(false)}>
+                        <div className="modal modal-registry" onClick={(e) => e.stopPropagation()}>
+                            <h2><Package size={18}
+                                         style={{display: "inline", marginInlineEnd: 6}}/>{t("registry.title")}</h2>
+
+                            <div className="registry-status-row">
+                        <span className={`registry-status ${registryStatus?.running ? "running" : "stopped"}`}>
+                            {registryStatus?.running ? `✓ ${t("registry.running")}` : `✗ ${t("registry.notRunning")}`}
+                        </span>
+                                <span className="muted">:{registryStatus?.port || 5000}</span>
+                                <span style={{flex: 1}}/>
+                                {!registryStatus?.running ? (
+                                    <button className="btn btn-primary" onClick={startRegistry}>
+                                        <Package size={14}/> {t("registry.start")}
+                                    </button>
+                                ) : (
+                                    <button className="btn btn-secondary" onClick={stopRegistry}>
+                                        {t("registry.stop")}
+                                    </button>
+                                )}
+                                <button className="btn btn-secondary" onClick={refreshRegistryImages}
+                                        disabled={!registryStatus?.running || registryLoading}>
+                                    <RefreshCw size={14} className={registryLoading ? "spin" : ""}/>
+                                </button>
+                            </div>
+
+                            {registryStatus?.running && (
+                                <>
+                                    <div className="registry-push-row">
+                                        <button className="btn btn-secondary" onClick={pushImageToRegistry}
+                                                disabled={selectedImages.size === 0}>
+                                            <CloudDownload size={14}/> {t("registry.push")} ({selectedImages.size})
+                                        </button>
+                                        <span className="muted">{t("registry.pushHint")}</span>
+                                    </div>
+
+                                    {registryImages.length === 0 ? (
+                                        <div className="preview-empty">{t("registry.empty")}</div>
+                                    ) : (
+                                        <div className="registry-list">
+                                            {registryImages.map((img) => (
+                                                <div key={img.repository} className="registry-item">
+                                                    <div className="registry-item-info">
+                                                        <code className="ltr-cell">{img.repository}</code>
+                                                        <span className="muted"
+                                                              style={{marginInlineStart: 8}}>{img.size_mb.toFixed(1)} MB</span>
+                                                    </div>
+                                                    <div className="registry-tags">
+                                                        {img.tags.map((tag) => (
+                                                            <div key={tag} className="registry-tag-row">
+                                                                <span className="tag-badge">{tag}</span>
+                                                                <button className="mini-btn"
+                                                                        onClick={() => pullImageFromRegistry(img.repository, tag)}
+                                                                        title={t("registry.pull")}>📥
+                                                                </button>
+                                                                <button className="mini-btn danger"
+                                                                        onClick={() => deleteImageFromRegistry(img.repository, tag)}
+                                                                        title={t("registry.delete")}>🗑
+                                                                </button>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </>
+                            )}
+
+                            <div className="modal-actions">
+                                <span style={{flex: 1}}/>
+                                <button onClick={() => setShowRegistryModal(false)}>{t("registry.close")}</button>
+                            </div>
+                        </div>
+                    </div>
+                )}
 
             {/* Filter Modal */}
             {showFilterModal && (

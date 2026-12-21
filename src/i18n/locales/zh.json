@@ -50,7 +50,11 @@
     "notRunning": "Docker 未运行",
     "offlineBanner": "Docker 未运行。部分功能不可用。",
     "reconnected": "Docker 已重新上线",
-    "stopped": "Docker 已停止 — 部分功能可能无法使用"
+    "stopped": "Docker 已停止 — 部分功能可能无法使用",
+    "start": "启动 Docker",
+    "starting": "启动中...",
+    "started": "Docker 启动成功",
+    "stoppedMidOperation": "Docker 在操作期间停止。进程已暂停。"
   },
   "backupKind": {
     "title": "备份类型",
@@ -241,7 +245,12 @@
     "integrityChain": "完整性链",
     "integrityChainDesc": "在 manifest 条目中存储 prev_hash 以检测篡改",
     "migrationIncludeSettings": "在迁移中包含设置",
-    "migrationIncludeSettingsDesc": "将 settings.json 复制到迁移包中"
+    "migrationIncludeSettingsDesc": "将 settings.json 复制到迁移包中",
+    "incrementalBackup": "增量备份（本地仓库）",
+    "incrementalBackupDesc": "将镜像保存到本地仓库而不是 tar 文件。Docker 自动去重层 — 重复保存时只传输新层。需要运行本地仓库。"
+  },
+  "sizeAnomaly": {
+    "detected": "⚠ {{image}}：大小从 {{previous}} MB 变为 {{current}} MB（{{ratio}} 倍）"
   },
   "volumes": {
     "title": "卷",
@@ -275,7 +284,27 @@
   },
   "registry": {
     "pull": "从仓库拉取",
-    "prompt": "输入镜像名称（例如 nginx:latest）"
+    "prompt": "输入镜像名称（例如 nginx:latest）",
+    "open": "本地仓库",
+    "title": "本地仓库",
+    "running": "运行中",
+    "notRunning": "已停止",
+    "start": "启动",
+    "stop": "停止",
+    "push": "推送所选",
+    "pushHint": "请先在镜像选项卡中选择镜像",
+    "empty": "仓库中没有镜像",
+    "delete": "删除",
+    "deleteTitle": "从仓库删除",
+    "deleteConfirm": "从本地仓库删除 \"{{repo}}:{{tag}}\"？\n\n此操作将永久删除。",
+    "started": "本地仓库已启动",
+    "stopped": "本地仓库已停止",
+    "pushed": "已推送 {{count}} 个镜像到仓库",
+    "pulled": "已拉取 {{repo}}:{{tag}}",
+    "deleted": "已从仓库删除 {{repo}}:{{tag}}",
+    "noSelection": "请先在镜像选项卡中选择镜像",
+    "backendBadge": "存储在本地仓库中（增量）",
+    "close": "关闭"
   },
   "compare": {
     "title": "与另一系统比较",

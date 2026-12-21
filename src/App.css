@@ -3935,3 +3935,124 @@ textarea.text-input:focus {
 .migration-image-row:hover {
     background: var(--bg);
 }
+
+/* ===================== v1.4.0: Registry Modal ===================== */
+.modal-registry {
+    width: 680px;
+    max-width: 95vw;
+    max-height: 85vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.registry-status-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+}
+
+.registry-status {
+    padding: 3px 10px;
+    border-radius: 8px;
+    font-size: var(--fs-xs);
+    font-weight: 600;
+}
+
+.registry-status.running {
+    background: rgba(5, 150, 105, 0.15);
+    color: var(--success);
+}
+
+.registry-status.stopped {
+    background: var(--error-bg);
+    color: var(--error);
+}
+
+.registry-push-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.registry-list {
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    background: var(--bg-subtle);
+    padding: 4px;
+    max-height: 45vh;
+    overflow-y: auto;
+    margin-bottom: 12px;
+    flex: 1;
+}
+
+.registry-item {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+}
+
+.registry-item:last-child {
+    border-bottom: none;
+}
+
+.registry-item-info {
+    display: flex;
+    align-items: center;
+    margin-bottom: 6px;
+}
+
+.registry-item-info code {
+    font-family: "Cascadia Code", Consolas, monospace;
+    font-size: 12px;
+    direction: ltr;
+    color: var(--fg);
+    background: var(--code-bg);
+    padding: 2px 6px;
+    border-radius: 4px;
+}
+
+.registry-tags {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-inline-start: 12px;
+}
+
+.registry-tag-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.registry-tag-row .tag-badge {
+    margin-inline-end: 4px;
+}
+
+/* ===================== v1.4.0: Registry Badge in Table ===================== */
+.registry-badge {
+    font-size: 12px;
+    color: var(--accent);
+    margin-inline-start: 2px;
+    cursor: help;
+}
+
+/* ===================== v1.4.0: Docker Start Button ===================== */
+.docker-start-btn {
+    margin-inline-start: auto;
+    padding: 4px 12px;
+    font-size: var(--fs-xs);
+    height: 28px;
+    min-width: 120px;
+    font-variant-numeric: tabular-nums;
+}
+
+.docker-start-btn:disabled {
+    opacity: 0.7;
+    cursor: wait;
+}

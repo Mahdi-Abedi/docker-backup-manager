@@ -50,7 +50,11 @@
     "notRunning": "داکر در حال اجرا نیست",
     "offlineBanner": "داکر در حال اجرا نیست. برخی امکانات در دسترس نیستند.",
     "reconnected": "داکر دوباره آنلاین شد",
-    "stopped": "داکر متوقف شد — برخی امکانات کار نمی‌کنند"
+    "stopped": "داکر متوقف شد — برخی امکانات کار نمی‌کنند",
+    "start": "اجرای Docker",
+    "starting": "در حال اجرا...",
+    "started": "Docker با موفقیت اجرا شد",
+    "stoppedMidOperation": "Docker در حین عملیات متوقف شد. عملیات متوقف شد."
   },
   "backupKind": {
     "title": "نوع بک‌آپ",
@@ -241,7 +245,12 @@
     "integrityChain": "زنجیره‌ی یکپارچگی",
     "integrityChainDesc": "ذخیره‌ی prev_hash در ورودی‌های manifest برای تشخیص دستکاری",
     "migrationIncludeSettings": "گنجاندن تنظیمات در انتقال",
-    "migrationIncludeSettingsDesc": "کپی settings.json در بسته‌های انتقال"
+    "migrationIncludeSettingsDesc": "کپی settings.json در بسته‌های انتقال",
+    "incrementalBackup": "بک‌آپ افزایشی (رجیستری لوکال)",
+    "incrementalBackupDesc": "ایمیج‌ها به رجیستری لوکال ذخیره می‌شوند به‌جای فایل tar. Docker خودکار لایه‌ها را یکپارچه می‌کند — فقط لایه‌های جدید در ذخیره‌های تکراری منتقل می‌شوند. نیازمند اجرای رجیستری لوکال است."
+  },
+  "sizeAnomaly": {
+    "detected": "⚠ {{image}}: حجم از {{previous}} MB به {{current}} MB تغییر کرد ({{ratio}} برابر)"
   },
   "volumes": {
     "title": "والیوم‌ها",
@@ -275,7 +284,27 @@
   },
   "registry": {
     "pull": "دریافت از رجیستری",
-    "prompt": "نام ایمیج را وارد کنید (مثلاً nginx:latest)"
+    "prompt": "نام ایمیج را وارد کنید (مثلاً nginx:latest)",
+    "open": "رجیستری لوکال",
+    "title": "رجیستری لوکال",
+    "running": "در حال اجرا",
+    "notRunning": "متوقف",
+    "start": "شروع",
+    "stop": "توقف",
+    "push": "Push انتخاب‌شده‌ها",
+    "pushHint": "اول در تب Images ایمیج انتخاب کن",
+    "empty": "ایمیجی در رجیستری نیست",
+    "delete": "حذف",
+    "deleteTitle": "حذف از رجیستری",
+    "deleteConfirm": "\"{{repo}}:{{tag}}\" از رجیستری لوکال حذف شود؟\n\nاین کار آن را برای همیشه از رجیستری پاک می‌کند.",
+    "started": "رجیستری لوکال شروع شد",
+    "stopped": "رجیستری لوکال متوقف شد",
+    "pushed": "{{count}} ایمیج به رجیستری push شد",
+    "pulled": "{{repo}}:{{tag}} pull شد",
+    "deleted": "{{repo}}:{{tag}} از رجیستری حذف شد",
+    "noSelection": "اول در تب Images ایمیج انتخاب کن",
+    "backendBadge": "ذخیره‌شده در رجیستری لوکال (افزایشی)",
+    "close": "بستن"
   },
   "compare": {
     "title": "مقایسه با سیستم دیگر",
