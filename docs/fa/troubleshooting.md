@@ -266,7 +266,7 @@ docker rm <container_id>
 
 ## بررسی زنجیره‌ی یکپارچگی شکست خورد
 
-**نشانه:** گزارش سلامت می‌گوید "Integrity chain: broken at <entry>".
+**نشانه:** گزارش سلامت می‌گوید "Integrity chain: broken at `<entry>`".
 
 **علت:** `.manifest.json` دستی ویرایش شده، یا یک ورودی بک‌آپ بدون به‌روزرسانی زنجیره تغییر کرده.
 

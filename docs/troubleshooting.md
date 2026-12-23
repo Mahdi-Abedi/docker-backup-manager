@@ -277,7 +277,7 @@ instead.
 
 ## Integrity chain verification failed
 
-**Symptom:** Health Report shows "Integrity chain: broken at <entry>".
+**Symptom:** Health Report shows "Integrity chain: broken at `<entry>`".
 
 **Cause:** The `.manifest.json` was edited manually, or a backup entry was modified without updating the chain.
 
