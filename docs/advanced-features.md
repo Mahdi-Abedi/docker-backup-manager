@@ -113,11 +113,11 @@ Transfer your backups to another computer via USB drive.
 
 **Method 1 (script):**
 
-@@@bash
+```bash
 cd /path/to/usb/package
 chmod +x restore.sh
 ./restore.sh
-@@@
+```
 
 **Method 2 (app):**
 
@@ -192,11 +192,11 @@ Generate a standalone script that restores a backup.
 
 **Example (Linux):**
 
-@@@bash
+```bash
 #!/bin/bash
 docker load -i "backup.tar"
 docker tag nginx:latest nginx:latest
-@@@
+```
 
 **Use case:** Add to CI/CD pipelines, or share with a teammate who doesn't have the app.
 

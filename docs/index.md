@@ -22,10 +22,13 @@ hero:
 features:
   - icon: 💾
     title: Save & Restore
-    details: Save all or selected images to .tar / .tar.gz files, load them back with smart skipping of existing images.
+    details: Save all or selected images to .tar / .tar.gz / .tar.zst. Parallel save, incremental mode, smart skipping, and drag & drop on window.
   - icon: 🔐
     title: AES-256 Encryption
     details: Password-protect backups with strong AES-256-GCM encryption. Cancel any operation mid-run.
+  - icon: 🐋
+    title: Local Registry
+    details: Start/stop a local Docker registry, push/pull/delete images with one click, and use it as an incremental backup backend.
   - icon: 💽
     title: Volume Management
     details: Create, delete, backup, and restore Docker volumes. Auto-detects containers before restore.
@@ -34,16 +37,19 @@ features:
     details: Preserve the entire backup state, browse history by date, and roll back to any point.
   - icon: 📊
     title: Dashboard & Insights
-    details: See image/backup stats, disk usage, and backup health at a glance.
+    details: Image/backup stats, disk usage, health report, size history chart, size anomaly detection, and disk forecast.
   - icon: 🔒
     title: Verified Backups
-    details: SHA256 checksums + real validation (blob-by-blob verification inside tar).
-  - icon: 🕒
+    details: SHA256 checksums, real blob-by-blob validation, and an integrity chain across manifest entries.
+  - icon: ⏰
     title: Smart Auto Backup
-    details: Schedule backups, pause on low battery, auto-backup after pull.
+    details: Interval or cron scheduling with named profiles. Battery-aware. Auto-backup after pull.
   - icon: 📦
     title: Portable & Report
-    details: One-folder portable backup for USB drives. Generate HTML/Markdown reports.
+    details: One-folder portable backup for USB drives. Migration packages. HTML/Markdown reports.
+  - icon: 🐳
+    title: Docker Auto-Start
+    details: Start Docker Desktop from the offline banner. Mid-operation health checks pause cleanly if daemon stops.
   - icon: 🌐
     title: 3 Languages
     details: English, فارسی (RTL), and 中文 — with automatic RTL/LTR switching.

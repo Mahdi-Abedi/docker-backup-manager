@@ -111,11 +111,11 @@ thread زمان‌بند باید در **تنظیمات → زمان‌بندی 
 
 **روش ۱ (اسکریپت):**
 
-@@@bash
+```bash
 cd /path/to/usb/package
 chmod +x restore.sh
 ./restore.sh
-@@@
+```
 
 **روش ۲ (برنامه):**
 

@@ -7,26 +7,49 @@ Common issues and how to fix them.
 **Symptom:** Red offline banner at the top of the app; some features unavailable
 
 **Behavior since v1.3.1:** The app **auto-checks Docker every 15 seconds**. When Docker stops:
-
 - A red banner appears: "Docker is not running. Some features are unavailable."
 - A toast notification shows "Docker stopped"
 - Features that need Docker (list images, save, load, volumes) are disabled
 
 When Docker starts again:
-
 - The banner disappears automatically
 - A green toast shows "Docker is back online"
 - Data refreshes automatically
 
-**Fix:**
+**Auto-start (v1.4.0):** The offline banner now has a **Start Docker** button. Clicking it:
+
+- Launches Docker Desktop (Windows: `Docker Desktop.exe`, macOS: `open -a Docker`, Linux: `systemctl start docker`)
+- Waits up to **90 seconds** for the daemon to become ready
+- Shows a live counter ("Starting... 12s")
+- Once ready, shows a success toast and refreshes data
+
+**Fix (manual):**
 1. Start Docker Desktop
 2. Wait for the whale icon in the system tray to stop animating
-3. The app will auto-detect within 15 seconds (no manual refresh needed)
+3. The app will auto-detect within 15 seconds
 
-**Note:** In v1.3.0 and earlier, there was a manual Refresh button in the header. It was removed in v1.3.1 because the
-app now auto-detects Docker state.
+On Linux: `sudo systemctl start docker` (or use Docker Desktop for Linux)
 
-On Linux: `sudo systemctl start docker`
+> **Note:** In v1.3.0 and earlier, there was a manual Refresh button in the header. It was removed in v1.3.1 because the
+> app now auto-detects Docker state.
+
+## Docker stops during an operation
+
+**Behavior (v1.4.0):** Before each image in Save/Load, the app verifies Docker is still alive (`docker ps -q`).
+
+If Docker stops mid-operation:
+
+- The current operation **pauses cleanly**
+- A yellow toast appears: "Docker stopped during operation. The process was paused."
+- The Activity log shows the same warning
+- Remaining images are not processed
+- The offline banner appears (next 15-second poll)
+
+**Fix:**
+
+1. Click **Start Docker** in the banner (or start it manually)
+2. Wait for it to become ready
+3. Re-run the operation — already-completed images will be skipped (incremental)
 
 ## Docker CLI not found
 
@@ -53,13 +76,52 @@ sudo usermod -aG docker $USER
 
 **Fix (Windows/macOS):** Run Docker Desktop as Administrator for the first launch.
 
+## Local Registry not starting
+
+**Symptom:** Clicking "Start" in the Local Registry modal does nothing, or shows an error.
+
+**Cause:** Docker Desktop must be running first, and port 5000 must be free.
+
+**Fix:**
+
+1. Start Docker Desktop first (or use the Start Docker button)
+2. Make sure port 5000 is free:
+    - Windows: `netstat -an | findstr :5000`
+    - Linux/macOS: `lsof -i :5000`
+3. If another process uses 5000, stop it
+4. Try again
+
+### Registry container not starting (Windows)
+
+The registry container is named `dbm-local-registry` and mounts `~/DockerBackupRegistryData`. If it fails to start:
+
+```powershell
+# Remove old container
+docker rm -f dbm-local-registry
+# Then click "Start" again in the app
+```
+
+### Registry data cleanup
+
+To completely remove the registry and its data:
+
+```bash
+# Stop and remove container
+docker rm -f dbm-local-registry
+
+# Delete data (Linux/macOS)
+rm -rf ~/DockerBackupRegistryData
+
+# Delete data (Windows)
+rmdir /s /q %USERPROFILE%\DockerBackupRegistryData
+```
+
 ## Volume backup shows "corrupted" in Health Report
 
 **Behavior in v1.3.0:** Volume backups were mistakenly reported as corrupted because they don't have a Docker image
 manifest inside.
 
 **Fixed in v1.3.1:** Volume backups are now:
-
 - Registered in manifest with `kind: "volume"`
 - Shown with separate **Volume backups** card in Health Report
 - Skipped by validation (icon 💽 instead of ✗)
@@ -116,7 +178,8 @@ docker rm <container_id>
 
 **Cause:** The tar file is corrupt — some layer blobs referenced in `manifest.json` are missing.
 
-**Note:** Volume backups are skipped by validation (they have no image manifest). You'll see 💽 icon instead.
+**Note:** Volume backups and registry backups are skipped by validation. You'll see 💽 (volume) or nothing (registry)
+instead.
 
 **Fix:** Re-save the image. Use **Save All** or right-click the image → **Save this image**.
 
@@ -191,6 +254,39 @@ docker rm <container_id>
 2. Check **Minimum battery (%)** value (default: 20)
 3. Check battery status in the status bar
 
+## Cron schedule not running
+
+**Symptom:** A cron profile is enabled but never triggers.
+
+**Cause:**
+
+- **Settings → Enable cron scheduling** is off
+- The scheduler thread checks every 60 seconds; a schedule that fires exactly once may take up to 60s to run
+- The cron expression is invalid (silently skipped)
+- Battery is low and **Smart scheduling** is on
+- Docker is not running
+
+**Fix:**
+
+1. Verify **Settings → Enable cron scheduling** is on
+2. Test the expression with `parse_cron_expression` (in the UI's cron editor, it shows next 5 runs)
+3. Cron format is **7 fields**: `sec min hour day month dow year`
+    - `0 0 2 * * * *` = every day at 2:00 AM
+    - `0 0 2 * * 1 *` = every Monday at 2:00 AM
+4. Check Activity log for `schedule-triggered` events
+
+## Integrity chain verification failed
+
+**Symptom:** Health Report shows "Integrity chain: broken at <entry>".
+
+**Cause:** The `.manifest.json` was edited manually, or a backup entry was modified without updating the chain.
+
+**Fix:**
+
+1. If you trust the current manifest, go to **Settings → System** and toggle **Integrity chain** off, then back on — the
+   chain is recomputed on next Save
+2. If the manifest may be tampered, restore from a backup copy
+
 ## Compose file has no images
 
 **Error:** `No images found in this compose file`
@@ -227,13 +323,12 @@ Logs are rotated daily (one file per day).
 ## Where is the manifest?
 
 - In your backup folder: `.manifest.json`
-- Contains metadata for every backup: image name, ID, size, checksum, date, notes, tags, kind, compression
+- Contains metadata for every backup: image name, ID, size, checksum, date, notes, tags, kind, backend, compression
 - If deleted, it's regenerated on the next Save All (existing backups lose metadata but still work)
 
 ## Where are encryption passwords stored?
 
 **They are NOT stored anywhere.** By design:
-
 - Password only held in memory for the current session
 - Closing the app clears it
 - You must re-enter it on next launch
