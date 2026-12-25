@@ -1,5 +1,5 @@
 // =========================================================================
-// Docker Backup Manager — Rust backend (v1.3.0)
+// Docker Backup Manager — Rust backend (v1.4.0)
 // =========================================================================
 
 use chrono::{Local, TimeZone, Utc, NaiveDateTime};
@@ -11,6 +11,8 @@ use flate2::Compression as GzCompression;
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use hmac::{Hmac, Mac};
+use argon2::{Argon2, Algorithm, Params, Version};
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -41,6 +43,10 @@ const CREATE_NO_WINDOW: u32 = 0x08000000;
 const ENC_MAGIC: &[u8; 4] = b"DBM1";
 const ENC_NONCE_LEN: usize = 12;
 const ENC_TAG_LEN: usize = 16;
+const ENC_MAGIC_V2: &[u8; 4] = b"DBM2";
+const DBM2_SALT_LEN: usize = 16;
+const DBM2_NONCE_BASE_LEN: usize = 8;
+const CHUNK_SIZE: usize = 4 * 1024 * 1024; // 4 MB
 const REGISTRY_CONTAINER: &str = "dbm-local-registry";
 const REGISTRY_PORT: u16 = 5000;
 
@@ -518,18 +524,53 @@ fn friendly_docker_error(stderr: &str) -> String {
     stderr.trim().to_string()
 }
 
+fn find_docker_binary() -> Option<PathBuf> {
+    if Command::new("docker")
+        .arg("--version")
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false)
+    {
+        return Some(PathBuf::from("docker"));
+    }
+
+    let candidates: Vec<&str> = if cfg!(windows) {
+        vec![
+            r"C:\Program Files\Docker\Docker\resources\bin\docker.exe",
+            r"C:\Program Files\Docker\Docker\resources\com.docker.backend.exe",
+            r"C:\ProgramData\DockerDesktop\version-bin\docker.exe",
+        ]
+    } else if cfg!(target_os = "macos") {
+        vec![
+            "/usr/local/bin/docker",
+            "/opt/homebrew/bin/docker",
+            "/Applications/Docker.app/Contents/Resources/bin/docker",
+        ]
+    } else {
+        vec![
+            "/usr/bin/docker",
+            "/usr/local/bin/docker",
+            "/snap/bin/docker",
+        ]
+    };
+
+    for c in candidates {
+        if std::path::Path::new(c).exists() {
+            return Some(PathBuf::from(c));
+        }
+    }
+    None
+}
+
 fn run_docker(args: &[&str]) -> Result<String, String> {
-    let mut cmd = Command::new("docker");
+    let bin = find_docker_binary().ok_or_else(|| {
+        "Docker CLI not found.\n\nPlease install Docker Desktop or Docker Engine.".to_string()
+    })?;
+    let mut cmd = Command::new(&bin);
     cmd.args(args);
     #[cfg(windows)]
     cmd.creation_flags(CREATE_NO_WINDOW);
-    let output = cmd.output().map_err(|e| {
-        if e.kind() == std::io::ErrorKind::NotFound {
-            "Docker CLI not found.\n\nPlease install Docker and make sure 'docker' is in your PATH.".to_string()
-        } else {
-            format!("Failed to run docker: {}", e)
-        }
-    })?;
+    let output = cmd.output().map_err(|e| format!("Failed to run docker: {}", e))?;
     if !output.status.success() {
         let err = String::from_utf8_lossy(&output.stderr).to_string();
         return Err(friendly_docker_error(&err));
@@ -545,12 +586,30 @@ fn settings_path(app: &AppHandle) -> Result<PathBuf, String> {
 }
 
 fn load_settings(app: &AppHandle) -> Settings {
-    settings_path(app)
-        .ok()
-        .filter(|p| p.exists())
-        .and_then(|p| std::fs::read_to_string(p).ok())
-        .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default()
+    let path = match settings_path(app) {
+        Ok(p) => p,
+        Err(e) => {
+            append_log_file(app, "warn", &format!("Settings path error: {}", e));
+            return Settings::default();
+        }
+    };
+    if !path.exists() {
+        return Settings::default();
+    }
+    let content = match std::fs::read_to_string(&path) {
+        Ok(c) => c,
+        Err(e) => {
+            append_log_file(app, "warn", &format!("Cannot read settings: {}", e));
+            return Settings::default();
+        }
+    };
+    match serde_json::from_str(&content) {
+        Ok(s) => s,
+        Err(e) => {
+            append_log_file(app, "error", &format!("Cannot parse settings (using defaults): {}", e));
+            Settings::default()
+        }
+    }
 }
 
 fn save_settings(app: &AppHandle, settings: &Settings) -> Result<(), String> {
@@ -566,12 +625,30 @@ fn profiles_path(app: &AppHandle) -> Result<PathBuf, String> {
 }
 
 fn load_profiles(app: &AppHandle) -> Vec<Profile> {
-    profiles_path(app)
-        .ok()
-        .filter(|p| p.exists())
-        .and_then(|p| std::fs::read_to_string(p).ok())
-        .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default()
+    let path = match profiles_path(app) {
+        Ok(p) => p,
+        Err(e) => {
+            append_log_file(app, "warn", &format!("Profiles path error: {}", e));
+            return Vec::new();
+        }
+    };
+    if !path.exists() {
+        return Vec::new();
+    }
+    let content = match std::fs::read_to_string(&path) {
+        Ok(c) => c,
+        Err(e) => {
+            append_log_file(app, "warn", &format!("Cannot read profiles: {}", e));
+            return Vec::new();
+        }
+    };
+    match serde_json::from_str(&content) {
+        Ok(p) => p,
+        Err(e) => {
+            append_log_file(app, "error", &format!("Cannot parse profiles (starting empty): {}", e));
+            Vec::new()
+        }
+    }
 }
 
 fn save_profiles_disk(app: &AppHandle, profiles: &[Profile]) -> Result<(), String> {
@@ -711,7 +788,8 @@ fn check_file_status(path: &str, force: bool, compare_ids: bool) -> (bool, Optio
 }
 
 // ==================== HELPERS: encryption ====================
-fn derive_key(password: &str) -> [u8; 32] {
+// Legacy key derivation for DBM1 (SHA-256) — kept for backward compat
+fn derive_key_legacy(password: &str) -> [u8; 32] {
     let mut hasher = Sha256::new();
     hasher.update(password.as_bytes());
     let result = hasher.finalize();
@@ -720,101 +798,290 @@ fn derive_key(password: &str) -> [u8; 32] {
     key
 }
 
-fn encrypt_bytes(data: &[u8], password: &str) -> Result<Vec<u8>, String> {
-    let key = derive_key(password);
-    let cipher = Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(&key));
-    let mut nonce_bytes = [0u8; ENC_NONCE_LEN];
-    getrandom::getrandom(&mut nonce_bytes).map_err(|e| format!("random: {}", e))?;
-    let nonce = Nonce::from_slice(&nonce_bytes);
-    let ciphertext = cipher.encrypt(nonce, data).map_err(|e| format!("encrypt: {}", e))?;
-    let mut out = Vec::with_capacity(4 + ENC_NONCE_LEN + ciphertext.len());
-    out.extend_from_slice(ENC_MAGIC);
-    out.extend_from_slice(&nonce_bytes);
-    out.extend_from_slice(&ciphertext);
+// New key derivation for DBM2 (Argon2id)
+fn derive_key_argon2(password: &str, salt: &[u8; DBM2_SALT_LEN]) -> Result<[u8; 32], String> {
+    let argon2 = Argon2::new(Algorithm::Argon2id, Version::V0x13, Params::default());
+    let mut out = [0u8; 32];
+    argon2
+        .hash_password_into(password.as_bytes(), salt, &mut out)
+        .map_err(|e| format!("argon2: {}", e))?;
     Ok(out)
-}
-
-fn decrypt_bytes(data: &[u8], password: &str) -> Result<Vec<u8>, String> {
-    if data.len() < 4 + ENC_NONCE_LEN + ENC_TAG_LEN {
-        return Err("File too small to be encrypted".into());
-    }
-    if &data[..4] != ENC_MAGIC {
-        return Err("Not an encrypted DBM file".into());
-    }
-    let nonce = Nonce::from_slice(&data[4..4 + ENC_NONCE_LEN]);
-    let ciphertext = &data[4 + ENC_NONCE_LEN..];
-    let key = derive_key(password);
-    let cipher = Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(&key));
-    cipher.decrypt(nonce, ciphertext).map_err(|_| "Wrong password or corrupted file".to_string())
 }
 
 fn is_encrypted_file(path: &Path) -> bool {
     if let Ok(mut f) = std::fs::File::open(path) {
         let mut magic = [0u8; 4];
         if f.read_exact(&mut magic).is_ok() {
-            return &magic == ENC_MAGIC;
+            return &magic == ENC_MAGIC || &magic == ENC_MAGIC_V2;
         }
     }
     false
 }
 
+// Chunked streaming encryption (DBM2 format)
+fn write_dbm2_encrypted(source: &Path, target: &Path, password: &str) -> Result<(), String> {
+    use std::io::{BufReader, BufWriter, Read, Seek, SeekFrom, Write};
+
+    let salt: [u8; DBM2_SALT_LEN] = {
+        let mut s = [0u8; DBM2_SALT_LEN];
+        getrandom::getrandom(&mut s).map_err(|e| format!("rand: {}", e))?;
+        s
+    };
+    let base_nonce: [u8; DBM2_NONCE_BASE_LEN] = {
+        let mut n = [0u8; DBM2_NONCE_BASE_LEN];
+        getrandom::getrandom(&mut n).map_err(|e| format!("rand: {}", e))?;
+        n
+    };
+    let key = derive_key_argon2(password, &salt)?;
+    let cipher = Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(&key));
+
+    let mut input = BufReader::new(
+        std::fs::File::open(source).map_err(|e| format!("open src: {}", e))?,
+    );
+    let mut output = BufWriter::new(
+        std::fs::File::create(target).map_err(|e| format!("create dst: {}", e))?,
+    );
+
+    output.write_all(ENC_MAGIC_V2).map_err(|e| e.to_string())?;
+    output.write_all(&salt).map_err(|e| e.to_string())?;
+    output.write_all(&base_nonce).map_err(|e| e.to_string())?;
+    output.write_all(&0u32.to_be_bytes()).map_err(|e| e.to_string())?;
+
+    let mut buf = vec![0u8; CHUNK_SIZE];
+    let mut chunk_index: u32 = 0;
+
+    loop {
+        let mut read_total = 0usize;
+        while read_total < CHUNK_SIZE {
+            let n = input
+                .read(&mut buf[read_total..])
+                .map_err(|e| format!("read: {}", e))?;
+            if n == 0 { break; }
+            read_total += n;
+        }
+        if read_total == 0 { break; }
+
+        let mut nonce_bytes = [0u8; 12];
+        nonce_bytes[0..8].copy_from_slice(&base_nonce);
+        nonce_bytes[8..12].copy_from_slice(&chunk_index.to_be_bytes());
+        let nonce = Nonce::from_slice(&nonce_bytes);
+
+        let ct = cipher
+            .encrypt(nonce, &buf[..read_total])
+            .map_err(|e| format!("encrypt: {}", e))?;
+
+        let len = ct.len() as u32;
+        output.write_all(&len.to_be_bytes()).map_err(|e| e.to_string())?;
+        output.write_all(&ct).map_err(|e| e.to_string())?;
+
+        chunk_index += 1;
+    }
+
+    output.flush().map_err(|e| e.to_string())?;
+    drop(output);
+
+    // Patch chunk count
+    let mut f = std::fs::OpenOptions::new()
+        .write(true)
+        .open(target)
+        .map_err(|e| format!("reopen: {}", e))?;
+    f.seek(SeekFrom::Start(
+        (4 + DBM2_SALT_LEN + DBM2_NONCE_BASE_LEN) as u64,
+    ))
+    .map_err(|e| e.to_string())?;
+    f.write_all(&chunk_index.to_be_bytes())
+        .map_err(|e| e.to_string())?;
+    f.sync_all().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+// Chunked streaming decryption (DBM2 format)
+fn read_dbm2_decrypted(source: &Path, target: &Path, password: &str) -> Result<(), String> {
+    use std::io::{BufReader, BufWriter, Read, Write};
+
+    let mut input = BufReader::new(
+        std::fs::File::open(source).map_err(|e| format!("open: {}", e))?,
+    );
+
+    let mut magic = [0u8; 4];
+    input.read_exact(&mut magic).map_err(|e| e.to_string())?;
+    if &magic != ENC_MAGIC_V2 {
+        return Err("Not DBM2 format".to_string());
+    }
+
+    let mut salt = [0u8; DBM2_SALT_LEN];
+    input.read_exact(&mut salt).map_err(|e| e.to_string())?;
+
+    let mut base_nonce = [0u8; DBM2_NONCE_BASE_LEN];
+    input.read_exact(&mut base_nonce).map_err(|e| e.to_string())?;
+
+    let mut count_bytes = [0u8; 4];
+    input.read_exact(&mut count_bytes).map_err(|e| e.to_string())?;
+    let chunk_count = u32::from_be_bytes(count_bytes);
+
+    let key = derive_key_argon2(password, &salt)?;
+    let cipher = Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(&key));
+
+    let mut output = BufWriter::new(
+        std::fs::File::create(target).map_err(|e| format!("create: {}", e))?,
+    );
+
+    for chunk_index in 0..chunk_count {
+        let mut len_bytes = [0u8; 4];
+        input.read_exact(&mut len_bytes).map_err(|e| e.to_string())?;
+        let len = u32::from_be_bytes(len_bytes) as usize;
+        if len < 16 || len > CHUNK_SIZE + 16 {
+            return Err(format!("Invalid chunk length: {}", len));
+        }
+
+        let mut ct = vec![0u8; len];
+        input.read_exact(&mut ct).map_err(|e| e.to_string())?;
+
+        let mut nonce_bytes = [0u8; 12];
+        nonce_bytes[0..8].copy_from_slice(&base_nonce);
+        nonce_bytes[8..12].copy_from_slice(&chunk_index.to_be_bytes());
+        let nonce = Nonce::from_slice(&nonce_bytes);
+
+        let pt = cipher
+            .decrypt(nonce, ct.as_ref())
+            .map_err(|_| "Wrong password or corrupted file".to_string())?;
+
+        output.write_all(&pt).map_err(|e| e.to_string())?;
+    }
+
+    output.flush().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+// Legacy DBM1 decryption (single chunk, SHA-256)
+fn read_dbm1_decrypted_bytes(data: &[u8], password: &str) -> Result<Vec<u8>, String> {
+    if data.len() < 4 + ENC_NONCE_LEN + ENC_TAG_LEN {
+        return Err("File too small".to_string());
+    }
+    if &data[..4] != ENC_MAGIC {
+        return Err("Not DBM1".to_string());
+    }
+    let nonce = Nonce::from_slice(&data[4..4 + ENC_NONCE_LEN]);
+    let ciphertext = &data[4 + ENC_NONCE_LEN..];
+    let key = derive_key_legacy(password);
+    let cipher = Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(&key));
+    cipher
+        .decrypt(nonce, ciphertext)
+        .map_err(|_| "Wrong password or corrupted file".to_string())
+}
+
+// Atomic in-place encryption (R-04)
 fn encrypt_file_inplace(path: &Path, password: &str) -> Result<(), String> {
-    let data = std::fs::read(path).map_err(|e| format!("read: {}", e))?;
-    let encrypted = encrypt_bytes(&data, password)?;
+    let parent = path.parent().ok_or("no parent dir")?;
     let enc_path = PathBuf::from(format!("{}.enc", path.to_string_lossy()));
-    let tmp_enc = PathBuf::from(format!("{}.enc.tmp", path.to_string_lossy()));
-    std::fs::write(&tmp_enc, &encrypted).map_err(|e| format!("write tmp: {}", e))?;
-    std::fs::rename(&tmp_enc, &enc_path).map_err(|e| format!("rename: {}", e))?;
+
+    let temp = tempfile::Builder::new()
+        .prefix(".dbm_enc_")
+        .suffix(".tmp")
+        .tempfile_in(parent)
+        .map_err(|e| format!("temp file: {}", e))?;
+    let temp_path = temp.path().to_path_buf();
+
+    write_dbm2_encrypted(path, &temp_path, password)?;
+
+    temp.as_file()
+        .sync_all()
+        .map_err(|e| format!("fsync temp: {}", e))?;
+
+    if enc_path.exists() {
+        let _ = std::fs::remove_file(&enc_path);
+    }
+
+    temp.persist(&enc_path)
+        .map_err(|e| format!("persist: {}", e))?;
+
+    #[cfg(unix)]
+    {
+        if let Ok(d) = std::fs::File::open(parent) {
+            let _ = d.sync_all();
+        }
+    }
+
     std::fs::remove_file(path).map_err(|e| format!("remove original: {}", e))?;
     Ok(())
 }
 
-fn decrypt_file_to_temp(path: &Path, password: &str) -> Result<PathBuf, String> {
-    let data = std::fs::read(path).map_err(|e| format!("read: {}", e))?;
-    let decrypted = decrypt_bytes(&data, password)?;
-    let mut rand_bytes = [0u8; 8];
-    let _ = getrandom::getrandom(&mut rand_bytes);
-    let suffix: u64 = u64::from_le_bytes(rand_bytes);
-    let tmp = std::env::temp_dir().join(format!("dbm_dec_{:016x}.tar", suffix));
-    std::fs::write(&tmp, &decrypted).map_err(|e| format!("write temp: {}", e))?;
-    Ok(tmp)
+// Decrypt to a temp file that auto-deletes on drop (R-02, R-03, R-16)
+fn decrypt_file_to_temp(source: &Path, password: &str) -> Result<tempfile::TempPath, String> {
+    use std::io::Read;
+
+    let mut magic = [0u8; 4];
+    {
+        let mut f = std::fs::File::open(source).map_err(|e| format!("open: {}", e))?;
+        f.read_exact(&mut magic).map_err(|e| format!("read magic: {}", e))?;
+    }
+
+    let temp = tempfile::Builder::new()
+        .prefix("dbm_dec_")
+        .suffix(".tar")
+        .tempfile()
+        .map_err(|e| format!("temp: {}", e))?;
+    let temp_path = temp.path().to_path_buf();
+
+    if &magic == ENC_MAGIC {
+        let data = std::fs::read(source).map_err(|e| format!("read: {}", e))?;
+        let pt = read_dbm1_decrypted_bytes(&data, password)?;
+        std::fs::write(&temp_path, &pt).map_err(|e| format!("write: {}", e))?;
+    } else if &magic == ENC_MAGIC_V2 {
+        read_dbm2_decrypted(source, &temp_path, password)?;
+    } else {
+        return Err("Unknown encryption format".to_string());
+    }
+
+    Ok(temp.into_temp_path())
 }
 
 // ==================== HELPERS: compression (gzip + zstd) ====================
 fn compress_file_to_gzip(source: &Path, target: &Path, level: u8) -> Result<(), String> {
-    let data = std::fs::read(source).map_err(|e| format!("read: {}", e))?;
-    let file = std::fs::File::create(target).map_err(|e| format!("create: {}", e))?;
-    let mut encoder = GzEncoder::new(file, GzCompression::new(level as u32));
-    encoder.write_all(&data).map_err(|e| format!("write: {}", e))?;
+    use std::io::BufReader;
+
+    let input = std::fs::File::open(source).map_err(|e| format!("read: {}", e))?;
+    let mut reader = BufReader::new(input);
+    let out_file = std::fs::File::create(target).map_err(|e| format!("create: {}", e))?;
+    let mut encoder = GzEncoder::new(out_file, GzCompression::new(level as u32));
+    std::io::copy(&mut reader, &mut encoder).map_err(|e| format!("copy: {}", e))?;
+    encoder.finish().map_err(|e| format!("finish: {}", e))?;
+    Ok(())
+}
+
+fn compress_file_to_zstd(source: &Path, target: &Path, level: i32) -> Result<(), String> {
+    use std::io::BufReader;
+
+    let input = std::fs::File::open(source).map_err(|e| format!("read: {}", e))?;
+    let mut reader = BufReader::new(input);
+    let out_file = std::fs::File::create(target).map_err(|e| format!("create: {}", e))?;
+    let mut encoder = zstd::stream::Encoder::new(out_file, level)
+        .map_err(|e| format!("zstd: {}", e))?;
+    std::io::copy(&mut reader, &mut encoder).map_err(|e| format!("copy: {}", e))?;
     encoder.finish().map_err(|e| format!("finish: {}", e))?;
     Ok(())
 }
 
 fn decompress_file_from_gzip(source: &Path, target: &Path) -> Result<(), String> {
-    let file = std::fs::File::open(source).map_err(|e| format!("open: {}", e))?;
-    let mut decoder = GzDecoder::new(file);
+    use std::io::BufReader;
+
+    let input = std::fs::File::open(source).map_err(|e| format!("open: {}", e))?;
+    let mut decoder = GzDecoder::new(BufReader::new(input));
     let mut out = std::fs::File::create(target).map_err(|e| format!("create: {}", e))?;
     std::io::copy(&mut decoder, &mut out).map_err(|e| format!("copy: {}", e))?;
-    Ok(())
-}
-
-fn compress_file_to_zstd(source: &Path, target: &Path, level: i32) -> Result<(), String> {
-    let data = std::fs::read(source).map_err(|e| format!("read: {}", e))?;
-    let file = std::fs::File::create(target).map_err(|e| format!("create: {}", e))?;
-    let mut encoder = zstd::stream::Encoder::new(file, level).map_err(|e| format!("zstd: {}", e))?;
-    encoder.write_all(&data).map_err(|e| format!("write: {}", e))?;
-    encoder.finish().map_err(|e| format!("finish: {}", e))?;
     Ok(())
 }
 
 fn decompress_file_from_zstd(source: &Path, target: &Path) -> Result<(), String> {
-    let file = std::fs::File::open(source).map_err(|e| format!("open: {}", e))?;
-    let mut decoder = zstd::stream::Decoder::new(file).map_err(|e| format!("zstd: {}", e))?;
+    use std::io::BufReader;
+
+    let input = std::fs::File::open(source).map_err(|e| format!("open: {}", e))?;
+    let mut decoder = zstd::stream::Decoder::new(BufReader::new(input))
+        .map_err(|e| format!("zstd: {}", e))?;
     let mut out = std::fs::File::create(target).map_err(|e| format!("create: {}", e))?;
     std::io::copy(&mut decoder, &mut out).map_err(|e| format!("copy: {}", e))?;
     Ok(())
 }
-
 /// Detect compression type from filename
 fn detect_compression(path: &str) -> &str {
     if path.ends_with(".tar.gz") || path.ends_with(".tar.gz.enc") {
@@ -828,23 +1095,38 @@ fn detect_compression(path: &str) -> &str {
 
 // ==================== HELPERS: split / join large backups ====================
 fn split_file_into_parts(source: &Path, max_size_bytes: u64) -> Result<Vec<PathBuf>, String> {
+    use std::io::{BufReader, BufWriter, Read, Write};
+
     let size = std::fs::metadata(source).map_err(|e| e.to_string())?.len();
     if max_size_bytes == 0 || size <= max_size_bytes {
         return Ok(vec![source.to_path_buf()]);
     }
-    let data = std::fs::read(source).map_err(|e| e.to_string())?;
+
+    let mut input = BufReader::new(std::fs::File::open(source).map_err(|e| e.to_string())?);
     let mut parts = Vec::new();
-    let mut offset = 0usize;
-    let mut idx = 1;
-    let max = max_size_bytes as usize;
-    while offset < data.len() {
-        let end = (offset + max).min(data.len());
+    let mut idx = 1u32;
+    let mut remaining = size;
+    let mut buf = vec![0u8; 65536];
+
+    while remaining > 0 {
+        let part_size = remaining.min(max_size_bytes);
         let part_path = PathBuf::from(format!("{}.part{:03}", source.to_string_lossy(), idx));
-        std::fs::write(&part_path, &data[offset..end]).map_err(|e| e.to_string())?;
+        let mut out = BufWriter::new(std::fs::File::create(&part_path).map_err(|e| e.to_string())?);
+        let mut written = 0u64;
+        while written < part_size {
+            let to_read = (part_size - written).min(buf.len() as u64) as usize;
+            let n = input.read(&mut buf[..to_read]).map_err(|e| e.to_string())?;
+            if n == 0 { break; }
+            out.write_all(&buf[..n]).map_err(|e| e.to_string())?;
+            written += n as u64;
+        }
+        out.flush().map_err(|e| e.to_string())?;
+        drop(out);
         parts.push(part_path);
-        offset = end;
+        remaining -= written;
         idx += 1;
     }
+
     std::fs::remove_file(source).map_err(|e| e.to_string())?;
     Ok(parts)
 }
@@ -867,10 +1149,12 @@ fn find_split_parts(base_path: &Path) -> Vec<PathBuf> {
 }
 
 fn join_split_parts(parts: &[PathBuf], output: &Path) -> Result<(), String> {
-    let mut out = std::fs::File::create(output).map_err(|e| e.to_string())?;
+    use std::io::{BufReader, BufWriter, Write};
+
+    let mut out = BufWriter::new(std::fs::File::create(output).map_err(|e| e.to_string())?);
     for p in parts {
-        let data = std::fs::read(p).map_err(|e| e.to_string())?;
-        out.write_all(&data).map_err(|e| e.to_string())?;
+        let mut input = BufReader::new(std::fs::File::open(p).map_err(|e| e.to_string())?);
+        std::io::copy(&mut input, &mut out).map_err(|e| e.to_string())?;
     }
     out.flush().map_err(|e| e.to_string())?;
     Ok(())
@@ -1086,6 +1370,13 @@ fn save_manifest_disk(app: &AppHandle, m: &BackupManifest) -> Result<(), String>
     let path = manifest_path(app)?;
     let json = serde_json::to_string_pretty(m).map_err(|e| e.to_string())?;
     std::fs::write(&path, json).map_err(|e| e.to_string())
+}
+
+fn save_manifest_with_alert(app: &AppHandle, m: &BackupManifest) {
+    if let Err(e) = save_manifest_disk(app, m) {
+        append_log_file(app, "error", &format!("Manifest save failed: {}", e));
+        let _ = app.emit("manifest-save-error", &e);
+    }
 }
 
 fn log_dir(app: &AppHandle) -> Result<PathBuf, String> {
@@ -1317,9 +1608,14 @@ fn is_zstd_file(path: &Path) -> bool {
 
 fn temp_path(suffix: &str) -> PathBuf {
     let mut rand_bytes = [0u8; 8];
-    let _ = getrandom::getrandom(&mut rand_bytes);
-    let id: u64 = u64::from_le_bytes(rand_bytes);
-    std::env::temp_dir().join(format!("dbm_{}_{:016x}{}", suffix, id, ""))
+    let id = match getrandom::getrandom(&mut rand_bytes) {
+        Ok(_) => u64::from_le_bytes(rand_bytes),
+        Err(_) => std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos() as u64)
+            .unwrap_or(0),
+    };
+    std::env::temp_dir().join(format!("dbm_{}_{:016x}", suffix, id))
 }
 
 // ==================== SAVE METADATA ====================
@@ -1711,15 +2007,20 @@ async fn save_images_impl(
 
     // Compute integrity chain for all entries
     if settings.integrity_chain_enabled {
-        compute_integrity_chain(&mut manifest);
+        if let Err(e) = compute_integrity_chain(app, &mut manifest) {
+            append_log_file(app, "warn", &format!("Integrity chain failed: {}", e));
+        }
     }
 
-    let _ = save_manifest_disk(app, &manifest);
+    save_manifest_with_alert(app, &manifest);
     let rotated = rotate_backups(app, settings.keep_last_backups).unwrap_or(0);
 
-    // Post-save hook
+    // Post-save hook (error logged, backup still valid)
     if !settings.post_save_hook.is_empty() {
-        let _ = run_hook(&settings.post_save_hook, "post_save");
+        if let Err(e) = run_hook(&settings.post_save_hook, "post_save") {
+            append_log_file(app, "warn", &format!("Post-save hook failed: {}", e));
+            let _ = app.emit("post-save-hook-error", &e);
+        }
     }
 
     if !was_cancelled && cancel_state.is_cancelled() {
@@ -1907,6 +2208,7 @@ async fn load_files_impl(
 
         let mut temps: Vec<PathBuf> = Vec::new();
         let mut current_file = file.clone();
+        let mut decrypted_guard: Option<tempfile::TempPath> = None;
 
         // Step 1: Check if split (via manifest)
         let manifest_entry = manifest.entries.get(&name).cloned();
@@ -1946,8 +2248,8 @@ async fn load_files_impl(
             match lock.as_ref() {
                 Some(pw) => match decrypt_file_to_temp(&current_file, pw) {
                     Ok(tmp) => {
-                        temps.push(tmp.clone());
-                        current_file = tmp;
+                        current_file = tmp.to_path_buf();
+                        decrypted_guard = Some(tmp);
                     }
                     Err(e) => {
                         for t in &temps { let _ = std::fs::remove_file(t); }
@@ -2060,72 +2362,6 @@ async fn load_files_impl(
     Ok(LoadResult { loaded, skipped, failed })
 }
 
-// ==================== NEW v1.4.0: PARALLEL SAVE ====================
-async fn save_images_parallel(app: &AppHandle, images: Vec<String>) -> Result<SaveResult, String> {
-    let settings = load_settings(app);
-    let parallel_count = settings.parallel_save_count.max(1) as usize;
-    let dir = backup_dir(app)?;
-    let mut saved = 0;
-    let mut failed = 0;
-    let total = images.len();
-
-    // Use chunks to process in parallel batches
-    for (batch_idx, chunk) in images.chunks(parallel_count).enumerate() {
-        let mut handles = Vec::new();
-        for img in chunk {
-            let app_clone = app.clone();
-            let img_clone = img.clone();
-            let dir_clone = dir.clone();
-            handles.push(tokio::spawn(async move {
-                let full = img_clone.clone();
-                let ext = ".tar";
-                let base = sanitize_filename(&full);
-                let fname = format!("{}{}", base, ext);
-                let fpath = dir_clone.join(&fname);
-                let fpath_str = fpath.to_string_lossy().to_string();
-
-                let _ = app_clone.emit("save-progress", SaveProgress {
-                    current: batch_idx * parallel_count + 1,
-                    total,
-                    image: full.clone(),
-                    status: "saving".into(),
-                });
-
-                let result = run_docker(&["save", "-o", &fpath_str, &full]);
-                match result {
-                    Ok(_) => {
-                        let _ = app_clone.emit("save-progress", SaveProgress {
-                            current: batch_idx * parallel_count + 1,
-                            total,
-                            image: full.clone(),
-                            status: "saved".into(),
-                        });
-                        true
-                    }
-                    Err(e) => {
-                        let _ = app_clone.emit("save-progress", SaveProgress {
-                            current: batch_idx * parallel_count + 1,
-                            total,
-                            image: full.clone(),
-                            status: format!("failed|{}", e),
-                        });
-                        false
-                    }
-                }
-            }));
-        }
-        for handle in handles {
-            match handle.await {
-                Ok(true) => saved += 1,
-                Ok(false) => failed += 1,
-                Err(_) => failed += 1,
-            }
-        }
-    }
-
-    Ok(SaveResult { saved, skipped: 0, failed, dir: dir.to_string_lossy().to_string(), rotated: 0, smart_skipped: 0 })
-}
-
 // ==================== NEW v1.4.0: CONTAINER SNAPSHOT ====================
 #[tauri::command]
 async fn create_container_snapshot(app: AppHandle, name: String) -> Result<ContainerSnapshotInfo, String> {
@@ -2143,13 +2379,14 @@ async fn create_container_snapshot(app: AppHandle, name: String) -> Result<Conta
     for container in &containers {
         // Save inspect output (config, env, ports, volumes)
         let inspect = run_docker(&["inspect", container])?;
-        let inspect_path = snap_path.join(format!("{}.inspect.json", container));
+        let safe_container = sanitize_filename(container);
+        let inspect_path = snap_path.join(format!("{}.inspect.json", safe_container));
         std::fs::write(&inspect_path, &inspect).map_err(|e| format!("{}", e))?;
         total_bytes += inspect.len() as u64;
 
         // Save container logs (optional, small)
         let logs = run_docker(&["logs", container]).unwrap_or_default();
-        let logs_path = snap_path.join(format!("{}.logs.txt", container));
+        let logs_path = snap_path.join(format!("{}.logs.txt", safe_container));
         std::fs::write(&logs_path, &logs).map_err(|e| format!("{}", e))?;
         total_bytes += logs.len() as u64;
     }
@@ -2262,6 +2499,33 @@ async fn search_backups_by_layer(app: AppHandle, layer_id: String) -> Result<Vec
     Ok(hits)
 }
 
+fn get_free_disk_space_mb(path: &Path) -> Option<f64> {
+    #[cfg(windows)]
+    {
+        let path_str = path.to_string_lossy().replace('\'', "''");
+        let script = format!(
+            "$d = Get-Item '{}'; $r = $d.PSDrive; if (-not $r) {{ $r = Get-PSDrive -Name $d.PSDrive.Name }}; $r.Free",
+            path_str
+        );
+        let out = Command::new("powershell")
+            .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+            .output().ok()?;
+        let s = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        s.parse::<u64>().ok().map(|b| b as f64 / 1024.0 / 1024.0)
+    }
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    {
+        let out = Command::new("df")
+            .args(["-k", &path.to_string_lossy()])
+            .output().ok()?;
+        let text = String::from_utf8_lossy(&out.stdout);
+        let line = text.lines().nth(1)?;
+        let parts: Vec<&str> = line.split_whitespace().collect();
+        let avail_kb: u64 = parts.get(3)?.parse().ok()?;
+        Some(avail_kb as f64 / 1024.0)
+    }
+}
+
 // ==================== NEW v1.4.0: DISK FORECAST ====================
 #[tauri::command]
 async fn get_disk_forecast(app: AppHandle) -> Result<serde_json::Value, String> {
@@ -2273,7 +2537,6 @@ async fn get_disk_forecast(app: AppHandle) -> Result<serde_json::Value, String> 
         }));
     }
 
-    // Simple linear regression on last 7 points
     let recent: Vec<&SizeHistoryPoint> = history.iter().rev().take(7).collect();
     let n = recent.len() as f64;
     let sum_x: f64 = (0..recent.len()).map(|i| i as f64).sum();
@@ -2281,16 +2544,24 @@ async fn get_disk_forecast(app: AppHandle) -> Result<serde_json::Value, String> 
     let sum_xy: f64 = recent.iter().enumerate().map(|(i, p)| i as f64 * p.total_size_mb).sum();
     let sum_x2: f64 = (0..recent.len()).map(|i| (i as f64).powi(2)).sum();
 
-    let slope = (n * sum_xy - sum_x * sum_y) / (n * sum_x2 - sum_x.powi(2));
+    let denom = n * sum_x2 - sum_x.powi(2);
+    if denom.abs() < 0.0001 {
+        return Ok(serde_json::json!({
+            "enough_data": false,
+            "message": "Not enough variation to forecast"
+        }));
+    }
+
+    let slope = (n * sum_xy - sum_x * sum_y) / denom;
     let intercept = (sum_y - slope * sum_x) / n;
     let current_mb = intercept + slope * (n - 1.0);
 
-    // Get available disk space (simplified: use total backup dir size as proxy)
-    let settings = load_settings(&app);
-    let threshold = settings.disk_warning_threshold_mb as f64;
+    // Use REAL free disk space (R-19)
+    let dir = backup_dir(&app)?;
+    let free_mb = get_free_disk_space_mb(&dir).unwrap_or(0.0);
 
-    let days_until_full = if slope > 0.01 {
-        Some(((threshold - current_mb) / slope).max(0.0))
+    let days_until_full = if slope > 0.01 && free_mb > 0.0 {
+        Some((free_mb / slope).max(0.0))
     } else {
         None
     };
@@ -2298,13 +2569,15 @@ async fn get_disk_forecast(app: AppHandle) -> Result<serde_json::Value, String> 
     Ok(serde_json::json!({
         "enough_data": true,
         "current_size_mb": current_mb,
+        "free_space_mb": free_mb,
         "daily_growth_mb": slope,
-        "threshold_mb": threshold,
         "days_until_full": days_until_full,
         "message": if let Some(d) = days_until_full {
-            format!("At current rate, disk will fill in ~{:.0} days", d)
+            format!("~{:.0} days until disk is full ({} MB free)", d, free_mb as u64)
+        } else if free_mb > 0.0 {
+            format!("Growth is stable ({} MB free)", free_mb as u64)
         } else {
-            "Growth is stable".to_string()
+            "Cannot determine free space".to_string()
         }
     }))
 }
@@ -2322,30 +2595,68 @@ async fn check_size_anomaly(_app: AppHandle, new_size_mb: f64, previous_size_mb:
 // ==================== NEW v1.4.0: IMPORT FROM DOCKER HUB ====================
 #[tauri::command]
 async fn import_from_dockerhub(app: AppHandle, username: String) -> Result<ImportResult, String> {
-    // Use Docker Hub API to list public repos
-    let url = format!("https://hub.docker.com/v2/repositories/{}/?page_size=100", username);
     let client = reqwest::Client::new();
-    let resp = client.get(&url).send().await.map_err(|e| format!("HTTP: {}", e))?;
-    let json: serde_json::Value = resp.json().await.map_err(|e| format!("JSON: {}", e))?;
+    let mut images: Vec<String> = Vec::new();
+    let mut next_url: Option<String> = Some(format!(
+        "https://hub.docker.com/v2/repositories/{}/?page_size=100",
+        username
+    ));
+    let mut page_count = 0u32;
 
-    let mut images = Vec::new();
-    if let Some(results) = json.get("results").and_then(|r| r.as_array()) {
-        for repo in results {
-            if let Some(name) = repo.get("name").and_then(|n| n.as_str()) {
-                images.push(format!("{}/{}:latest", username, name));
+    while let Some(url) = next_url {
+        page_count += 1;
+        let resp = client
+            .get(&url)
+            .send()
+            .await
+            .map_err(|e| format!("HTTP: {}", e))?;
+        if !resp.status().is_success() {
+            return Err(format!("Docker Hub returned HTTP {}", resp.status()));
+        }
+        let json: serde_json::Value = resp
+            .json()
+            .await
+            .map_err(|e| format!("JSON: {}", e))?;
+
+        if let Some(results) = json.get("results").and_then(|r| r.as_array()) {
+            for repo in results {
+                if let Some(name) = repo.get("name").and_then(|n| n.as_str()) {
+                    images.push(format!("{}/{}:latest", username, name));
+                }
             }
+        }
+
+        next_url = json
+            .get("next")
+            .and_then(|n| n.as_str())
+            .filter(|s| !s.is_empty())
+            .map(|s| s.to_string());
+
+        if page_count >= 50 {
+            append_log_file(&app, "warn", "Docker Hub import: stopped at 50 pages (safety cap)");
+            break;
         }
     }
 
-    // Pull and save each image
-    let mut imported = 0;
-    let mut failed = 0;
-    for img in &images {
+    let _ = app.emit("dockerhub-import-progress", serde_json::json!({
+        "phase": "discovered",
+        "total": images.len()
+    }));
+
+    let mut imported = 0usize;
+    let mut failed = 0usize;
+    let total = images.len();
+    for (i, img) in images.iter().enumerate() {
         if run_docker(&["pull", img]).is_ok() {
             imported += 1;
         } else {
             failed += 1;
         }
+        let _ = app.emit("dockerhub-import-progress", serde_json::json!({
+            "phase": "pulling",
+            "current": i + 1,
+            "total": total
+        }));
     }
 
     Ok(ImportResult { imported, skipped: 0, failed, files: images })
@@ -2408,45 +2719,109 @@ fi
 // ==================== NEW v1.4.0: LOCAL REGISTRY ====================
 #[tauri::command]
 async fn push_to_local_registry(app: AppHandle, image: String) -> Result<(), String> {
-    // Start a local registry if not running
-    let registry_name = "dbm-local-registry";
-    let _ = run_docker(&["rm", "-f", registry_name]);
-    let _ = run_docker(&["run", "-d", "--name", registry_name, "-p", "5000:5000", "--restart=always", "registry:2"]);
-
-    // Tag and push
-    let local_tag = format!("localhost:5000/{}", image.replace(":", "_"));
-    run_docker(&["tag", &image, &local_tag])?;
-    run_docker(&["push", &local_tag])?;
+    ensure_registry_running(&app)?;
+    let registry_ref = registry_image_ref(&image);
+    run_docker(&["tag", &image, &registry_ref])?;
+    run_docker(&["push", &registry_ref])?;
     Ok(())
+}
+
+fn is_encrypted_file_path(path: &Path) -> bool {
+    if let Ok(mut f) = std::fs::File::open(path) {
+        let mut magic = [0u8; 4];
+        if f.read_exact(&mut magic).is_ok() {
+            return &magic == ENC_MAGIC || &magic == ENC_MAGIC_V2;
+        }
+    }
+    false
 }
 
 // ==================== NEW v1.4.0: SELECTIVE RESTORE ====================
 #[tauri::command]
-async fn selective_restore(_app: AppHandle, backup_path: String, patterns: Vec<String>) -> Result<usize, String> {
-    let temp_dir = temp_path("selective");
-    std::fs::create_dir_all(&temp_dir).map_err(|e| e.to_string())?;
+async fn selective_restore(
+    app: AppHandle,
+    backup_path: String,
+    patterns: Vec<String>,
+    output_dir: String,
+) -> Result<usize, String> {
+    let src = Path::new(&backup_path);
+    if !src.exists() {
+        return Err("Backup file not found".to_string());
+    }
+    if patterns.is_empty() {
+        return Err("No patterns specified".to_string());
+    }
 
-    // Extract specific files from tar
-    let temp_dir_str = temp_dir.to_string_lossy().to_string();
-    let mut args: Vec<&str> = vec!["-xf", &backup_path, "-C", &temp_dir_str];
+    // R-22: reject patterns that could escape the output folder
     for p in &patterns {
-        args.push(p.as_str());
+        if p.contains("..") || p.starts_with('/') || p.starts_with('\\') {
+            return Err(format!("Invalid pattern (path traversal blocked): {}", p));
+        }
     }
-    let output = Command::new("tar").args(&args).output().map_err(|e| e.to_string())?;
+
+    let out = Path::new(&output_dir);
+    std::fs::create_dir_all(out).map_err(|e| format!("output dir: {}", e))?;
+
+    // If encrypted, decrypt to temp first
+    let is_enc = is_encrypted_file_path(src) || backup_path.ends_with(".enc");
+    let (source_path, _temp_guard): (PathBuf, Option<tempfile::TempPath>) = if is_enc {
+        let state = app.state::<SessionPassword>();
+        let lock = state.password.lock().unwrap();
+        match lock.as_ref() {
+            Some(pw) => {
+                let tmp = decrypt_file_to_temp(src, pw)?;
+                let p = tmp.to_path_buf();
+                (p, Some(tmp))
+            }
+            None => return Err("Password required for encrypted backup".to_string()),
+        }
+    } else {
+        (PathBuf::from(&backup_path), None)
+    };
+
+    let source_str = source_path.to_string_lossy().to_string();
+    let is_gz = source_str.ends_with(".tar.gz");
+    let is_zst = source_str.ends_with(".tar.zst");
+
+    let mut cmd = Command::new("tar");
+    if is_gz {
+        cmd.arg("-xzf");
+    } else if is_zst {
+        cmd.args(["--zstd", "-xf"]);
+    } else {
+        cmd.arg("-xf");
+    }
+    cmd.arg(&source_str);
+    cmd.arg("-C");
+    cmd.arg(out);
+    for p in &patterns {
+        cmd.arg(p);
+    }
+    #[cfg(windows)]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+
+    let output = cmd.output().map_err(|e| format!("tar: {}", e))?;
     if !output.status.success() {
-        let _ = std::fs::remove_dir_all(&temp_dir);
-        return Err(String::from_utf8_lossy(&output.stderr).to_string());
+        let err = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("tar failed: {}", err.trim()));
     }
 
-    // Count extracted files
-    let mut count = 0;
-    if let Ok(entries) = std::fs::read_dir(&temp_dir) {
-        count = entries.count();
+    // Count extracted files (recursive)
+    fn count_files(dir: &Path) -> usize {
+        let mut n = 0;
+        if let Ok(rd) = std::fs::read_dir(dir) {
+            for e in rd.flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    n += count_files(&p);
+                } else {
+                    n += 1;
+                }
+            }
+        }
+        n
     }
-
-    // Load into Docker if it's a Docker image backup
-    // (For simplicity, we just return the count)
-    let _ = std::fs::remove_dir_all(&temp_dir);
+    let count = count_files(out);
     Ok(count)
 }
 
@@ -2529,19 +2904,6 @@ async fn save_all_images(
     tags: Option<Vec<String>>,
     favorite: Option<bool>,
 ) -> Result<SaveResult, String> {
-    let settings = load_settings(&app);
-    let all = list_images().await?;
-    let image_names: Vec<String> = all.iter()
-        .filter(|i| i.repository != "<none>" && i.tag != "<none>")
-        .map(|i| format!("{}:{}", i.repository, i.tag))
-        .collect();
-
-    // Use parallel save if enabled
-    if settings.parallel_save_count > 1 {
-        return save_images_parallel(&app, image_names).await;
-    }
-
-    // Fallback to sequential
     save_images_impl(&app, None, Some(SaveMetadata {
         notes: notes.unwrap_or_default(),
         tags: tags.unwrap_or_default(),
@@ -2908,7 +3270,7 @@ async fn delete_backup_file(app: AppHandle, path: String) -> Result<(), String> 
         if entry.backend == "registry" {
             // Remove from manifest (registry data left untouched — user can clean manually)
             manifest.entries.remove(&name);
-            let _ = save_manifest_disk(&app, &manifest);
+            save_manifest_with_alert(&app, &manifest);
             return Ok(());
         }
         // Tar backend: existing logic
@@ -2924,7 +3286,7 @@ async fn delete_backup_file(app: AppHandle, path: String) -> Result<(), String> 
         let _ = std::fs::remove_file(&path);
     }
     manifest.entries.remove(&name);
-    let _ = save_manifest_disk(&app, &manifest);
+    save_manifest_with_alert(&app, &manifest);
     Ok(())
 }
 
@@ -2960,7 +3322,7 @@ async fn delete_backup_files(app: AppHandle, paths: Vec<String>) -> Result<usize
         }
     }
 
-    let _ = save_manifest_disk(&app, &manifest);
+    save_manifest_with_alert(&app, &manifest);
     let _ = app.emit("files-deleted", count);
     Ok(count)
 }
@@ -3078,12 +3440,15 @@ async fn validate_backup_file(app: AppHandle, path: String) -> Result<Validation
         return Ok(ValidationResult { valid: false, message: "File not found".into(), image_count: 0, blob_count_expected: 0, blob_count_found: 0 });
     }
     let is_enc = is_encrypted_file(p) || path.ends_with(".enc");
-    let (actual_path, temp_to_clean): (String, Option<PathBuf>) = if is_enc {
+    let (actual_path, temp_to_clean): (String, Option<tempfile::TempPath>) = if is_enc {
         let state = app.state::<SessionPassword>();
         let lock = state.password.lock().unwrap();
         match lock.as_ref() {
             Some(pw) => match decrypt_file_to_temp(p, pw) {
-                Ok(tmp) => (tmp.to_string_lossy().to_string(), Some(tmp)),
+                Ok(tmp) => {
+                    let path_str = tmp.to_path_buf().to_string_lossy().to_string();
+                    (path_str, Some(tmp))
+                }
                 Err(e) => return Ok(ValidationResult { valid: false, message: format!("Decryption failed: {}", e), image_count: 0, blob_count_expected: 0, blob_count_found: 0 }),
             },
             None => return Ok(ValidationResult { valid: false, message: "Password required to validate encrypted file".into(), image_count: 0, blob_count_expected: 0, blob_count_found: 0 }),
@@ -3308,7 +3673,7 @@ async fn backup_volume(app: AppHandle, volume: String, compress: Option<bool>) -
                     backend: "tar".to_string(),
                     registry_ref: String::new(),
                 });
-                let _ = save_manifest_disk(&app, &manifest);
+                save_manifest_with_alert(&app, &manifest);
             }
             send_notification(&app, "Volume Backup", &format!("Volume {} backed up", volume));
             Ok(SaveResult { saved: 1, skipped: 0, failed: 0, dir: dir.to_string_lossy().to_string(), rotated: 0, smart_skipped: 0 })
@@ -3725,7 +4090,7 @@ async fn import_portable_backup(app: AppHandle, source_dir: String) -> Result<us
                 for (fname, entry) in imported.entries {
                     local.entries.entry(fname).or_insert(entry);
                 }
-                let _ = save_manifest_disk(&app, &local);
+                save_manifest_with_alert(&app, &local);
             }
         }
     }
@@ -3779,25 +4144,33 @@ async fn get_cleanup_suggestions(app: AppHandle) -> Result<Vec<CleanupSuggestion
             images: not_backed_up,
         });
     }
-    let mut by_image: HashMap<String, Vec<(String, bool)>> = HashMap::new();
+    let mut by_image: HashMap<String, Vec<(String, bool, String)>> = HashMap::new();
     for (fname, entry) in &manifest.entries {
-        by_image.entry(entry.image_name.clone()).or_default().push((fname.clone(), entry.favorite));
+        by_image.entry(entry.image_name.clone()).or_default()
+            .push((fname.clone(), entry.favorite, entry.created_at.clone()));
     }
     let mut extra_old: Vec<String> = Vec::new();
-    for (_img, mut files) in by_image {
-        let fav_count = files.iter().filter(|(_, f)| *f).count();
-        let non_fav: Vec<(String, bool)> = files.iter().filter(|(_, f)| !*f).cloned().collect();
-        files = non_fav;
-        if files.len() + fav_count > 3 {
-            files.sort();
-            files.reverse();
+    for (_img, files) in by_image {
+        // Skip volume backups
+        if files.first().map(|(fname, _, _)| {
+            manifest.entries.get(fname)
+                .map(|e| e.kind == "volume")
+                .unwrap_or(false)
+        }).unwrap_or(false) {
+            continue;
+        }
+        let fav_count = files.iter().filter(|(_, f, _)| *f).count();
+        let mut non_fav: Vec<(String, bool, String)> = files.iter().filter(|(_, f, _)| !*f).cloned().collect();
+        if non_fav.len() + fav_count > 3 {
+            non_fav.sort_by(|a, b| b.2.cmp(&a.2));
             let keep_non_fav = (3usize).saturating_sub(fav_count);
-            for (f, _) in files.into_iter().skip(keep_non_fav) {
+            for (f, _, _) in non_fav.into_iter().skip(keep_non_fav) {
                 let p = dir.join(&f);
                 if p.exists() { extra_old.push(f); }
             }
         }
     }
+
     if !extra_old.is_empty() {
         suggestions.push(CleanupSuggestion {
             kind: "delete_old".into(),
@@ -4259,7 +4632,7 @@ async fn import_from_anywhere(app: AppHandle, source_path: String) -> Result<Imp
         }
     }
 
-    let _ = save_manifest_disk(&app, &manifest);
+    save_manifest_with_alert(&app, &manifest);
     Ok(ImportResult { imported, skipped, failed, files })
 }
 
@@ -4402,7 +4775,7 @@ async fn get_cleanup_by_age(app: AppHandle, max_age_days: u64) -> Result<Cleanup
         }
     }
 
-    let _ = save_manifest_disk(&app, &manifest);
+    save_manifest_with_alert(&app, &manifest);
     Ok(CleanupAgeResult { deleted, freed_mb, kept, files: deleted_files })
 }
 
@@ -4416,25 +4789,66 @@ async fn check_docker() -> Result<bool, String> {
 }
 
 // ==================== NEW v1.4.0: INTEGRITY CHAIN ====================
-fn compute_integrity_chain(manifest: &mut BackupManifest) {
-    // Sort entries by created_at to build chain in chronological order
-    let mut keys: Vec<(String, String)> = manifest.entries.iter()
-        .map(|(k, v)| (k.clone(), v.created_at.clone()))
+fn integrity_key_path(app: &AppHandle) -> Result<PathBuf, String> {
+       let dir = app.path().app_config_dir().map_err(|e| format!("{}", e))?;
+       std::fs::create_dir_all(&dir).map_err(|e| format!("{}", e))?;
+       Ok(dir.join("integrity.key"))
+   }
+
+   fn load_or_create_integrity_key(app: &AppHandle) -> Result<Vec<u8>, String> {
+       let path = integrity_key_path(app)?;
+       if path.exists() {
+           let key = std::fs::read(&path).map_err(|e| format!("read key: {}", e))?;
+           if key.len() == 32 {
+               return Ok(key);
+           }
+       }
+       let mut key = vec![0u8; 32];
+       getrandom::getrandom(&mut key).map_err(|e| format!("rand: {}", e))?;
+       std::fs::write(&path, &key).map_err(|e| format!("write key: {}", e))?;
+       Ok(key)
+   }
+
+fn parse_created_at(s: &str) -> i64 {
+    chrono::NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M:%S")
+        .ok()
+        .and_then(|naive| naive.and_local_timezone(Local).single())
+        .map(|dt| dt.timestamp())
+        .unwrap_or(0)
+}
+
+fn compute_chain_link(key: &[u8], entry: &ManifestEntry) -> String {
+    type HmacSha256 = Hmac<Sha256>;
+    let mut mac = <HmacSha256 as Mac>::new_from_slice(key).expect("HMAC accepts any key size");
+    mac.update(entry.sha256.as_bytes());
+    mac.update(entry.image_name.as_bytes());
+    mac.update(entry.created_at.as_bytes());
+    format!("{:x}", mac.finalize().into_bytes())
+}
+
+fn compute_chain_link_legacy(entry: &ManifestEntry) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(entry.sha256.as_bytes());
+    hasher.update(entry.image_name.as_bytes());
+    hasher.update(entry.created_at.as_bytes());
+    format!("{:x}", hasher.finalize())
+}
+
+fn compute_integrity_chain(app: &AppHandle, manifest: &mut BackupManifest) -> Result<(), String> {
+    let key = load_or_create_integrity_key(app)?;
+    let mut keys: Vec<(String, i64)> = manifest.entries.iter()
+        .map(|(k, v)| (k.clone(), parse_created_at(&v.created_at)))
         .collect();
     keys.sort_by(|a, b| a.1.cmp(&b.1));
 
     let mut prev_hash = String::new();
-    for (key, _) in keys {
-        if let Some(entry) = manifest.entries.get_mut(&key) {
+    for (k, _) in keys {
+        if let Some(entry) = manifest.entries.get_mut(&k) {
             entry.prev_hash = prev_hash.clone();
-            // Next prev_hash = hash of this entry's sha256
-            let mut hasher = Sha256::new();
-            hasher.update(entry.sha256.as_bytes());
-            hasher.update(entry.image_name.as_bytes());
-            hasher.update(entry.created_at.as_bytes());
-            prev_hash = format!("{:x}", hasher.finalize());
+            prev_hash = compute_chain_link(&key, entry);
         }
     }
+    Ok(())
 }
 
 #[tauri::command]
@@ -4449,37 +4863,54 @@ async fn verify_integrity_chain(app: AppHandle) -> Result<IntegrityCheckResult, 
         });
     }
 
-    let mut keys: Vec<(String, String)> = manifest.entries.iter()
-        .map(|(k, v)| (k.clone(), v.created_at.clone()))
+    let key = load_or_create_integrity_key(&app)?;
+
+    let mut keys: Vec<(String, i64)> = manifest.entries.iter()
+        .map(|(k, v)| (k.clone(), parse_created_at(&v.created_at)))
         .collect();
     keys.sort_by(|a, b| a.1.cmp(&b.1));
 
-    let mut expected_prev = String::new();
-    for (key, _) in &keys {
-        let entry = match manifest.entries.get(key) {
+    let mut expected_hmac = String::new();
+    let mut expected_sha = String::new();
+    let mut hmac_verified = 0usize;
+    let mut legacy_verified = 0usize;
+    let mut empty_prev = 0usize;
+
+    for (key_str, _) in &keys {
+        let entry = match manifest.entries.get(key_str) {
             Some(e) => e,
             None => continue,
         };
-        if entry.prev_hash != expected_prev {
+
+        if entry.prev_hash.is_empty() {
+            empty_prev += 1;
+        } else if entry.prev_hash == expected_hmac {
+            hmac_verified += 1;
+        } else if entry.prev_hash == expected_sha {
+            legacy_verified += 1;
+        } else {
             return Ok(IntegrityCheckResult {
                 total_entries: total,
                 chain_valid: false,
-                first_broken: Some(key.clone()),
-                message: format!("Chain broken at '{}'", key),
+                first_broken: Some(key_str.clone()),
+                message: format!("Chain broken at '{}'", key_str),
             });
         }
-        let mut hasher = Sha256::new();
-        hasher.update(entry.sha256.as_bytes());
-        hasher.update(entry.image_name.as_bytes());
-        hasher.update(entry.created_at.as_bytes());
-        expected_prev = format!("{:x}", hasher.finalize());
+
+        expected_hmac = compute_chain_link(&key, entry);
+        expected_sha = compute_chain_link_legacy(entry);
     }
+
+    let message = format!(
+        "{} HMAC, {} legacy SHA, {} empty-prev (of {})",
+        hmac_verified, legacy_verified, empty_prev, total
+    );
 
     Ok(IntegrityCheckResult {
         total_entries: total,
         chain_valid: true,
         first_broken: None,
-        message: format!("All {} entries verified", total),
+        message,
     })
 }
 
@@ -4646,7 +5077,7 @@ fn spawn_scheduler(app: AppHandle) {
                 };
 
                 // Get last scheduled time before now
-                let last_scheduled = schedule.after(&chrono::DateTime::from_timestamp(now - 120, 0).unwrap_or_else(|| Utc::now()))
+                let _last_scheduled = schedule.after(&chrono::DateTime::from_timestamp(now - 120, 0).unwrap_or_else(|| Utc::now()))
                     .next();
 
                 // Check if we should run (last scheduled time was within last 60s and hasn't been run)
@@ -4882,14 +5313,18 @@ async fn restore_container_snapshot(app: AppHandle, name: String) -> Result<usiz
             let fname = path.file_name().unwrap_or_default().to_string_lossy().to_string();
             if !fname.ends_with(".inspect.json") { continue; }
 
-            let container_name = fname.replace(".inspect.json", "");
             let inspect = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
             let json: serde_json::Value = serde_json::from_str(&inspect).map_err(|e| e.to_string())?;
 
-            // Extract basic container info
+            // Real container name from JSON (preferred), fallback to sanitized filename
+            let fallback_name = fname.replace(".inspect.json", "");
+            let container_name = json.get(0)
+                .and_then(|v| v.get("Name").and_then(|n| n.as_str()))
+                .map(|s| s.trim_start_matches('/').to_string())
+                .unwrap_or(fallback_name);
+
             if let Some(config) = json.get(0).and_then(|v| v.get("Config")) {
                 if let Some(image) = config.get("Image").and_then(|v| v.as_str()) {
-                    // Try to run container with the same image
                     let _ = run_docker(&["run", "-d", "--name", &container_name, image]);
                     restored += 1;
                 }

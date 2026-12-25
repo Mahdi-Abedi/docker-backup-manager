@@ -41,6 +41,12 @@
     "label": "Language",
     "switchTo": "Switch language → {{next}}"
   },
+  "relative": {
+    "justNow": "just now",
+    "minutesAgo": "{{count}} min ago",
+    "hoursAgo": "{{count}}h ago",
+    "daysAgo": "{{count}}d ago"
+  },
   "menu": {
     "analysis": "Analysis",
     "tools": "Tools"
@@ -128,7 +134,18 @@
     "hookFailed": "✗ Hook failed: {{error}}",
     "splitCreated": "Split into {{count}} parts",
     "secondaryCopied": "Copied to secondary folder",
-    "imported": "Imported {{count}} file(s)"
+    "imported": "Imported {{count}} file(s)",
+    "dockerHubReposFound": "Docker Hub: {{count}} repos found",
+    "filesDropped": "{{count}} file(s) dropped",
+    "smartSkippedCount": "{{count}} image(s) skipped (unchanged)",
+    "copied": "{{label}} copied",
+    "noMatches": "No matches",
+    "deletedFilesCount": "Deleted {{count}} file(s)",
+    "validatingFile": "Validating {{name}}...",
+    "validFile": "✓ {{name}}: {{message}}",
+    "invalidFile": "✗ {{name}}: {{message}}",
+    "fileNotFound": "File not found: {{name}}",
+    "pushFailed": "Push {{image}} failed: {{error}}"
   },
   "status": {
     "showing": "Showing {{current}} of {{total}}",
@@ -142,12 +159,20 @@
     "favorites": "★ {{count}}"
   },
   "confirm": {
-    "deleteFile": "Delete this file?\n\n{{name}}"
+    "deleteFile": "Delete this file?\n\n{{name}}",
+    "deleteBackupTitle": "Delete Backup File",
+    "deleteBackupMessage": "Are you sure you want to delete this file?\n\n{{name}}",
+    "deleteBackupsTitle": "Delete Backup Files",
+    "deleteBackupsMessage": "Are you sure you want to delete {{count}} file(s)?"
   },
   "errors": {
     "dockerNotRunning": "Docker is not running.\n\nPlease start Docker Desktop, wait until it fully loads (the whale icon stops animating), then click Refresh.",
     "dockerNotFound": "Docker CLI not found.\n\nPlease install Docker and make sure 'docker' is in your PATH.",
-    "permissionDenied": "Permission denied.\n\nTry running Docker Desktop as Administrator, or check your user's docker group membership."
+    "permissionDenied": "Permission denied.\n\nTry running Docker Desktop as Administrator, or check your user's docker group membership.",
+    "manifestSaveFailed": "Manifest save failed: {{error}}",
+    "postSaveHookFailed": "Post-save hook failed: {{error}}",
+    "noImagesSelected": "No images selected in the window",
+    "copyFailed": "Copy failed"
   },
   "tray": {
     "show": "Show Window",
@@ -211,6 +236,8 @@
     "export": "Export Settings",
     "import": "Import Settings",
     "saved": "Settings saved",
+    "exported": "Settings exported",
+    "imported": "Settings imported",
     "sections": {
       "general": "General",
       "automation": "Automation",
@@ -277,7 +304,14 @@
     "restoreInUse": "Volume is used by {{count}} container(s)",
     "restoreInUseDesc": "The following containers are using this volume:\n{{containers}}\n\nStop them during restore and start them again?",
     "restoreWithStop": "Stop containers and restore",
-    "restoreWithoutStop": "Restore without stopping"
+    "restoreWithoutStop": "Restore without stopping",
+    "backingUp": "Backing up volume {{name}}...",
+    "backedUp": "Volume {{name}} backed up",
+    "alreadyBackedUp": "Volume {{name}} already backed up",
+    "backupFailed": "Volume {{name}} failed: {{error}}",
+    "restoring": "Restoring volume {{name}}...",
+    "restored": "Volume {{name}} restored",
+    "backupFailedSeeLog": "Volume {{name}} failed — see activity log"
   },
   "registry": {
     "pull": "Pull from Registry",
@@ -307,7 +341,12 @@
     "title": "Compare with another system",
     "selectManifest": "Select manifest file",
     "missing": "Missing images",
-    "none": "No differences found"
+    "none": "No differences found",
+    "back": "← Back",
+    "moreItems": "... and {{count}} more",
+    "extraLocal": "Extra locally",
+    "inBoth": "In both",
+    "selectBoth": "Select both files first"
   },
   "preview": {
     "saveTitle": "Preview: Save",
@@ -318,11 +357,21 @@
     "proceed": "Proceed",
     "cancel": "Cancel",
     "nothing": "Nothing to do",
-    "summary": "{{action}} {{count}} image(s)"
+    "summary": "{{action}} {{count}} image(s)",
+    "toDo": "{{count}} to do",
+    "toSkip": "{{count}} to skip"
   },
   "notifications": {
     "saveComplete": "Save Complete",
-    "loadComplete": "Load Complete"
+    "loadComplete": "Load Complete",
+    "autoBackupFinished": "Auto backup finished",
+    "filesLoaded": "Loaded {{count}} file(s)",
+    "saveResult": "Saved {{saved}} image(s) (skipped {{skipped}}, failed {{failed}})",
+    "allAlreadySaved": "All {{count}} image(s) already saved",
+    "rotatedCount": "Rotated: {{count}} old backup(s) removed",
+    "allAlreadyLoaded": "All {{count}} file(s) already loaded",
+    "fileLoaded": "Loaded {{name}}",
+    "fileAlreadyLoaded": "{{name}} already loaded"
   },
   "diskUsage": {
     "title": "Disk Usage",
@@ -351,7 +400,13 @@
     "addSelection": "Add to Selection",
     "saveThese": "Save These Images",
     "close": "Close",
-    "loaded": "Parsed {{count}} image(s) from compose file"
+    "loaded": "Parsed {{count}} image(s) from compose file",
+    "noLocalMatch": "None of the selected images are available locally",
+    "addedToSelection": "Added {{count}} to selection",
+    "imageCount": "{{total}} image(s) in file — {{available}} available locally",
+    "local": "✓ local",
+    "notPulled": "✗ not pulled",
+    "selectedTooltip": "{{valid}} of {{total}} selected images are available"
   },
   "profiles": {
     "button": "Profiles",
@@ -399,7 +454,11 @@
     "diskFree": "Reclaimable",
     "refresh": "Refresh",
     "close": "Close",
-    "never": "Never"
+    "never": "Never",
+    "customContext": "⚠ custom",
+    "localContext": "✓ local",
+    "staleLabel": "stale > {{hours}}h",
+    "systemDf": "docker system df"
   },
   "activity": {
     "title": "Activity Log",
@@ -410,7 +469,8 @@
   "cmdPalette": {
     "placeholder": "Type a command...",
     "noResults": "No commands found",
-    "hint": "↑↓ Navigate · Enter to run · Esc to close"
+    "hint": "↑↓ Navigate · Enter to run · Esc to close",
+    "title": "Command Palette"
   },
   "common": {
     "copyName": "Copy name",
@@ -475,7 +535,7 @@
     "name": "Name",
     "images": "Images",
     "size": "Size (MB)",
-    "created": "Created",
+    "createdAt": "Created",
     "restore": "Restore",
     "restoreConfirm": "Restore all backups from snapshot \"{{name}}\"?\n\nThis will load every .tar file in the snapshot.",
     "restored": "Snapshot \"{{name}}\" restored",
@@ -560,7 +620,8 @@
     "snapshots": "Snapshots",
     "cleanup": "Cleanup",
     "report": "Report",
-    "portable": "Portable Backup"
+    "portable": "Portable Backup",
+    "deleteSelected": "Delete ({{count}})"
   },
   "metadata": {
     "title": "Backup Details",
@@ -598,7 +659,9 @@
     "notes2": "Notes (2nd)",
     "close": "Close",
     "noNotes": "—",
-    "noVolume": "Cannot compare volume backups. Select image backups only."
+    "noVolume": "Cannot compare volume backups. Select image backups only.",
+    "back": "← Back",
+    "selectBoth": "Select both files first"
   },
   "validateAll": {
     "title": "Validate All Backups",
@@ -637,7 +700,9 @@
     "message": "Message",
     "refresh": "Refresh",
     "close": "Close",
-    "revalidate": "Re-validate all"
+    "revalidate": "Re-validate all",
+    "moreItems": "... and {{count}} more",
+    "volumeBackupsSub": "Volume backups"
   },
   "restoreAsNewTag": {
     "title": "Restore as New Tag",
@@ -649,7 +714,8 @@
     "failed": "Restore failed: {{error}}",
     "noTags": "Cannot read image tags from backup",
     "tagCreated": "Tagged {{count}} image(s) as {{tag}}",
-    "notVolume": "Cannot restore volume backups as new tags. Use the Volumes tab."
+    "notVolume": "Cannot restore volume backups as new tags. Use the Volumes tab.",
+    "enterTag": "Enter a tag name"
   },
   "importAnywhere": {
     "title": "Import Backups",
@@ -700,7 +766,8 @@
     "confirm": "Delete all non-favorite backups older than {{days}} days?\n\nFavorites are always kept.",
     "done": "Deleted {{deleted}} file(s), freed {{freed}} MB, kept {{kept}}",
     "empty": "No backups older than {{days}} days",
-    "close": "Close"
+    "close": "Close",
+    "invalidDays": "Days must be greater than 0"
   },
   "compression": {
     "algorithm": "Algorithm",
@@ -784,7 +851,14 @@
     "delete": "Delete",
     "runSuccess": "Schedule '{{name}}': saved {{saved}}, skipped {{skipped}}",
     "close": "Close",
-    "refresh": "Refresh"
+    "refresh": "Refresh",
+    "enterName": "Enter a name",
+    "disabledTag": "disabled",
+    "allImages": "all images",
+    "imageCount": "{{count}} image(s)",
+    "cronPlaceholder": "0 0 2 * * * *",
+    "imagesLabel": "Images (comma-separated, empty = all)",
+    "notesLabel": "Notes (optional)"
   },
   "containerSnapshots": {
     "title": "Container Snapshots",
@@ -799,7 +873,8 @@
     "close": "Close",
     "refresh": "Refresh",
     "restore": "Restore",
-    "showInFolder": "Show in folder"
+    "showInFolder": "Show in folder",
+    "sizeMeta": "{{count}} container(s) · {{size}} MB"
   },
   "migration": {
     "title": "Migration Package",
@@ -815,7 +890,12 @@
     "filesCopied": "{{count}} file(s) copied ({{size}} MB)",
     "manifest": "manifest",
     "settings": "settings",
-    "script": "script"
+    "script": "script",
+    "selectTarget": "Select a target directory",
+    "resultSummary": "{{files}} file(s) copied ({{size}} MB)",
+    "resultManifest": "manifest",
+    "resultSettings": "settings",
+    "resultScript": "script"
   },
   "pointInTime": {
     "title": "Point-in-time Restore",
@@ -843,7 +923,10 @@
     "onlyIn2": "Only in {{name}}",
     "selectBoth": "Select both files",
     "back": "← Back",
-    "close": "Close"
+    "close": "Close",
+    "inBothHeading": "✓ In both ({{count}})",
+    "onlyIn1Heading": "✗ Only in {{name}} ({{count}})",
+    "onlyIn2Heading": "➕ Only in {{name}} ({{count}})"
   },
   "layerSearch": {
     "title": "Search by Layer",
@@ -864,7 +947,8 @@
     "importing": "Importing...",
     "imported": "Imported {{imported}} images ({{failed}} failed)",
     "cancel": "Cancel",
-    "enterUsername": "Enter a username"
+    "enterUsername": "Enter a username",
+    "importingLabel": "Importing..."
   },
   "exportScript": {
     "title": "Export as Script",
@@ -881,7 +965,11 @@
     "restore": "Restore",
     "restored": "Extracted {{count}} file(s)",
     "cancel": "Cancel",
-    "enterPatterns": "Enter at least one pattern"
+    "enterPatterns": "Enter at least one pattern",
+    "open": "Selective restore...",
+    "patternsPrompt": "Enter file patterns to extract (comma-separated, e.g. manifest.json, repositories):",
+    "noPatterns": "No patterns entered",
+    "done": "Extracted {{count}} file(s) to {{dir}}"
   },
   "gfsRotation": {
     "title": "GFS Rotation",
@@ -905,23 +993,13 @@
     "close": "Close",
     "notEnoughData": "Not enough data yet"
   },
-  "docker": {
-    "running": "Docker is running",
-    "notRunning": "Docker is not running",
-    "offlineBanner": "Docker is not running. Some features are unavailable.",
-    "reconnected": "Docker is back online",
-    "stopped": "Docker stopped — some features may not work",
-    "start": "Start Docker",
-    "starting": "Starting...",
-    "started": "Docker started successfully",
-    "stoppedMidOperation": "Docker stopped during operation. The process was paused."
-  },
   "integrity": {
     "title": "Integrity Chain",
     "open": "Verify Integrity Chain",
     "valid": "All {{count}} entries verified",
     "broken": "Chain broken at '{{name}}'",
     "empty": "No entries to verify",
-    "ok": "OK"
+    "ok": "OK",
+    "firstBroken": "First broken entry: {{name}}"
   }
 }

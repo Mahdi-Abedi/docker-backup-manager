@@ -746,7 +746,7 @@ function App() {
 
     // Selective restore
     const [showSelectiveRestore, setShowSelectiveRestore] = useState(false);
-    const [selectiveRestoreFile, setSelectiveRestoreFile] = useState<BackupFile | null>(null);
+    const [selectiveRestoreFile] = useState<BackupFile | null>(null);
     const [selectiveRestorePatterns, setSelectiveRestorePatterns] = useState("");
 
     // GFS rotation
@@ -1040,6 +1040,58 @@ function App() {
     }, [showToast, t]);
 
     useEffect(() => {
+        let un1: UnlistenFn | undefined;
+        let un2: UnlistenFn | undefined;
+        let cancelled = false;
+        (async () => {
+            un1 = await listen<string>("manifest-save-error", (evt) => {
+                const msg = t("errors.manifestSaveFailed", {error: evt.payload});
+                addLog("error", msg);
+                showToast("error", msg, 8000);
+            });
+            un2 = await listen<string>("post-save-hook-error", (evt) => {
+                addLog("warn", t("errors.postSaveHookFailed", {error: evt.payload}));
+            });
+            if (cancelled) {
+                un1?.();
+                un2?.();
+            }
+        })();
+        return () => {
+            cancelled = true;
+            un1?.();
+            un2?.();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [addLog, showToast, t]);
+
+    useEffect(() => {
+        let un: UnlistenFn | undefined;
+        let cancelled = false;
+        (async () => {
+            un = await listen<{
+                phase: string;
+                total?: number;
+                current?: number
+            }>("dockerhub-import-progress", (evt) => {
+                const p = evt.payload;
+                if (p.phase === "discovered" && p.total) {
+                    addLog("info", t("log.dockerHubReposFound", {count: p.total}));
+                } else if (p.phase === "pulling" && p.current && p.total) {
+                    setProgress({current: p.current, total: p.total});
+                }
+            });
+            if (cancelled) {
+                un?.();
+            }
+        })();
+        return () => {
+            cancelled = true;
+            un?.();
+        };
+    }, [addLog, t]);
+
+    useEffect(() => {
         if (tab === "timeline") loadTimeline();
     }, [tab]);
 
@@ -1139,8 +1191,8 @@ function App() {
         let cancelled = false;
         (async () => {
             un = await listen("auto-backup-finished", () => {
-                addLog("success", "Auto backup finished");
-                showToast("success", "Auto backup finished");
+                addLog("success", t("notifications.autoBackupFinished"));
+                showToast("success", t("notifications.autoBackupFinished"));
                 refreshAll();
             });
             if (cancelled) {
@@ -1152,7 +1204,7 @@ function App() {
             cancelled = true;
             un?.();
         };
-    }, [addLog, showToast]);
+    }, [addLog, showToast, t]);
 
     // Tray listeners
     useEffect(() => {
@@ -1165,7 +1217,7 @@ function App() {
                 if (selectedImages.size > 0) {
                     runSaveAll(Array.from(selectedImages), null);
                 } else {
-                    showToast("warn", "No images selected in the window");
+                    showToast("warn", t("errors.noImagesSelected"));
                 }
             });
             un2 = await listen("open-dashboard", () => {
@@ -1187,7 +1239,7 @@ function App() {
             un3?.();
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [selectedImages]);
+    }, [selectedImages, t]);
 
     // File watcher event
     useEffect(() => {
@@ -1223,7 +1275,7 @@ function App() {
                             || name.endsWith(".tar.zst") || name.endsWith(".enc");
                     });
                     if (paths.length === 0) return;
-                    addLog("info", `Dropped ${paths.length} file(s)`);
+                    addLog("info", t("log.filesDropped", {count: paths.length}));
                     (async () => {
                         let ok = 0;
                         for (const p of paths) {
@@ -1234,7 +1286,7 @@ function App() {
                                 addLog("error", String(e).split("\n")[0]);
                             }
                         }
-                        if (ok > 0) showToast("success", `Loaded ${ok} file(s)`);
+                        if (ok > 0) showToast("success", t("notifications.filesLoaded", {count: ok}));
                         await loadImages();
                     })();
                 }
@@ -1248,7 +1300,7 @@ function App() {
             cancelled = true;
             unlisten?.();
         };
-    }, [addLog, showToast]);
+    }, [addLog, showToast, t]);
 
     // Close dropdowns
     useEffect(() => {
@@ -1282,14 +1334,19 @@ function App() {
             const r = await invoke<SaveResult>(cmd, params);
 
             addLog("info", t("log.saveAllDone", {saved: r.saved, skipped: r.skipped, failed: r.failed}));
-            if (r.saved > 0) showToast("success", `Saved ${r.saved} images (skipped ${r.skipped}, failed ${r.failed})`);
-            else if (r.skipped > 0) showToast("warn", `All ${r.skipped} images already saved`);
+            if (r.saved > 0) showToast("success", t("notifications.saveResult", {
+                saved: r.saved,
+                skipped: r.skipped,
+                failed: r.failed
+            }));
+            else if (r.skipped > 0) showToast("warn", t("notifications.allAlreadySaved", {count: r.skipped}));
             if (r.smart_skipped > 0) {
-                addLog("info", `${r.smart_skipped} image(s) skipped (unchanged)`);
+                addLog("info", t("log.smartSkippedCount", {count: r.smart_skipped}));
             }
             if (r.rotated > 0) {
-                showToast("info", `Rotated: ${r.rotated} old backup(s) removed`);
-                addLog("info", `Rotated: ${r.rotated} old backup(s) removed`);
+                const rotMsg = t("notifications.rotatedCount", {count: r.rotated});
+                showToast("info", rotMsg);
+                addLog("info", rotMsg);
             }
         } catch (e) {
             const msg = translateError(String(e)).split("\n")[0];
@@ -1343,8 +1400,8 @@ function App() {
                 ? await invoke<LoadResult>("load_selected_files", {files: filesList, force})
                 : await invoke<LoadResult>("load_all_files", {force});
             addLog("info", t("log.loadAllDone", {loaded: r.loaded, skipped: r.skipped, failed: r.failed}));
-            if (r.loaded > 0) showToast("success", `Loaded ${r.loaded} files`);
-            else if (r.skipped > 0) showToast("warn", `All ${r.skipped} files already loaded`);
+            if (r.loaded > 0) showToast("success", t("notifications.filesLoaded", {count: r.loaded}));
+            else if (r.skipped > 0) showToast("warn", t("notifications.allAlreadyLoaded", {count: r.skipped}));
         } catch (e) {
             const msg = translateError(String(e)).split("\n")[0];
             addLog("error", msg);
@@ -1389,8 +1446,8 @@ function App() {
         setBusyOp("load");
         try {
             const r = await invoke<LoadResult>("load_single_file", {path});
-            if (r.loaded > 0) showToast("success", `Loaded ${name}`);
-            else if (r.skipped > 0) showToast("warn", `${name} already loaded`);
+            if (r.loaded > 0) showToast("success", t("notifications.fileLoaded", {name}));
+            else if (r.skipped > 0) showToast("warn", t("notifications.fileAlreadyLoaded", {name}));
             await loadImages();
         } catch (e) {
             const msg = String(e).split("\n")[0];
@@ -1403,13 +1460,13 @@ function App() {
 
     const deleteSingleBackup = (path: string, name: string) => {
         setConfirmState({
-            title: "Delete Backup File",
-            message: `Are you sure you want to delete this file?\n\n${name}`,
+            title: t("confirm.deleteBackupTitle"),
+            message: t("confirm.deleteBackupMessage", {name}),
             onConfirm: async () => {
                 try {
                     await invoke("delete_backup_file", {path});
-                    addLog("warn", `Deleted ${name}`);
-                    showToast("success", `Deleted ${name}`);
+                    addLog("warn", t("log.deleted", {name}));
+                    showToast("success", t("log.deleted", {name}));
                     await loadBackups();
                 } catch (e) {
                     const msg = String(e).split("\n")[0];
@@ -1423,13 +1480,13 @@ function App() {
     const deleteSelectedBackups = useCallback(() => {
         if (selectedBackups.size === 0) return;
         setConfirmState({
-            title: "Delete Backup Files",
-            message: `Are you sure you want to delete ${selectedBackups.size} file(s)?`,
+            title: t("confirm.deleteBackupsTitle"),
+            message: t("confirm.deleteBackupsMessage", {count: selectedBackups.size}),
             onConfirm: async () => {
                 try {
                     const n = await invoke<number>("delete_backup_files", {paths: Array.from(selectedBackups)});
-                    addLog("warn", `Deleted ${n} file(s)`);
-                    showToast("success", `Deleted ${n} file(s)`);
+                    addLog("warn", t("log.deletedFilesCount", {count: n}));
+                    showToast("success", t("log.deletedFilesCount", {count: n}));
                     setSelectedBackups(new Set());
                     await loadBackups();
                 } catch (e) {
@@ -1439,7 +1496,7 @@ function App() {
                 }
             },
         });
-    }, [selectedBackups, addLog, showToast]);
+    }, [selectedBackups, addLog, showToast, t]);
 
     const openFolder = async () => {
         try {
@@ -1496,8 +1553,8 @@ function App() {
         if (path && typeof path === "string") {
             try {
                 await invoke("export_settings", {path});
-                addLog("success", "Settings exported");
-                showToast("success", "Settings exported");
+                addLog("success", t("settings.exported"));
+                showToast("success", t("settings.exported"));
             } catch (e) {
                 const msg = String(e).split("\n")[0];
                 addLog("error", msg);
@@ -1513,8 +1570,8 @@ function App() {
                 const s = await invoke<Settings>("import_settings", {path});
                 setSettings(s);
                 setSettingsDraft(s);
-                addLog("success", "Settings imported");
-                showToast("success", "Settings imported");
+                addLog("success", t("settings.imported"));
+                showToast("success", t("settings.imported"));
             } catch (e) {
                 const msg = String(e).split("\n")[0];
                 addLog("error", msg);
@@ -1525,11 +1582,11 @@ function App() {
 
     // ==================== NEW v1.4.0 HANDLERS ====================
     const createContainerSnapshot = async () => {
-        const name = window.prompt("Snapshot name (optional):", "");
+        const name = window.prompt(t("containerSnapshots.createPrompt"), "");
         if (name === null) return;
         try {
             const info = await invoke<ContainerSnapshot>("create_container_snapshot", {name: name || ""});
-            showToast("success", `Snapshot created: ${info.name} (${info.container_count} containers)`);
+            showToast("success", t("containerSnapshots.created", {name: info.name, count: info.container_count}));
             await loadContainerSnapshots();
         } catch (e) {
             showToast("error", String(e).split("\n")[0]);
@@ -1615,18 +1672,18 @@ function App() {
     const backupVolumeWithCompression = async (vol: string, compress: boolean) => {
         if (busyOp) return;
         setBusyOp("volume");
-        addLog("info", `Backing up volume ${vol}...`);
+        addLog("info", t("volumes.backingUp", {name: vol}));
         try {
             const r = await invoke<SaveResult>("backup_volume", {volume: vol, compress});
             if (r.saved > 0) {
-                addLog("success", `Volume ${vol} backed up`);
-                showToast("success", `Volume ${vol} backed up`);
+                addLog("success", t("volumes.backedUp", {name: vol}));
+                showToast("success", t("volumes.backedUp", {name: vol}));
             } else if (r.skipped > 0) {
-                addLog("warn", `Volume ${vol} already backed up`);
-                showToast("warn", `Volume ${vol} already backed up`);
+                addLog("warn", t("volumes.alreadyBackedUp", {name: vol}));
+                showToast("warn", t("volumes.alreadyBackedUp", {name: vol}));
             } else {
-                addLog("error", `Volume ${vol} failed: ${r.dir}`);
-                showToast("error", `Volume ${vol} failed — see activity log`, 6000);
+                addLog("error", t("volumes.backupFailed", {name: vol, error: r.dir}));
+                showToast("error", t("volumes.backupFailedSeeLog", {name: vol}), 6000);
             }
             await loadBackups();
         } catch (e) {
@@ -1640,11 +1697,11 @@ function App() {
 
     const doRestoreVolume = async (volume: string, path: string, stopContainers: boolean) => {
         setBusyOp("volume");
-        addLog("info", `Restoring volume ${volume}...`);
+        addLog("info", t("volumes.restoring", {name: volume}));
         try {
             await invoke("restore_volume", {volume, path, stopContainers});
-            addLog("success", `Volume ${volume} restored`);
-            showToast("success", `Volume ${volume} restored`);
+            addLog("success", t("volumes.restored", {name: volume}));
+            showToast("success", t("volumes.restored", {name: volume}));
         } catch (e) {
             const msg = String(e).split("\n")[0];
             addLog("error", msg);
@@ -1736,7 +1793,7 @@ function App() {
     const composeAddSelection = () => {
         const valid = composeImages.filter((i) => composeSelected.has(i.name) && i.dockerMatch).map((i) => i.dockerMatch!);
         if (valid.length === 0) {
-            showToast("warn", "None of the selected images are available locally");
+            showToast("warn", t("compose.noLocalMatch"));
             return;
         }
         setSelectedImages((prev) => {
@@ -1745,13 +1802,13 @@ function App() {
             return n;
         });
         setShowCompose(false);
-        showToast("success", `Added ${valid.length} to selection`);
+        showToast("success", t("compose.addedToSelection", {count: valid.length}));
     };
 
     const composeSaveThese = async () => {
         const valid = composeImages.filter((i) => composeSelected.has(i.name) && i.dockerMatch).map((i) => i.dockerMatch!);
         if (valid.length === 0) {
-            showToast("warn", "None of the selected images are available locally");
+            showToast("warn", t("compose.noLocalMatch"));
             return;
         }
         setShowCompose(false);
@@ -1859,17 +1916,19 @@ function App() {
 
     const validateBackup = async (path: string, name: string) => {
         setValidating((prev) => new Set(prev).add(path));
-        addLog("info", `Validating ${name}...`);
+        addLog("info", t("log.validatingFile", {name}));
         try {
             const r = await invoke<ValidationResult>("validate_backup_file", {path});
             setValidationResults((prev) => ({...prev, [path]: r}));
             if (r.valid) {
-                addLog("success", `✓ ${name}: ${r.message}`);
-                showToast("success", `${name}: ${r.message}`);
+                const msg = t("log.validFile", {name, message: r.message});
+                addLog("success", msg);
+                showToast("success", msg);
             } else {
                 const friendly = r.message.includes("password required") ? t("encryption.passwordRequiredValidate") : r.message;
-                addLog("error", `✗ ${name}: ${friendly}`);
-                showToast("error", `${name}: ${friendly}`);
+                const msg = t("log.invalidFile", {name, message: friendly});
+                addLog("error", msg);
+                showToast("error", msg);
             }
         } catch (e) {
             const msg = String(e).split("\n")[0];
@@ -1894,7 +1953,7 @@ function App() {
             await loadBackups();
             const fresh = (await invoke<BackupFile[]>("list_backup_files")).find((b) => b.name === pendingFileFromWatcher);
             if (fresh) await loadSingleFile(fresh.path, fresh.name);
-            else showToast("error", `File not found: ${pendingFileFromWatcher}`);
+            else showToast("error", t("log.fileNotFound", {name: pendingFileFromWatcher}));
         }
         setPendingFileFromWatcher(null);
     };
@@ -2189,7 +2248,7 @@ function App() {
 
     const runCompareTwo = async () => {
         if (!compareTwoFile1 || !compareTwoFile2) {
-            showToast("warn", "Select both files first");
+            showToast("warn", t("compareTwo.selectBoth"));
             return;
         }
         const name1 = compareTwoFile1.split(/[\\/]/).pop() || "";
@@ -2257,7 +2316,7 @@ function App() {
     const runRestoreAsNewTag = async () => {
         if (!restoreAsNewTagFile) return;
         if (!restoreAsNewTagValue.trim()) {
-            showToast("warn", "Enter a tag name");
+            showToast("warn", t("restoreAsNewTag.enterTag"));
             return;
         }
         setBusyOp("load");
@@ -2340,7 +2399,7 @@ function App() {
                     await invoke("push_image_to_local_registry", {image: img});
                     ok++;
                 } catch (e) {
-                    addLog("error", `Push ${img}: ${String(e).split("\n")[0]}`);
+                    addLog("error", t("log.pushFailed", {image: img, error: String(e).split("\n")[0]}));
                 }
             }
             showToast("success", t("registry.pushed", {count: ok}));
@@ -2480,7 +2539,7 @@ function App() {
 
     const runCleanupAge = async () => {
         if (cleanupAgeDays < 1) {
-            showToast("warn", "Days must be greater than 0");
+            showToast("warn", t("cleanupAge.invalidDays"));
             return;
         }
         setConfirmState({
@@ -2578,12 +2637,12 @@ function App() {
     const saveSchedule = async () => {
         if (!scheduleDraft) return;
         if (!scheduleDraft.name.trim()) {
-            showToast("warn", "Enter a name");
+            showToast("warn", t("schedules.enterName"));
             return;
         }
         try {
             await invoke("save_schedule_profile", {profile: scheduleDraft});
-            showToast("success", `Schedule '${scheduleDraft.name}' saved`);
+            showToast("success", t("schedules.saved", {name: scheduleDraft.name}));
             setScheduleDraft(null);
             await loadSchedules();
         } catch (e) {
@@ -2594,7 +2653,7 @@ function App() {
     const deleteSchedule = async (name: string) => {
         try {
             await invoke("delete_schedule_profile", {name});
-            showToast("success", `Schedule '${name}' deleted`);
+            showToast("success", t("schedules.deleted", {name}));
             await loadSchedules();
         } catch (e) {
             showToast("error", String(e).split("\n")[0]);
@@ -2605,7 +2664,7 @@ function App() {
         setBusyOp("save");
         try {
             const r = await invoke<SaveResult>("run_schedule_profile", {name});
-            showToast("success", `Schedule '${name}': saved ${r.saved}, skipped ${r.skipped}`);
+            showToast("success", t("schedules.runSuccess", {name, saved: r.saved, skipped: r.skipped}));
             await loadBackups();
         } catch (e) {
             showToast("error", String(e).split("\n")[0]);
@@ -2631,13 +2690,13 @@ function App() {
 
     const restoreContainerSnapshot = (name: string) => {
         setConfirmState({
-            title: "Restore Container Snapshot",
-            message: `Restore all containers from snapshot "${name}"?\n\nThis will try to start containers using the same images.`,
+            title: t("containerSnapshots.restore"),
+            message: t("containerSnapshots.restoreConfirm", {name}),
             onConfirm: async () => {
                 setBusyOp("snapshot");
                 try {
                     const count = await invoke<number>("restore_container_snapshot", {name});
-                    showToast("success", `Restored ${count} container(s)`);
+                    showToast("success", t("containerSnapshots.restored", {count}));
                 } catch (e) {
                     showToast("error", String(e).split("\n")[0]);
                 } finally {
@@ -2662,7 +2721,7 @@ function App() {
 
     const createMigration = async () => {
         if (!migrationTargetDir) {
-            showToast("warn", "Select a target directory");
+            showToast("warn", t("migration.selectTarget"));
             return;
         }
         setBusyOp("save");
@@ -2672,7 +2731,7 @@ function App() {
                 imageNames: Array.from(migrationSelectedImages),
             });
             setMigrationResult(r);
-            showToast("success", `Migration package created: ${r.files_copied} files (${r.total_size_mb.toFixed(1)} MB)`);
+            showToast("success", t("migration.created", {files: r.files_copied, size: r.total_size_mb.toFixed(1)}));
         } catch (e) {
             showToast("error", String(e).split("\n")[0]);
         } finally {
@@ -2690,22 +2749,22 @@ function App() {
 
     const runPointInTime = () => {
         if (!pointInTimeDate) {
-            showToast("warn", "Select a date");
+            showToast("warn", t("pointInTime.selectDate"));
             return;
         }
         const ts = Math.floor(new Date(pointInTimeDate).getTime() / 1000);
         if (isNaN(ts)) {
-            showToast("warn", "Invalid date");
+            showToast("warn", t("pointInTime.invalidDate"));
             return;
         }
         setConfirmState({
-            title: "Point-in-time Restore",
-            message: `Restore all backups created before ${pointInTimeDate}?\n\nNewer backups are ignored.`,
+            title: t("pointInTime.title"),
+            message: t("pointInTime.confirmMessage", {date: pointInTimeDate}),
             onConfirm: async () => {
                 setBusyOp("load");
                 try {
                     const r = await invoke<LoadResult>("restore_point_in_time", {timestamp: ts});
-                    showToast("success", `Restored ${r.loaded} file(s)`);
+                    showToast("success", t("pointInTime.restored", {count: r.loaded}));
                     await loadImages();
                 } catch (e) {
                     showToast("error", String(e).split("\n")[0]);
@@ -2752,7 +2811,7 @@ function App() {
 
     const runLayerDiff = async () => {
         if (!layerDiffFile1 || !layerDiffFile2) {
-            showToast("warn", "Select both files");
+            showToast("warn", t("layerDiff.selectBoth"));
             return;
         }
         setBusyOp("compare");
@@ -2789,13 +2848,13 @@ function App() {
 
     const runDockerHubImport = async () => {
         if (!dockerHubUsername.trim()) {
-            showToast("warn", "Enter a username");
+            showToast("warn", t("dockerHubImport.enterUsername"));
             return;
         }
         setDockerHubImporting(true);
         try {
             const r = await invoke<ImportResult>("import_from_dockerhub", {username: dockerHubUsername.trim()});
-            showToast("success", `Imported ${r.imported} images (${r.failed} failed)`);
+            showToast("success", t("dockerHubImport.imported", {imported: r.imported, failed: r.failed}));
             setShowDockerHubImport(false);
             await loadImages();
             await loadBackups();
@@ -2804,12 +2863,6 @@ function App() {
         } finally {
             setDockerHubImporting(false);
         }
-    };
-
-    // --- Export as script ---
-    const openExportScript = (backup: BackupFile) => {
-        setExportScriptFile(backup);
-        setShowExportScript(true);
     };
 
     const runExportScript = async () => {
@@ -2824,7 +2877,7 @@ function App() {
         if (!path || typeof path !== "string") return;
         try {
             await invoke("export_backup_as_script", {backupPath: exportScriptFile.path, outputPath: path});
-            showToast("success", "Script exported");
+            showToast("success", t("exportScript.exported"));
             setShowExportScript(false);
         } catch (e) {
             showToast("error", String(e).split("\n")[0]);
@@ -2832,29 +2885,43 @@ function App() {
     };
 
     // --- Selective restore ---
-    const openSelectiveRestore = (backup: BackupFile) => {
+    /*const openSelectiveRestore = (backup: BackupFile) => {
         setSelectiveRestoreFile(backup);
         setSelectiveRestorePatterns("");
         setShowSelectiveRestore(true);
-    };
+    };*/
 
-    const runSelectiveRestore = async () => {
-        if (!selectiveRestoreFile) return;
-        const patterns = selectiveRestorePatterns.split(",").map((s) => s.trim()).filter((s) => s.length > 0);
+    const runSelectiveRestore = async (b: BackupFile) => {
+        const patternsStr = window.prompt(
+            t("selectiveRestore.patternsPrompt"),
+            "manifest.json"
+        );
+        if (patternsStr === null) return;
+        const patterns = patternsStr
+            .split(",")
+            .map((s) => s.trim())
+            .filter((s) => s.length > 0);
         if (patterns.length === 0) {
-            showToast("warn", "Enter at least one pattern");
+            showToast("warn", t("selectiveRestore.noPatterns"));
             return;
         }
+
+        const outputDir = await open({directory: true});
+        if (!outputDir || typeof outputDir !== "string") return;
+
         setBusyOp("load");
         try {
             const count = await invoke<number>("selective_restore", {
-                backupPath: selectiveRestoreFile.path,
+                backupPath: b.path,
                 patterns,
+                outputDir,
             });
-            showToast("success", `Extracted ${count} file(s)`);
-            setShowSelectiveRestore(false);
+            addLog("success", t("selectiveRestore.done", {count, dir: outputDir}));
+            showToast("success", t("selectiveRestore.done", {count, dir: outputDir}), 6000);
         } catch (e) {
-            showToast("error", String(e).split("\n")[0]);
+            const msg = String(e).split("\n")[0];
+            addLog("error", msg);
+            showToast("error", msg);
         } finally {
             setBusyOp(null);
         }
@@ -2870,8 +2937,8 @@ function App() {
 
     const runGfsRotation = () => {
         setConfirmState({
-            title: "GFS Rotation",
-            message: `Keep ${gfsDaily} daily, ${gfsWeekly} weekly, ${gfsMonthly} monthly backups per image?\n\nOlder backups will be deleted.`,
+            title: t("gfsRotation.title"),
+            message: t("gfsRotation.confirmMessage", {daily: gfsDaily, weekly: gfsWeekly, monthly: gfsMonthly}),
             onConfirm: async () => {
                 setBusyOp("prune");
                 try {
@@ -2880,7 +2947,7 @@ function App() {
                         keepWeekly: gfsWeekly,
                         keepMonthly: gfsMonthly,
                     });
-                    showToast("success", `GFS rotation complete: ${deleted} old backup(s) removed`);
+                    showToast("success", t("gfsRotation.applied", {count: deleted}));
                     await loadBackups();
                     setShowGfsRotation(false);
                 } catch (e) {
@@ -3131,70 +3198,70 @@ function App() {
         // NEW v1.4.0
         {
             id: "schedules",
-            label: "Schedule Profiles",
+            label: t("Schedule Profiles"),
             icon: Calendar,
             action: () => openSchedules(),
             keywords: "schedule cron profile backup timer"
         },
         {
             id: "containerSnapshots",
-            label: "Container Snapshots",
+            label: t("Container Snapshots"),
             icon: Container,
             action: () => openContainerSnapshots(),
             keywords: "container snapshot capture state"
         },
         {
             id: "migration",
-            label: "Migration Package",
+            label: t("Migration Package"),
             icon: Wand2,
             action: () => openMigration(),
             keywords: "migration package transfer export"
         },
         {
             id: "pointInTime",
-            label: "Point-in-time Restore",
+            label: t("Point-in-time Restore"),
             icon: Archive,
             action: () => openPointInTime(),
             keywords: "point in time restore rollback date"
         },
         {
             id: "layerDiff",
-            label: "Compare Layers",
+            label: t("Compare Layers"),
             icon: GitBranch,
             action: () => openLayerDiff(),
             keywords: "layer diff compare image"
         },
         {
             id: "layerSearch",
-            label: "Search by Layer",
+            label: t("Search by Layer"),
             icon: Search,
             action: () => openLayerSearch(),
             keywords: "layer search find image"
         },
         {
             id: "dockerHubImport",
-            label: "Import from Docker Hub",
+            label: t("Import from Docker Hub"),
             icon: CloudDownload,
             action: () => openDockerHubImport(),
             keywords: "dockerhub import user repository"
         },
         {
             id: "gfsRotation",
-            label: "GFS Rotation",
+            label: t("GFS Rotation"),
             icon: ListChecks,
             action: () => openGfsRotation(),
             keywords: "gfs rotation keep daily weekly monthly"
         },
         {
             id: "integrity",
-            label: "Verify Integrity Chain",
+            label: t("Verify Integrity Chain"),
             icon: ShieldAlert,
             action: () => verifyIntegrity(),
             keywords: "integrity chain verify hash"
         },
         {
             id: "diskForecast",
-            label: "Disk Forecast",
+            label: t("Disk Forecast"),
             icon: Calculator,
             action: () => loadDiskForecast(),
             keywords: "disk forecast predict growth"
@@ -3408,9 +3475,9 @@ function App() {
     const copyToClipboard = async (text: string, label: string) => {
         try {
             await navigator.clipboard.writeText(text);
-            showToast("success", `${label} copied`);
+            showToast("success", t("log.copied", {label}));
         } catch {
-            showToast("error", "Copy failed");
+            showToast("error", t("errors.copyFailed"));
         }
     };
 
@@ -3419,10 +3486,22 @@ function App() {
     const formatRelative = (ts: number): string => {
         if (ts === 0) return t("status.neverBackedUp");
         const diff = Math.floor(Date.now() / 1000) - ts;
-        if (diff < 60) return "just now";
-        if (diff < 3600) return `${Math.floor(diff / 60)} min ago`;
-        if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
-        return `${Math.floor(diff / 86400)}d ago`;
+        if (diff < 60) return t("relative.justNow");
+        if (diff < 3600) return t("relative.minutesAgo", {count: Math.floor(diff / 60)});
+        if (diff < 86400) return t("relative.hoursAgo", {count: Math.floor(diff / 3600)});
+        return t("relative.daysAgo", {count: Math.floor(diff / 86400)});
+    };
+
+    const translateStatus = (status: string): string => {
+        const map: Record<string, string> = {
+            "healthy": t("validateAll.healthy"),
+            "corrupted": t("validateAll.corrupted"),
+            "unvalidated": t("validateAll.unvalidated"),
+            "encrypted": t("validateAll.encrypted"),
+            "no_manifest": t("validateAll.noManifest"),
+            "volume": t("validateAll.volume"),
+        };
+        return map[status] || status;
     };
 
     const isStale = settings && lastBackupTs > 0 &&
@@ -3603,85 +3682,47 @@ function App() {
                         {!sidebarCollapsed && <span>{t("report.open")}</span>}
                     </button>
 
-                    <button
-                        className="sidebar-item"
-                        onClick={() => openSchedules()}
-                        title="Schedule Profiles"
-                    >
+                    <button className="sidebar-item" onClick={() => openSchedules()} title={t("schedules.open")}>
                         <Calendar size={18}/>
-                        {!sidebarCollapsed && <span>Schedule Profiles</span>}
+                        {!sidebarCollapsed && <span>{t("schedules.open")}</span>}
                     </button>
-                    <button
-                        className="sidebar-item"
-                        onClick={() => openContainerSnapshots()}
-                        title="Container Snapshots"
-                    >
+                    <button className="sidebar-item" onClick={() => openContainerSnapshots()}
+                            title={t("containerSnapshots.open")}>
                         <Container size={18}/>
-                        {!sidebarCollapsed && <span>Container Snapshots</span>}
+                        {!sidebarCollapsed && <span>{t("containerSnapshots.open")}</span>}
                     </button>
-                    <button
-                        className="sidebar-item"
-                        onClick={() => openMigration()}
-                        title="Migration Package"
-                    >
+                    <button className="sidebar-item" onClick={() => openMigration()} title={t("migration.open")}>
                         <Wand2 size={18}/>
-                        {!sidebarCollapsed && <span>Migration Package</span>}
+                        {!sidebarCollapsed && <span>{t("migration.open")}</span>}
                     </button>
-                    <button
-                        className="sidebar-item"
-                        onClick={() => openPointInTime()}
-                        title="Point-in-time Restore"
-                    >
+                    <button className="sidebar-item" onClick={() => openPointInTime()} title={t("pointInTime.open")}>
                         <Archive size={18}/>
-                        {!sidebarCollapsed && <span>Point-in-time Restore</span>}
+                        {!sidebarCollapsed && <span>{t("pointInTime.open")}</span>}
                     </button>
-                    <button
-                        className="sidebar-item"
-                        onClick={() => openLayerDiff()}
-                        title="Compare Layers"
-                    >
+                    <button className="sidebar-item" onClick={() => openLayerDiff()} title={t("layerDiff.open")}>
                         <GitBranch size={18}/>
-                        {!sidebarCollapsed && <span>Compare Layers</span>}
+                        {!sidebarCollapsed && <span>{t("layerDiff.open")}</span>}
                     </button>
-                    <button
-                        className="sidebar-item"
-                        onClick={() => openLayerSearch()}
-                        title="Search by Layer"
-                    >
+                    <button className="sidebar-item" onClick={() => openLayerSearch()} title={t("layerSearch.open")}>
                         <ListChecks size={18}/>
-                        {!sidebarCollapsed && <span>Search by Layer</span>}
+                        {!sidebarCollapsed && <span>{t("layerSearch.open")}</span>}
                     </button>
-                    <button
-                        className="sidebar-item"
-                        onClick={() => openDockerHubImport()}
-                        title="Import from Docker Hub"
-                    >
+                    <button className="sidebar-item" onClick={() => openDockerHubImport()}
+                            title={t("dockerHubImport.open")}>
                         <CloudDownload size={18}/>
-                        {!sidebarCollapsed && <span>Import from Docker Hub</span>}
+                        {!sidebarCollapsed && <span>{t("dockerHubImport.open")}</span>}
                     </button>
-                    <button
-                        className="sidebar-item"
-                        onClick={() => openGfsRotation()}
-                        title="GFS Rotation"
-                    >
+                    <button className="sidebar-item" onClick={() => openGfsRotation()} title={t("gfsRotation.open")}>
                         <ListChecks size={18}/>
-                        {!sidebarCollapsed && <span>GFS Rotation</span>}
+                        {!sidebarCollapsed && <span>{t("gfsRotation.open")}</span>}
                     </button>
-                    <button
-                        className="sidebar-item"
-                        onClick={() => verifyIntegrity()}
-                        title="Verify Integrity Chain"
-                    >
+                    <button className="sidebar-item" onClick={() => verifyIntegrity()} title={t("integrity.open")}>
                         <ShieldAlert size={18}/>
-                        {!sidebarCollapsed && <span>Verify Integrity</span>}
+                        {!sidebarCollapsed && <span>{t("integrity.open")}</span>}
                     </button>
-                    <button
-                        className="sidebar-item"
-                        onClick={() => loadDiskForecast()}
-                        title="Disk Forecast"
-                    >
+                    <button className="sidebar-item" onClick={() => loadDiskForecast()} title={t("diskForecast.open")}>
                         <Calculator size={18}/>
-                        {!sidebarCollapsed && <span>Disk Forecast</span>}
+                        {!sidebarCollapsed && <span>{t("diskForecast.open")}</span>}
                     </button>
 
                     <div className="sidebar-divider"/>
@@ -3799,7 +3840,7 @@ function App() {
                                     setShowMainMenu(false);
                                     openCommandPalette();
                                 }}>
-                                    <Terminal size={14}/> <span>Command Palette</span>
+                                    <Terminal size={14}/> <span>{t("cmdPalette.title")}</span>
                                     <kbd className="kbd-hint">Ctrl+K</kbd>
                                 </button>
                             </div>
@@ -3958,7 +3999,7 @@ function App() {
                             <button className="btn btn-danger-outline" onClick={deleteSelectedBackups}
                                     disabled={isBusy || selectedBackups.size === 0}>
                                 <Trash2 size={14}/>
-                                <span>Delete ({selectedBackups.size})</span>
+                                <span>{t("actions.deleteSelected", {count: selectedBackups.size})}</span>
                             </button>
                             <button className="btn btn-secondary" onClick={openFolder}>
                                 <FolderOpen size={14}/>
@@ -4198,6 +4239,7 @@ function App() {
                                                         e.preventDefault();
                                                         e.stopPropagation();
                                                         const isVolume = b.kind === "volume";
+                                                        const isRegistry = b.backend === "registry";
                                                         setCtxMenu({
                                                             x: e.clientX, y: e.clientY,
                                                             items: [
@@ -4211,6 +4253,12 @@ function App() {
                                                                         onClick: () => openRestoreAsNewTag(b)
                                                                     },
                                                                 ]),
+                                                                ...(!isVolume && !isRegistry ? [
+                                                                    {
+                                                                        label: `📂 ${t("selectiveRestore.open")}`,
+                                                                        onClick: () => runSelectiveRestore(b)
+                                                                    },
+                                                                ] : []),
                                                                 {
                                                                     label: `✓ ${t("common.validate")}`,
                                                                     onClick: () => validateBackup(b.path, b.name)
@@ -4223,17 +4271,6 @@ function App() {
                                                                     label: b.favorite ? `☆ ${t("common.unfavorite")}` : `★ ${t("common.favorite")}`,
                                                                     onClick: () => toggleFavorite(b)
                                                                 },
-                                                                // NEW v1.4.0
-                                                                ...(isVolume || b.encrypted ? [] : [
-                                                                    {
-                                                                        label: `📜 Export as Script`,
-                                                                        onClick: () => openExportScript(b)
-                                                                    },
-                                                                    {
-                                                                        label: `📦 Selective Restore`,
-                                                                        onClick: () => openSelectiveRestore(b)
-                                                                    },
-                                                                ]),
                                                                 {
                                                                     label: `📂 ${t("common.showInFolder")}`,
                                                                     onClick: () => openFileLocation(b.path)
@@ -4915,13 +4952,11 @@ function App() {
 
                             {/* PERFORMANCE (v1.4.0) */}
                             <section className="settings-section">
-                                <h3>Performance</h3>
+                                <h3>{t("settings.sections.performance")}</h3>
                                 <div className="settings-row">
                                     <div className="settings-label">
-                                        <div className="settings-label-title">Parallel save count</div>
-                                        <div className="settings-label-desc">How many images to save simultaneously (1 =
-                                            sequential, 3 = default, max 8)
-                                        </div>
+                                        <div className="settings-label-title">{t("settings.parallelSaveCount")}</div>
+                                        <div className="settings-label-desc">{t("settings.parallelSaveCountDesc")}</div>
                                     </div>
                                     <input className="text-input" type="number" min={1} max={8} style={{width: 100}}
                                            dir="ltr"
@@ -4933,10 +4968,8 @@ function App() {
                                 </div>
                                 <div className="settings-row">
                                     <div className="settings-label">
-                                        <div className="settings-label-title">Resume interrupted saves</div>
-                                        <div className="settings-label-desc">Clean up .partial files from interrupted
-                                            saves
-                                        </div>
+                                        <div className="settings-label-title">{t("settings.resumeEnabled")}</div>
+                                        <div className="settings-label-desc">{t("settings.resumeEnabledDesc")}</div>
                                     </div>
                                     <Toggle value={settingsDraft.resume_enabled}
                                             onChange={(v) => setSettingsDraft({...settingsDraft, resume_enabled: v})}/>
@@ -4945,22 +4978,20 @@ function App() {
 
                             {/* SCHEDULING (v1.4.0) */}
                             <section className="settings-section">
-                                <h3>Scheduling & Automation</h3>
+                                <h3>{t("settings.sections.scheduling")}</h3>
                                 <div className="settings-row">
                                     <div className="settings-label">
-                                        <div className="settings-label-title">Enable cron scheduler</div>
-                                        <div className="settings-label-desc">Run schedule profiles at their cron times
-                                        </div>
+                                        <div className="settings-label-title">{t("settings.cronEnabled")}</div>
+                                        <div className="settings-label-desc">{t("settings.cronEnabledDesc")}</div>
                                     </div>
                                     <Toggle value={settingsDraft.cron_enabled}
                                             onChange={(v) => setSettingsDraft({...settingsDraft, cron_enabled: v})}/>
                                 </div>
                                 <div className="settings-row">
                                     <div className="settings-label">
-                                        <div className="settings-label-title">Auto-validate interval (days)</div>
-                                        <div className="settings-label-desc">0 = disabled. Automatically validate all
-                                            backups every N days
-                                        </div>
+                                        <div className="settings-label-title">{t("settings.autoValidateInterval")}</div>
+                                        <div
+                                            className="settings-label-desc">{t("settings.autoValidateIntervalDesc")}</div>
                                     </div>
                                     <input className="text-input" type="number" min={0} style={{width: 100}} dir="ltr"
                                            value={settingsDraft.auto_validate_interval_days}
@@ -4973,12 +5004,11 @@ function App() {
 
                             {/* RETENTION (v1.4.0) */}
                             <section className="settings-section">
-                                <h3>GFS Retention</h3>
+                                <h3>{t("settings.sections.gfsRetention")}</h3>
                                 <div className="settings-row">
                                     <div className="settings-label">
-                                        <div className="settings-label-title">Keep daily</div>
-                                        <div className="settings-label-desc">Number of daily backups to keep per image
-                                        </div>
+                                        <div className="settings-label-title">{t("settings.gfsKeepDaily")}</div>
+                                        <div className="settings-label-desc">{t("settings.gfsKeepDailyDesc")}</div>
                                     </div>
                                     <input className="text-input" type="number" min={0} style={{width: 100}} dir="ltr"
                                            value={settingsDraft.gfs_keep_daily}
@@ -4989,7 +5019,7 @@ function App() {
                                 </div>
                                 <div className="settings-row">
                                     <div className="settings-label">
-                                        <div className="settings-label-title">Keep weekly</div>
+                                        <div className="settings-label-title">{t("settings.gfsKeepWeekly")}</div>
                                     </div>
                                     <input className="text-input" type="number" min={0} style={{width: 100}} dir="ltr"
                                            value={settingsDraft.gfs_keep_weekly}
@@ -5000,7 +5030,7 @@ function App() {
                                 </div>
                                 <div className="settings-row">
                                     <div className="settings-label">
-                                        <div className="settings-label-title">Keep monthly</div>
+                                        <div className="settings-label-title">{t("settings.gfsKeepMonthly")}</div>
                                     </div>
                                     <input className="text-input" type="number" min={0} style={{width: 100}} dir="ltr"
                                            value={settingsDraft.gfs_keep_monthly}
@@ -5011,10 +5041,9 @@ function App() {
                                 </div>
                                 <div className="settings-row">
                                     <div className="settings-label">
-                                        <div className="settings-label-title">Disk warning threshold (MB)</div>
-                                        <div className="settings-label-desc">Used by Disk Forecast to estimate days
-                                            until full
-                                        </div>
+                                        <div className="settings-label-title">{t("settings.diskWarningThreshold")}</div>
+                                        <div
+                                            className="settings-label-desc">{t("settings.diskWarningThresholdDesc")}</div>
                                     </div>
                                     <input className="text-input" type="number" min={100} style={{width: 120}} dir="ltr"
                                            value={settingsDraft.disk_warning_threshold_mb}
@@ -5027,13 +5056,11 @@ function App() {
 
                             {/* INTEGRITY (v1.4.0) */}
                             <section className="settings-section">
-                                <h3>Integrity & Migration</h3>
+                                <h3>{t("settings.sections.integrityMigration")}</h3>
                                 <div className="settings-row">
                                     <div className="settings-label">
-                                        <div className="settings-label-title">Integrity chain</div>
-                                        <div className="settings-label-desc">Store prev_hash in manifest entries to
-                                            detect tampering
-                                        </div>
+                                        <div className="settings-label-title">{t("settings.integrityChain")}</div>
+                                        <div className="settings-label-desc">{t("settings.integrityChainDesc")}</div>
                                     </div>
                                     <Toggle value={settingsDraft.integrity_chain_enabled}
                                             onChange={(v) => setSettingsDraft({
@@ -5043,10 +5070,10 @@ function App() {
                                 </div>
                                 <div className="settings-row">
                                     <div className="settings-label">
-                                        <div className="settings-label-title">Include settings in migration</div>
-                                        <div className="settings-label-desc">Copy settings.json into migration
-                                            packages
-                                        </div>
+                                        <div
+                                            className="settings-label-title">{t("settings.migrationIncludeSettings")}</div>
+                                        <div
+                                            className="settings-label-desc">{t("settings.migrationIncludeSettingsDesc")}</div>
                                     </div>
                                     <Toggle value={settingsDraft.migration_include_settings}
                                             onChange={(v) => setSettingsDraft({
@@ -5175,7 +5202,7 @@ function App() {
                             <button className="btn-danger" onClick={() => {
                                 confirmState.onConfirm();
                                 setConfirmState(null);
-                            }}>OK
+                            }}>{t("integrity.ok")}
                             </button>
                         </div>
                     </div>
@@ -5188,8 +5215,8 @@ function App() {
                     <div className="modal modal-preview" onClick={(e) => e.stopPropagation()}>
                         <h2>👁 {previewState.title}</h2>
                         <div className="preview-summary">
-                            {previewState.items.filter((i) => i.action !== "skip").length} to do,{" "}
-                            {previewState.items.filter((i) => i.action === "skip").length} to skip
+                            {t("preview.toDo", {count: previewState.items.filter((i) => i.action !== "skip").length})},{" "}
+                            {t("preview.toSkip", {count: previewState.items.filter((i) => i.action === "skip").length})}
                         </div>
                         <div className="preview-list">
                             {previewState.items.length === 0 ? (
@@ -5275,8 +5302,10 @@ function App() {
                         ) : (
                             <>
                                 <div className="compose-stats">
-                                    {composeImages.length} image(s) in file
-                                    — <strong>{composeAvailable}</strong> available locally
+                                    {t("compose.imageCount", {
+                                        total: composeImages.length,
+                                        available: composeAvailable
+                                    })}
                                 </div>
                                 <div className="preview-list">
                                     {composeImages.map((item) => (
@@ -5287,7 +5316,7 @@ function App() {
                                                    onChange={() => toggleCompose(item.name)}/>
                                             <span className="preview-name">{item.name}</span>
                                             <span
-                                                className="compose-status">{item.dockerMatch ? "✓ local" : "✗ not pulled"}</span>
+                                                className="compose-status">{item.dockerMatch ? t("compose.local") : t("compose.notPulled")}</span>
                                         </label>
                                     ))}
                                 </div>
@@ -5303,7 +5332,10 @@ function App() {
                             <div className="compose-btn-group">
                                 <button onClick={() => setShowCompose(false)}>{t("compose.close")}</button>
                                 <button onClick={composeAddSelection} disabled={composeSelectedValid === 0}
-                                        title={`${composeSelectedValid} of ${composeSelectedTotal} selected images are available`}>
+                                        title={t("compose.selectedTooltip", {
+                                            valid: composeSelectedValid,
+                                            total: composeSelectedTotal
+                                        })}>
                                     ➕ {t("compose.addSelection")} ({composeSelectedValid})
                                 </button>
                                 <button className="btn-primary" onClick={composeSaveThese}
@@ -5355,53 +5387,52 @@ function App() {
                 </div>
             )}
 
-            {/* Compare Modal */}
-            {compareResult && (
-                <div className="modal-overlay" onClick={() => setCompareResult(null)}>
-                    <div className="modal modal-compare" onClick={(e) => e.stopPropagation()}>
-                        <h2>🔍 Compare Result</h2>
-                        <div className="compare-section">
-                            <h3 className="compare-missing-title">✗ Missing locally
-                                ({compareResult.missing_local.length})</h3>
-                            {compareResult.missing_local.length === 0 ? (
-                                <div className="compare-empty">None — you have all remote images</div>
-                            ) : (
-                                <div className="compare-list">
-                                    {compareResult.missing_local.map((m) => (
-                                        <div key={m} className="compare-item missing"><span>✗</span> <code>{m}</code>
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-                        <div className="compare-section">
-                            <h3 className="compare-extra-title">➕ Extra locally
-                                ({compareResult.extra_local.length})</h3>
-                            {compareResult.extra_local.length === 0 ? (
-                                <div className="compare-empty">None — local matches remote</div>
-                            ) : (
-                                <div className="compare-list">
-                                    {compareResult.extra_local.slice(0, 100).map((e) => (
-                                        <div key={e} className="compare-item extra"><span>➕</span> <code>{e}</code>
-                                        </div>
-                                    ))}
-                                    {compareResult.extra_local.length > 100 && (
-                                        <div className="compare-empty">...
-                                            and {compareResult.extra_local.length - 100} more</div>
-                                    )}
-                                </div>
-                            )}
-                        </div>
-                        <div className="compare-section">
-                            <h3 className="compare-common-title">✓ In both ({compareResult.in_both.length})</h3>
-                        </div>
-                        <div className="modal-actions">
-                            <span style={{flex: 1}}/>
-                            <button onClick={() => setCompareResult(null)}>Close</button>
+                {/* Compare Modal */}
+                {compareResult && (
+                    <div className="modal-overlay" onClick={() => setCompareResult(null)}>
+                        <div className="modal modal-compare" onClick={(e) => e.stopPropagation()}>
+                            <h2>🔍 {t("compare.title")}</h2>
+                            <div className="compare-section">
+                                <h3 className="compare-missing-title">✗ {t("compare.missing")} ({compareResult.missing_local.length})</h3>
+                                {compareResult.missing_local.length === 0 ? (
+                                    <div className="compare-empty">{t("compare.none")}</div>
+                                ) : (
+                                    <div className="compare-list">
+                                        {compareResult.missing_local.map((m) => (
+                                            <div key={m} className="compare-item missing"><span>✗</span>
+                                                <code>{m}</code>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                            <div className="compare-section">
+                                <h3 className="compare-extra-title">➕ {t("compare.extraLocal")} ({compareResult.extra_local.length})</h3>
+                                {compareResult.extra_local.length === 0 ? (
+                                    <div className="compare-empty">{t("compare.none")}</div>
+                                ) : (
+                                    <div className="compare-list">
+                                        {compareResult.extra_local.slice(0, 100).map((e) => (
+                                            <div key={e} className="compare-item extra"><span>➕</span> <code>{e}</code>
+                                            </div>
+                                        ))}
+                                        {compareResult.extra_local.length > 100 && (
+                                            <div
+                                                className="compare-empty">{t("compare.moreItems", {count: compareResult.extra_local.length - 100})}</div>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                            <div className="compare-section">
+                                <h3 className="compare-common-title">✓ {t("compare.inBoth")} ({compareResult.in_both.length})</h3>
+                            </div>
+                            <div className="modal-actions">
+                                <span style={{flex: 1}}/>
+                                <button onClick={() => setCompareResult(null)}>{t("common.close")}</button>
+                            </div>
                         </div>
                     </div>
-                </div>
-            )}
+                )}
 
             {/* Dashboard Modal */}
             {showDashboard && (() => {
@@ -5438,7 +5469,7 @@ function App() {
                                     <div
                                         className="dash-value">{lastBackupTs > 0 ? formatRelative(lastBackupTs) : t("dashboard.never")}</div>
                                     <div className={isStale ? "dash-sub stale-warning" : "dash-sub"}>
-                                        {settings?.stale_hours ? `stale > ${settings.stale_hours}h` : ""}
+                                        {settings?.stale_hours ? t("dashboard.staleLabel", {hours: settings.stale_hours}) : ""}
                                     </div>
                                 </div>
                                 <div className="dash-card">
@@ -5457,13 +5488,13 @@ function App() {
                                     <div className="dash-value ltr-cell"
                                          style={{fontSize: 16}}>{dockerContext || "—"}</div>
                                     <div className={isCustomContext ? "dash-sub stale-warning" : "dash-sub"}>
-                                        {isCustomContext ? "⚠ custom" : "✓ local"}
+                                        {isCustomContext ? t("dashboard.customContext") : t("dashboard.localContext")}
                                     </div>
                                 </div>
                                 <div className="dash-card">
                                     <div className="dash-label">💾 {t("dashboard.diskFree")}</div>
                                     <div className="dash-value">{fmt(reclaimableMB)}</div>
-                                    <div className="dash-sub">docker system df</div>
+                                    <div className="dash-sub">{t("dashboard.systemDf")}</div>
                                 </div>
                             </div>
                             <div className="modal-actions">
@@ -5534,7 +5565,7 @@ function App() {
                                         <div className="snapshot-info">
                                             <div className="snapshot-name">{s.name}</div>
                                             <div className="snapshot-meta">
-                                                {t("snapshots.created")}: {s.created_at} · {s.image_count} {t("snapshots.images")} · {s.size_mb.toFixed(1)} MB
+                                                {t("snapshots.createdAt")}: {s.created_at} · {s.image_count} {t("snapshots.images")} · {s.size_mb.toFixed(1)} MB
                                             </div>
                                         </div>
                                         <div className="snapshot-actions">
@@ -5847,7 +5878,7 @@ function App() {
                                     </div>
                                 )}
                                 <div className="modal-actions">
-                                    <button onClick={() => setCompareTwoResult(null)}>← Back</button>
+                                    <button onClick={() => setCompareTwoResult(null)}>{t("compareTwo.back")}</button>
                                     <span style={{flex: 1}}/>
                                     <button onClick={() => setShowCompareTwo(false)}>{t("compareTwo.close")}</button>
                                 </div>
@@ -5885,7 +5916,7 @@ function App() {
                                                                                     {r.status === "volume" && "💽"}
                                         </span>
                                         <code className="ltr-cell validate-file">{r.file}</code>
-                                        <span className="validate-status">{r.status}</span>
+                                        <span className="validate-status">{translateStatus(r.status)}</span>
                                         <span className="validate-message">{r.message}</span>
                                     </div>
                                 ))}
@@ -5937,7 +5968,7 @@ function App() {
                                     <div className="dash-card">
                                         <div className="dash-label">💽 {t("health.volumeBackups")}</div>
                                         <div className="dash-value">{healthReport.volume_count}</div>
-                                        <div className="dash-sub">Volume backups</div>
+                                        <div className="dash-sub">{t("health.volumeBackupsSub")}</div>
                                     </div>
                                     <div className="dash-card">
                                         <div className="dash-label">{t("health.oldestBackup")}</div>
@@ -5975,8 +6006,8 @@ function App() {
                                                 </div>
                                             ))}
                                             {healthReport.stale_backups.length > 20 && (
-                                                <div className="compare-empty">...
-                                                    and {healthReport.stale_backups.length - 20} more</div>
+                                                <div
+                                                    className="compare-empty">{t("health.moreItems", {count: healthReport.stale_backups.length - 20})}</div>
                                             )}
                                         </div>
                                     )}
@@ -6466,13 +6497,14 @@ function App() {
                 {showSchedules && (
                     <div className="modal-overlay" onClick={() => setShowSchedules(false)}>
                         <div className="modal modal-schedules" onClick={(e) => e.stopPropagation()}>
-                            <h2><Calendar size={18} style={{display: "inline", marginInlineEnd: 6}}/>Schedule Profiles
+                            <h2><Calendar size={18}
+                                          style={{display: "inline", marginInlineEnd: 6}}/>{t("schedules.title")}
                             </h2>
                             {!scheduleDraft ? (
                                 <>
                                     {schedules.length === 0 ? (
-                                        <EmptyState iconNode={<Calendar size={36}/>} title="No schedules yet"
-                                                    hint="Create a schedule to run backups automatically at specific times (cron)"/>
+                                        <EmptyState iconNode={<Calendar size={36}/>} title={t("schedules.empty")}
+                                                    hint={t("schedules.emptyHint")}/>
                                     ) : (
                                         <div className="schedule-list">
                                             {schedules.map((s) => (
@@ -6481,25 +6513,26 @@ function App() {
                                                         <div className="schedule-name">
                                                             {s.name}
                                                             {!s.enabled &&
-                                                                <span className="schedule-disabled-tag">disabled</span>}
+                                                                <span
+                                                                    className="schedule-disabled-tag">{t("schedules.disabledTag")}</span>}
                                                         </div>
                                                         <div className="schedule-meta">
                                                             <code>{s.cron_expression}</code>
                                                             <span className="muted">·</span>
                                                             <span
-                                                                className="muted">{s.images.length === 0 ? "all images" : `${s.images.length} image(s)`}</span>
+                                                                className="muted">{s.images.length === 0 ? t("schedules.allImages") : t("schedules.imageCount", {count: s.images.length})}</span>
                                                         </div>
                                                     </div>
                                                     <div className="schedule-actions">
                                                         <button className="mini-btn" onClick={() => runSchedule(s.name)}
-                                                                disabled={isBusy} title="Run now">▶
+                                                                disabled={isBusy} title={t("schedules.runNow")}>▶
                                                         </button>
                                                         <button className="mini-btn" onClick={() => editSchedule(s)}
-                                                                disabled={isBusy} title="Edit">✏
+                                                                disabled={isBusy} title={t("schedules.edit")}>✏
                                                         </button>
                                                         <button className="mini-btn danger"
                                                                 onClick={() => deleteSchedule(s.name)} disabled={isBusy}
-                                                                title="Delete">🗑
+                                                                title={t("schedules.delete")}>🗑
                                                         </button>
                                                     </div>
                                                 </div>
@@ -6508,38 +6541,37 @@ function App() {
                                     )}
                                     <div className="modal-actions">
                                         <button className="btn-primary" onClick={() => editSchedule(null)}>
-                                            <Calendar size={14}/> <span>New Schedule</span>
+                                            <Calendar size={14}/> <span>{t("schedules.new")}</span>
                                         </button>
                                         <span style={{flex: 1}}/>
-                                        <button onClick={() => setShowSchedules(false)}>Close</button>
+                                        <button onClick={() => setShowSchedules(false)}>{t("schedules.close")}</button>
                                     </div>
                                 </>
                             ) : (
                                 <>
                                     <div className="form-group">
-                                        <label>Name</label>
+                                        <label>{t("schedules.name")}</label>
                                         <input className="text-input" value={scheduleDraft.name}
                                                onChange={(e) => setScheduleDraft({
                                                    ...scheduleDraft,
                                                    name: e.target.value
                                                })}
-                                               placeholder="e.g. Nightly Backup" autoFocus/>
+                                               placeholder={t("schedules.namePlaceholder")} autoFocus/>
                                     </div>
                                     <div className="form-group">
-                                        <label>Cron expression</label>
+                                        <label>{t("schedules.cronExpression")}</label>
                                         <input className="text-input" value={scheduleDraft.cron_expression}
                                                onChange={(e) => setScheduleDraft({
                                                    ...scheduleDraft,
                                                    cron_expression: e.target.value
                                                })}
-                                               placeholder="0 0 2 * * * *" dir="ltr"/>
+                                               placeholder={t("schedules.cronPlaceholder")} dir="ltr"/>
                                         <div className="settings-label-desc" style={{marginTop: 4}}>
-                                            Format: sec min hour day month dow year · Example: "0 0 2 * * * *" = 2 AM
-                                            daily
+                                            {t("schedules.cronHint")}
                                         </div>
                                         <button className="btn btn-secondary mini" style={{marginTop: 6}}
                                                 onClick={() => previewCron(scheduleDraft.cron_expression)}>
-                                            Preview next 3 runs
+                                            {t("schedules.previewNext")}
                                         </button>
                                         {cronPreview.length > 0 && (
                                             <div className="cron-preview">
@@ -6552,37 +6584,37 @@ function App() {
                                         )}
                                     </div>
                                     <div className="form-group">
-                                        <label>Images (comma-separated, empty = all)</label>
+                                        <label>{t("schedules.imagesLabel")}</label>
                                         <input className="text-input" value={scheduleDraft.images.join(", ")}
                                                onChange={(e) => setScheduleDraft({
                                                    ...scheduleDraft,
                                                    images: e.target.value.split(",").map(s => s.trim()).filter(s => s.length > 0),
                                                })}
-                                               placeholder="nginx:latest, redis:7 (empty for all)" dir="ltr"/>
+                                               placeholder={t("schedules.imagesPlaceholder")} dir="ltr"/>
                                     </div>
                                     <div className="form-group">
                                         <label style={{display: "flex", alignItems: "center", gap: 8}}>
                                             <Toggle value={scheduleDraft.enabled}
                                                     onChange={(v) => setScheduleDraft({...scheduleDraft, enabled: v})}/>
-                                            <span>Enabled</span>
+                                            <span>{t("schedules.enabled")}</span>
                                         </label>
                                     </div>
                                     <div className="form-group">
-                                        <label>Notes (optional)</label>
+                                        <label>{t("schedules.notesLabel")}</label>
                                         <input className="text-input" value={scheduleDraft.notes}
                                                onChange={(e) => setScheduleDraft({
                                                    ...scheduleDraft,
                                                    notes: e.target.value
                                                })}
-                                               placeholder="Notes to attach to each backup"/>
+                                               placeholder={t("schedules.notesPlaceholder")}/>
                                     </div>
                                     <div className="modal-actions">
-                                        <button onClick={() => setScheduleDraft(null)}>← Back</button>
+                                        <button onClick={() => setScheduleDraft(null)}>{t("schedules.back")}</button>
                                         <span style={{flex: 1}}/>
-                                        <button onClick={() => setScheduleDraft(null)}>Cancel</button>
+                                        <button onClick={() => setScheduleDraft(null)}>{t("common.cancel")}</button>
                                         <button className="btn-primary" onClick={saveSchedule}
                                                 disabled={!scheduleDraft.name.trim()}>
-                                            <Save size={14}/> <span>Save Schedule</span>
+                                            <Save size={14}/> <span>{t("schedules.save")}</span>
                                         </button>
                                     </div>
                                 </>
@@ -6595,30 +6627,35 @@ function App() {
                 {showContainerSnapshots && (
                     <div className="modal-overlay" onClick={() => setShowContainerSnapshots(false)}>
                         <div className="modal modal-snapshots" onClick={(e) => e.stopPropagation()}>
-                            <h2><Container size={18} style={{display: "inline", marginInlineEnd: 6}}/>Container
-                                Snapshots</h2>
+                            <h2><Container size={18} style={{
+                                display: "inline",
+                                marginInlineEnd: 6
+                            }}/>{t("containerSnapshots.title")}</h2>
                             <p className="confirm-message" style={{marginBottom: 12}}>
-                                Capture all containers' config, env, ports, and volumes in one bundle.
+                                {t("containerSnapshots.hint")}
                             </p>
                             {containerSnapshots.length === 0 ? (
-                                <EmptyState iconNode={<Container size={36}/>} title="No container snapshots yet"/>
+                                <EmptyState iconNode={<Container size={36}/>} title={t("containerSnapshots.empty")}/>
                             ) : (
                                 <div className="snapshot-list">
                                     {containerSnapshots.map((s) => (
                                         <div key={s.name} className="snapshot-row">
                                             <div className="snapshot-info">
                                                 <div className="snapshot-name">{s.name}</div>
-                                                <div className="snapshot-meta">{s.container_count} container(s)
-                                                    · {s.size_mb.toFixed(1)} MB
+                                                <div className="snapshot-meta">
+                                                    {t("containerSnapshots.sizeMeta", {
+                                                        count: s.container_count,
+                                                        size: s.size_mb.toFixed(1)
+                                                    })}
                                                 </div>
                                             </div>
                                             <div className="snapshot-actions">
                                                 <button className="mini-btn"
                                                         onClick={() => restoreContainerSnapshot(s.name)}
-                                                        disabled={isBusy} title="Restore">📥
+                                                        disabled={isBusy} title={t("containerSnapshots.restore")}>📥
                                                 </button>
                                                 <button className="mini-btn" onClick={() => openFileLocation(s.path)}
-                                                        title="Show in folder">📂
+                                                        title={t("containerSnapshots.showInFolder")}>📂
                                                 </button>
                                             </div>
                                         </div>
@@ -6627,13 +6664,15 @@ function App() {
                             )}
                             <div className="modal-actions">
                                 <button className="btn-primary" onClick={createContainerSnapshot} disabled={isBusy}>
-                                    <Container size={14}/> <span>Create Snapshot</span>
+                                    <Container size={14}/> <span>{t("containerSnapshots.create")}</span>
                                 </button>
-                                <button className="icon-btn" onClick={loadContainerSnapshots} title="Refresh">
+                                <button className="icon-btn" onClick={loadContainerSnapshots}
+                                        title={t("containerSnapshots.refresh")}>
                                     <RefreshCw size={16}/>
                                 </button>
                                 <span style={{flex: 1}}/>
-                                <button onClick={() => setShowContainerSnapshots(false)}>Close</button>
+                                <button
+                                    onClick={() => setShowContainerSnapshots(false)}>{t("containerSnapshots.close")}</button>
                             </div>
                         </div>
                     </div>
@@ -6643,24 +6682,23 @@ function App() {
                 {showMigration && (
                     <div className="modal-overlay" onClick={() => setShowMigration(false)}>
                         <div className="modal modal-migration" onClick={(e) => e.stopPropagation()}>
-                            <h2><Wand2 size={18} style={{display: "inline", marginInlineEnd: 6}}/>Migration Package</h2>
+                            <h2><Wand2 size={18} style={{display: "inline", marginInlineEnd: 6}}/>{t("migration.title")}
+                            </h2>
                             <p className="confirm-message" style={{marginBottom: 12}}>
-                                Create a self-contained folder with all backups, manifest, settings, and a restore
-                                script.
-                                Copy it to a USB drive or another computer.
+                                {t("migration.hint")}
                             </p>
                             <div className="form-group">
-                                <label>Target directory</label>
+                                <label>{t("migration.targetDir")}</label>
                                 <div style={{display: "flex", gap: 8}}>
                                     <input className="text-input" value={migrationTargetDir} readOnly dir="ltr"
                                            style={{flex: 1}}/>
                                     <button className="btn btn-secondary" onClick={pickMigrationTargetDir}>
-                                        <FolderOpen size={14}/> <span>Choose...</span>
+                                        <FolderOpen size={14}/> <span>{t("migration.choose")}</span>
                                     </button>
                                 </div>
                             </div>
                             <div className="form-group">
-                                <label>Images to include (leave empty = all images)</label>
+                                <label>{t("migration.imagesToInclude")}</label>
                                 <div className="migration-image-list">
                                     {backups.filter((b) => b.kind !== "volume" && b.image_name).map((b) => {
                                         const name = b.image_name!;
@@ -6677,27 +6715,30 @@ function App() {
                                         );
                                     })}
                                 </div>
-                                <div className="settings-label-desc">Leave all unchecked to include every image</div>
+                                <div className="settings-label-desc">{t("migration.imagesHint")}</div>
                             </div>
                             {migrationResult && (
                                 <div className="compare-section">
                                     <div className="compare-item"><span
-                                        style={{color: "var(--success)"}}>✓</span> {migrationResult.files_copied} file(s)
-                                        copied ({migrationResult.total_size_mb.toFixed(1)} MB)
+                                        style={{color: "var(--success)"}}>✓</span> {t("migration.resultSummary", {
+                                        files: migrationResult.files_copied,
+                                        size: migrationResult.total_size_mb.toFixed(1)
+                                    })}
                                     </div>
                                     <div className="compare-item">
-                                        <span>📄</span> manifest {migrationResult.manifest_included ? "✓" : "✗"} ·
-                                        settings {migrationResult.settings_included ? "✓" : "✗"} ·
-                                        script {migrationResult.script_generated ? "✓" : "✗"}</div>
+                                        <span>📄</span> {t("migration.resultManifest")} {migrationResult.manifest_included ? "✓" : "✗"} ·
+                                        {" "}{t("migration.resultSettings")} {migrationResult.settings_included ? "✓" : "✗"} ·
+                                        {" "}{t("migration.resultScript")} {migrationResult.script_generated ? "✓" : "✗"}
+                                    </div>
                                 </div>
                             )}
                             <div className="modal-actions">
                                 <button className="btn-primary" onClick={createMigration}
                                         disabled={!migrationTargetDir || isBusy}>
-                                    <Wand2 size={14}/> <span>Create Package</span>
+                                    <Wand2 size={14}/> <span>{t("migration.create")}</span>
                                 </button>
                                 <span style={{flex: 1}}/>
-                                <button onClick={() => setShowMigration(false)}>Close</button>
+                                <button onClick={() => setShowMigration(false)}>{t("migration.close")}</button>
                             </div>
                         </div>
                     </div>
@@ -6707,22 +6748,22 @@ function App() {
                 {showPointInTime && (
                     <div className="modal-overlay" onClick={() => setShowPointInTime(false)}>
                         <div className="modal modal-confirm" onClick={(e) => e.stopPropagation()}>
-                            <h2><Archive size={18} style={{display: "inline", marginInlineEnd: 6}}/>Point-in-time
-                                Restore</h2>
+                            <h2><Archive size={18}
+                                         style={{display: "inline", marginInlineEnd: 6}}/>{t("pointInTime.title")}</h2>
                             <p className="confirm-message" style={{marginBottom: 12}}>
-                                Restore all backups created before the specified date. Newer backups are ignored.
+                                {t("pointInTime.hint")}
                             </p>
                             <div className="form-group">
-                                <label>Restore to date/time</label>
+                                <label>{t("pointInTime.dateLabel")}</label>
                                 <input className="text-input" type="datetime-local" value={pointInTimeDate}
                                        onChange={(e) => setPointInTimeDate(e.target.value)}/>
                             </div>
                             <div className="modal-actions">
                                 <span style={{flex: 1}}/>
-                                <button onClick={() => setShowPointInTime(false)}>Cancel</button>
+                                <button onClick={() => setShowPointInTime(false)}>{t("pointInTime.cancel")}</button>
                                 <button className="btn-primary" onClick={runPointInTime}
                                         disabled={!pointInTimeDate || isBusy}>
-                                    <Archive size={14}/> <span>Restore</span>
+                                    <Archive size={14}/> <span>{t("pointInTime.restore")}</span>
                                 </button>
                             </div>
                         </div>
@@ -6733,45 +6774,47 @@ function App() {
                 {showLayerDiff && (
                     <div className="modal-overlay" onClick={() => setShowLayerDiff(false)}>
                         <div className="modal modal-compare-two" onClick={(e) => e.stopPropagation()}>
-                            <h2><GitBranch size={18} style={{display: "inline", marginInlineEnd: 6}}/>Compare Layers
+                            <h2><GitBranch size={18}
+                                           style={{display: "inline", marginInlineEnd: 6}}/>{t("layerDiff.title")}
                             </h2>
                             {!layerDiffResult ? (
                                 <>
                                     <p className="confirm-message" style={{marginBottom: 12}}>
-                                        Compare layers between two backup files.
+                                        {t("layerDiff.hint")}
                                     </p>
                                     <div className="form-group">
-                                        <label>First file</label>
+                                        <label>{t("layerDiff.firstFile")}</label>
                                         <div style={{display: "flex", gap: 8}}>
                                             <input className="text-input" value={layerDiffFile1} readOnly dir="ltr"
                                                    style={{flex: 1}}/>
-                                            <button className="btn btn-secondary" onClick={pickLayerDiffFile1}>Select
+                                            <button className="btn btn-secondary"
+                                                    onClick={pickLayerDiffFile1}>{t("layerDiff.select")}
                                             </button>
                                         </div>
                                     </div>
                                     <div className="form-group">
-                                        <label>Second file</label>
+                                        <label>{t("layerDiff.secondFile")}</label>
                                         <div style={{display: "flex", gap: 8}}>
                                             <input className="text-input" value={layerDiffFile2} readOnly dir="ltr"
                                                    style={{flex: 1}}/>
-                                            <button className="btn btn-secondary" onClick={pickLayerDiffFile2}>Select
+                                            <button className="btn btn-secondary"
+                                                    onClick={pickLayerDiffFile2}>{t("layerDiff.select")}
                                             </button>
                                         </div>
                                     </div>
                                     <div className="modal-actions">
                                         <span style={{flex: 1}}/>
-                                        <button onClick={() => setShowLayerDiff(false)}>Cancel</button>
+                                        <button onClick={() => setShowLayerDiff(false)}>{t("common.cancel")}</button>
                                         <button className="btn-primary" onClick={runLayerDiff}
                                                 disabled={!layerDiffFile1 || !layerDiffFile2 || isBusy}>
-                                            Compare
+                                            {t("layerDiff.compare")}
                                         </button>
                                     </div>
                                 </>
                             ) : (
                                 <>
                                     <div className="compare-section">
-                                        <h3 className="compare-common-title">✓ In both
-                                            ({layerDiffResult.layers_in_both.length})</h3>
+                                        <h3 className="compare-common-title">{t("layerDiff.inBothHeading", {count: layerDiffResult.layers_in_both.length})}</h3>
                                         <div className="compare-list">
                                             {layerDiffResult.layers_in_both.map((l) => (
                                                 <div key={l} className="compare-item"><code>{l.slice(0, 16)}...</code>
@@ -6780,8 +6823,10 @@ function App() {
                                         </div>
                                     </div>
                                     <div className="compare-section">
-                                        <h3 className="compare-missing-title">✗ Only
-                                            in {layerDiffResult.file1_name} ({layerDiffResult.layers_only_in_1.length})</h3>
+                                        <h3 className="compare-missing-title">{t("layerDiff.onlyIn1Heading", {
+                                            name: layerDiffResult.file1_name,
+                                            count: layerDiffResult.layers_only_in_1.length
+                                        })}</h3>
                                         <div className="compare-list">
                                             {layerDiffResult.layers_only_in_1.map((l) => (
                                                 <div key={l} className="compare-item missing">
@@ -6790,8 +6835,10 @@ function App() {
                                         </div>
                                     </div>
                                     <div className="compare-section">
-                                        <h3 className="compare-extra-title">➕ Only
-                                            in {layerDiffResult.file2_name} ({layerDiffResult.layers_only_in_2.length})</h3>
+                                        <h3 className="compare-extra-title">{t("layerDiff.onlyIn2Heading", {
+                                            name: layerDiffResult.file2_name,
+                                            count: layerDiffResult.layers_only_in_2.length
+                                        })}</h3>
                                         <div className="compare-list">
                                             {layerDiffResult.layers_only_in_2.map((l) => (
                                                 <div key={l} className="compare-item extra">
@@ -6800,9 +6847,9 @@ function App() {
                                         </div>
                                     </div>
                                     <div className="modal-actions">
-                                        <button onClick={() => setLayerDiffResult(null)}>← Back</button>
+                                        <button onClick={() => setLayerDiffResult(null)}>{t("layerDiff.back")}</button>
                                         <span style={{flex: 1}}/>
-                                        <button onClick={() => setShowLayerDiff(false)}>Close</button>
+                                        <button onClick={() => setShowLayerDiff(false)}>{t("layerDiff.close")}</button>
                                     </div>
                                 </>
                             )}
@@ -6814,23 +6861,26 @@ function App() {
                 {showDockerHubImport && (
                     <div className="modal-overlay" onClick={() => setShowDockerHubImport(false)}>
                         <div className="modal modal-confirm" onClick={(e) => e.stopPropagation()}>
-                            <h2><CloudDownload size={18} style={{display: "inline", marginInlineEnd: 6}}/>Import from
-                                Docker Hub</h2>
+                            <h2><CloudDownload size={18} style={{
+                                display: "inline",
+                                marginInlineEnd: 6
+                            }}/>{t("dockerHubImport.title")}</h2>
                             <p className="confirm-message" style={{marginBottom: 12}}>
-                                Enter a Docker Hub username to pull all their public repositories.
+                                {t("dockerHubImport.hint")}
                             </p>
                             <div className="form-group">
-                                <label>Docker Hub username</label>
+                                <label>{t("dockerHubImport.username")}</label>
                                 <input className="text-input" value={dockerHubUsername}
                                        onChange={(e) => setDockerHubUsername(e.target.value)}
-                                       placeholder="e.g. nginx" dir="ltr" autoFocus/>
+                                       placeholder={t("dockerHubImport.usernamePlaceholder")} dir="ltr" autoFocus/>
                             </div>
                             <div className="modal-actions">
                                 <span style={{flex: 1}}/>
-                                <button onClick={() => setShowDockerHubImport(false)}>Cancel</button>
+                                <button
+                                    onClick={() => setShowDockerHubImport(false)}>{t("dockerHubImport.cancel")}</button>
                                 <button className="btn-primary" onClick={runDockerHubImport}
                                         disabled={!dockerHubUsername.trim() || dockerHubImporting}>
-                                    {dockerHubImporting ? "Importing..." : "Import"}
+                                    {dockerHubImporting ? t("dockerHubImport.importingLabel") : t("dockerHubImport.import")}
                                 </button>
                             </div>
                         </div>
@@ -6841,19 +6891,18 @@ function App() {
                 {showExportScript && exportScriptFile && (
                     <div className="modal-overlay" onClick={() => setShowExportScript(false)}>
                         <div className="modal modal-confirm" onClick={(e) => e.stopPropagation()}>
-                            <h2>📜 Export as Script</h2>
+                            <h2>📜 {t("exportScript.title")}</h2>
                             <p className="confirm-message" style={{marginBottom: 12}}>
-                                Generate a shell/PowerShell script that restores this backup. Save it next to the backup
-                                file.
+                                {t("exportScript.hint")}
                             </p>
                             <p className="confirm-message">
                                 <code className="ltr-cell">{exportScriptFile.name}</code>
                             </p>
                             <div className="modal-actions">
                                 <span style={{flex: 1}}/>
-                                <button onClick={() => setShowExportScript(false)}>Cancel</button>
+                                <button onClick={() => setShowExportScript(false)}>{t("exportScript.cancel")}</button>
                                 <button className="btn-primary" onClick={runExportScript}>
-                                    <FileText size={14}/> <span>Export Script</span>
+                                    <FileText size={14}/> <span>{t("exportScript.export")}</span>
                                 </button>
                             </div>
                         </div>
@@ -6864,26 +6913,29 @@ function App() {
                 {showSelectiveRestore && selectiveRestoreFile && (
                     <div className="modal-overlay" onClick={() => setShowSelectiveRestore(false)}>
                         <div className="modal modal-confirm" onClick={(e) => e.stopPropagation()}>
-                            <h2><Archive size={18} style={{display: "inline", marginInlineEnd: 6}}/>Selective Restore
+                            <h2><Archive size={18}
+                                         style={{display: "inline", marginInlineEnd: 6}}/>{t("selectiveRestore.title")}
                             </h2>
                             <p className="confirm-message" style={{marginBottom: 12}}>
-                                Extract only specific files from this backup. Patterns are comma-separated.
+                                {t("selectiveRestore.hint")}
                             </p>
                             <p className="confirm-message">
                                 <code className="ltr-cell">{selectiveRestoreFile.name}</code>
                             </p>
                             <div className="form-group">
-                                <label>File patterns</label>
+                                <label>{t("selectiveRestore.patterns")}</label>
                                 <input className="text-input" value={selectiveRestorePatterns}
                                        onChange={(e) => setSelectiveRestorePatterns(e.target.value)}
-                                       placeholder="e.g. etc/nginx/*.conf, app/*.py" dir="ltr"/>
+                                       placeholder={t("selectiveRestore.patternsPlaceholder")} dir="ltr"/>
                             </div>
                             <div className="modal-actions">
                                 <span style={{flex: 1}}/>
-                                <button onClick={() => setShowSelectiveRestore(false)}>Cancel</button>
-                                <button className="btn-primary" onClick={runSelectiveRestore}
+                                <button
+                                    onClick={() => setShowSelectiveRestore(false)}>{t("selectiveRestore.cancel")}</button>
+                                <button className="btn-primary"
+                                        onClick={() => runSelectiveRestore(selectiveRestoreFile)}
                                         disabled={!selectiveRestorePatterns.trim() || isBusy}>
-                                    <Archive size={14}/> <span>Restore</span>
+                                    <Archive size={14}/> <span>{t("selectiveRestore.restore")}</span>
                                 </button>
                             </div>
                         </div>
@@ -6894,34 +6946,35 @@ function App() {
                 {showGfsRotation && (
                     <div className="modal-overlay" onClick={() => setShowGfsRotation(false)}>
                         <div className="modal modal-confirm" onClick={(e) => e.stopPropagation()}>
-                            <h2><ListChecks size={18} style={{display: "inline", marginInlineEnd: 6}}/>GFS Rotation</h2>
+                            <h2><ListChecks size={18}
+                                            style={{display: "inline", marginInlineEnd: 6}}/>{t("gfsRotation.title")}
+                            </h2>
                             <p className="confirm-message" style={{marginBottom: 12}}>
-                                Grandfather-Father-Son retention policy. Keep N daily, weekly, and monthly backups per
-                                image. Older backups are deleted.
+                                {t("gfsRotation.hint")}
                             </p>
                             <div className="form-group">
-                                <label>Keep daily</label>
+                                <label>{t("gfsRotation.keepDaily")}</label>
                                 <input className="text-input" type="number" min={0} value={gfsDaily}
                                        onChange={(e) => setGfsDaily(Math.max(0, Number(e.target.value)))} dir="ltr"
                                        style={{width: 100}}/>
                             </div>
                             <div className="form-group">
-                                <label>Keep weekly</label>
+                                <label>{t("gfsRotation.keepWeekly")}</label>
                                 <input className="text-input" type="number" min={0} value={gfsWeekly}
                                        onChange={(e) => setGfsWeekly(Math.max(0, Number(e.target.value)))} dir="ltr"
                                        style={{width: 100}}/>
                             </div>
                             <div className="form-group">
-                                <label>Keep monthly</label>
+                                <label>{t("gfsRotation.keepMonthly")}</label>
                                 <input className="text-input" type="number" min={0} value={gfsMonthly}
                                        onChange={(e) => setGfsMonthly(Math.max(0, Number(e.target.value)))} dir="ltr"
                                        style={{width: 100}}/>
                             </div>
                             <div className="modal-actions">
                                 <span style={{flex: 1}}/>
-                                <button onClick={() => setShowGfsRotation(false)}>Cancel</button>
+                                <button onClick={() => setShowGfsRotation(false)}>{t("gfsRotation.cancel")}</button>
                                 <button className="btn-danger" onClick={runGfsRotation} disabled={isBusy}>
-                                    <ListChecks size={14}/> <span>Apply GFS Rotation</span>
+                                    <ListChecks size={14}/> <span>{t("gfsRotation.apply")}</span>
                                 </button>
                             </div>
                         </div>
@@ -6932,25 +6985,26 @@ function App() {
                 {showLayerSearch && (
                     <div className="modal-overlay" onClick={() => setShowLayerSearch(false)}>
                         <div className="modal modal-deep-search" onClick={(e) => e.stopPropagation()}>
-                            <h2><ListChecks size={18} style={{display: "inline", marginInlineEnd: 6}}/>Search by Layer
+                            <h2><ListChecks size={18}
+                                            style={{display: "inline", marginInlineEnd: 6}}/>{t("layerSearch.title")}
                             </h2>
                             <div className="form-group">
                                 <div style={{display: "flex", gap: 8}}>
                                     <input className="text-input" value={layerSearchQuery}
                                            onChange={(e) => setLayerSearchQuery(e.target.value)}
-                                           placeholder="Enter layer ID (or part of it)..."
+                                           placeholder={t("layerSearch.placeholder")}
                                            onKeyDown={(e) => {
                                                if (e.key === "Enter") runLayerSearch();
                                            }}
                                            autoFocus style={{flex: 1}} dir="ltr"/>
                                     <button className="btn-primary" onClick={runLayerSearch}
                                             disabled={!layerSearchQuery.trim() || layerSearching}>
-                                        {layerSearching ? "Searching..." : "Search"}
+                                        {layerSearching ? t("layerSearch.searching") : t("layerSearch.search")}
                                     </button>
                                 </div>
                             </div>
                             {layerSearchDone && layerSearchResults.length === 0 && (
-                                <EmptyState iconNode={<SearchX size={36}/>} title="No matches"/>
+                                <EmptyState iconNode={<SearchX size={36}/>} title={t("layerSearch.noResults")}/>
                             )}
                             {layerSearchResults.length > 0 && (
                                 <div className="deep-search-list">
@@ -6961,7 +7015,7 @@ function App() {
                                                 <div className="deep-search-actions">
                                                     <button className="mini-btn"
                                                             onClick={() => openFileLocation(hit.file_path)}
-                                                            title="Show in folder">📂
+                                                            title={t("common.showInFolder")}>📂
                                                     </button>
                                                 </div>
                                             </div>
@@ -6977,7 +7031,7 @@ function App() {
                             )}
                             <div className="modal-actions">
                                 <span style={{flex: 1}}/>
-                                <button onClick={() => setShowLayerSearch(false)}>Close</button>
+                                <button onClick={() => setShowLayerSearch(false)}>{t("layerSearch.close")}</button>
                             </div>
                         </div>
                     </div>
@@ -6999,17 +7053,18 @@ function App() {
                                         color: "var(--error)",
                                         marginInlineEnd: 6
                                     }}/>}
-                                Integrity Chain
+                                {t("integrity.title")}
                             </h2>
                             <p className="confirm-message">{integrityResult.message}</p>
                             {integrityResult.first_broken && (
                                 <p className="confirm-message">
-                                    First broken entry: <code className="ltr-cell">{integrityResult.first_broken}</code>
+                                    {t("integrity.firstBroken", {name: integrityResult.first_broken})}
                                 </p>
                             )}
                             <div className="modal-actions">
                                 <span style={{flex: 1}}/>
-                                <button className="btn-primary" onClick={() => setIntegrityResult(null)}>OK</button>
+                                <button className="btn-primary"
+                                        onClick={() => setIntegrityResult(null)}>{t("integrity.ok")}</button>
                             </div>
                         </div>
                     </div>
@@ -7019,28 +7074,30 @@ function App() {
                 {diskForecast && (
                     <div className="modal-overlay" onClick={() => setDiskForecast(null)}>
                         <div className="modal modal-confirm" onClick={(e) => e.stopPropagation()}>
-                            <h2><Calculator size={18} style={{display: "inline", marginInlineEnd: 6}}/>Disk Forecast
+                            <h2><Calculator size={18}
+                                            style={{display: "inline", marginInlineEnd: 6}}/>{t("diskForecast.title")}
                             </h2>
                             <p className="confirm-message">{diskForecast.message}</p>
                             {diskForecast.enough_data && (
                                 <div className="dash-grid" style={{marginTop: 12}}>
                                     <div className="dash-card">
-                                        <div className="dash-label">Current size</div>
+                                        <div className="dash-label">{t("diskForecast.currentSize")}</div>
                                         <div className="dash-value">{diskForecast.current_size_mb?.toFixed(1)} MB</div>
                                     </div>
                                     <div className="dash-card">
-                                        <div className="dash-label">Daily growth</div>
+                                        <div className="dash-label">{t("diskForecast.dailyGrowth")}</div>
                                         <div className="dash-value">{diskForecast.daily_growth_mb?.toFixed(1)} MB</div>
                                     </div>
                                     <div className="dash-card">
-                                        <div className="dash-label">Threshold</div>
+                                        <div className="dash-label">{t("diskForecast.threshold")}</div>
                                         <div className="dash-value">{diskForecast.threshold_mb?.toFixed(0)} MB</div>
                                     </div>
                                 </div>
                             )}
                             <div className="modal-actions">
                                 <span style={{flex: 1}}/>
-                                <button className="btn-primary" onClick={() => setDiskForecast(null)}>Close</button>
+                                <button className="btn-primary"
+                                        onClick={() => setDiskForecast(null)}>{t("diskForecast.close")}</button>
                             </div>
                         </div>
                     </div>

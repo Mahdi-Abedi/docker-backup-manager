@@ -41,6 +41,12 @@
     "label": "语言",
     "switchTo": "切换语言 → {{next}}"
   },
+  "relative": {
+    "justNow": "刚刚",
+    "minutesAgo": "{{count}} 分钟前",
+    "hoursAgo": "{{count}} 小时前",
+    "daysAgo": "{{count}} 天前"
+  },
   "menu": {
     "analysis": "分析",
     "tools": "工具"
@@ -128,7 +134,18 @@
     "hookFailed": "✗ 钩子失败：{{error}}",
     "splitCreated": "已分割为 {{count}} 个部分",
     "secondaryCopied": "已复制到辅助文件夹",
-    "imported": "已导入 {{count}} 个文件"
+    "imported": "已导入 {{count}} 个文件",
+    "dockerHubReposFound": "Docker Hub：找到 {{count}} 个仓库",
+    "filesDropped": "已拖放 {{count}} 个文件",
+    "smartSkippedCount": "已跳过 {{count}} 个镜像（未更改）",
+    "copied": "已复制 {{label}}",
+    "noMatches": "没有匹配",
+    "deletedFilesCount": "已删除 {{count}} 个文件",
+    "validatingFile": "正在验证 {{name}}...",
+    "validFile": "✓ {{name}}：{{message}}",
+    "invalidFile": "✗ {{name}}：{{message}}",
+    "fileNotFound": "未找到文件：{{name}}",
+    "pushFailed": "推送 {{image}} 失败：{{error}}"
   },
   "status": {
     "showing": "显示 {{current}} / {{total}}",
@@ -142,12 +159,20 @@
     "favorites": "★ {{count}}"
   },
   "confirm": {
-    "deleteFile": "确定删除此文件？\n\n{{name}}"
+    "deleteFile": "确定删除此文件？\n\n{{name}}",
+    "deleteBackupTitle": "删除备份文件",
+    "deleteBackupMessage": "确定删除此文件？\n\n{{name}}",
+    "deleteBackupsTitle": "删除备份文件",
+    "deleteBackupsMessage": "确定删除 {{count}} 个文件？"
   },
   "errors": {
     "dockerNotRunning": "Docker 未运行。\n\n请启动 Docker Desktop，等待其完全加载（鲸鱼图标停止动画）后，点击刷新。",
     "dockerNotFound": "未找到 Docker CLI。\n\n请安装 Docker 并确保 'docker' 在系统 PATH 中。",
-    "permissionDenied": "权限被拒绝。\n\n请以管理员身份运行 Docker Desktop，或检查用户是否在 docker 用户组中。"
+    "permissionDenied": "权限被拒绝。\n\n请以管理员身份运行 Docker Desktop，或检查用户是否在 docker 用户组中。",
+    "manifestSaveFailed": "Manifest 保存失败：{{error}}",
+    "postSaveHookFailed": "保存后钩子失败：{{error}}",
+    "noImagesSelected": "窗口中没有选择任何镜像",
+    "copyFailed": "复制失败"
   },
   "tray": {
     "show": "显示窗口",
@@ -211,6 +236,8 @@
     "export": "导出设置",
     "import": "导入设置",
     "saved": "设置已保存",
+    "exported": "设置已导出",
+    "imported": "设置已导入",
     "sections": {
       "general": "通用",
       "automation": "自动化",
@@ -249,9 +276,6 @@
     "incrementalBackup": "增量备份（本地仓库）",
     "incrementalBackupDesc": "将镜像保存到本地仓库而不是 tar 文件。Docker 自动去重层 — 重复保存时只传输新层。需要运行本地仓库。"
   },
-  "sizeAnomaly": {
-    "detected": "⚠ {{image}}：大小从 {{previous}} MB 变为 {{current}} MB（{{ratio}} 倍）"
-  },
   "volumes": {
     "title": "卷",
     "backup": "备份卷",
@@ -280,7 +304,14 @@
     "restoreInUse": "此卷被 {{count}} 个容器使用",
     "restoreInUseDesc": "以下容器正在使用此卷：\n{{containers}}\n\n恢复时是否停止它们并在之后重新启动？",
     "restoreWithStop": "停止容器并恢复",
-    "restoreWithoutStop": "不停止直接恢复"
+    "restoreWithoutStop": "不停止直接恢复",
+    "backingUp": "正在备份卷 {{name}}...",
+    "backedUp": "卷 {{name}} 已备份",
+    "alreadyBackedUp": "卷 {{name}} 已备份",
+    "backupFailed": "卷 {{name}} 失败：{{error}}",
+    "restoring": "正在恢复卷 {{name}}...",
+    "restored": "卷 {{name}} 已恢复",
+    "backupFailedSeeLog": "卷 {{name}} 失败 — 查看活动日志"
   },
   "registry": {
     "pull": "从仓库拉取",
@@ -310,7 +341,12 @@
     "title": "与另一系统比较",
     "selectManifest": "选择 manifest 文件",
     "missing": "缺失的镜像",
-    "none": "未发现差异"
+    "none": "未发现差异",
+    "back": "← 返回",
+    "moreItems": "...以及另外 {{count}} 项",
+    "extraLocal": "本地多余",
+    "inBoth": "两者都有",
+    "selectBoth": "请先选择两个文件"
   },
   "preview": {
     "saveTitle": "预览：保存",
@@ -321,11 +357,21 @@
     "proceed": "继续",
     "cancel": "取消",
     "nothing": "没有需要执行的操作",
-    "summary": "{{action}} {{count}} 个镜像"
+    "summary": "{{action}} {{count}} 个镜像",
+    "toDo": "{{count}} 个待执行",
+    "toSkip": "{{count}} 个待跳过"
   },
   "notifications": {
     "saveComplete": "保存完成",
-    "loadComplete": "加载完成"
+    "loadComplete": "加载完成",
+    "autoBackupFinished": "自动备份完成",
+    "filesLoaded": "已加载 {{count}} 个文件",
+    "saveResult": "已保存 {{saved}} 个镜像（跳过 {{skipped}}，失败 {{failed}}）",
+    "allAlreadySaved": "全部 {{count}} 个镜像已保存",
+    "rotatedCount": "已轮换：移除 {{count}} 个旧备份",
+    "allAlreadyLoaded": "全部 {{count}} 个文件已加载",
+    "fileLoaded": "已加载 {{name}}",
+    "fileAlreadyLoaded": "{{name}} 已加载"
   },
   "diskUsage": {
     "title": "磁盘使用情况",
@@ -354,7 +400,13 @@
     "addSelection": "添加到选中",
     "saveThese": "保存这些镜像",
     "close": "关闭",
-    "loaded": "从 compose 文件解析出 {{count}} 个镜像"
+    "loaded": "从 compose 文件解析出 {{count}} 个镜像",
+    "noLocalMatch": "所选镜像均不在本地",
+    "addedToSelection": "已添加 {{count}} 到选择",
+    "imageCount": "文件中有 {{total}} 个镜像 — {{available}} 个在本地可用",
+    "local": "✓ 本地",
+    "notPulled": "✗ 未拉取",
+    "selectedTooltip": "{{total}} 个所选镜像中有 {{valid}} 个可用"
   },
   "profiles": {
     "button": "配置文件",
@@ -402,7 +454,11 @@
     "diskFree": "可回收",
     "refresh": "刷新",
     "close": "关闭",
-    "never": "从未"
+    "never": "从未",
+    "customContext": "⚠ 自定义",
+    "localContext": "✓ 本地",
+    "staleLabel": "过期 > {{hours}}小时",
+    "systemDf": "docker system df"
   },
   "activity": {
     "title": "活动日志",
@@ -413,7 +469,8 @@
   "cmdPalette": {
     "placeholder": "输入命令...",
     "noResults": "未找到命令",
-    "hint": "↑↓ 导航 · Enter 执行 · Esc 关闭"
+    "hint": "↑↓ 导航 · Enter 执行 · Esc 关闭",
+    "title": "命令面板"
   },
   "common": {
     "copyName": "复制名称",
@@ -478,7 +535,7 @@
     "name": "名称",
     "images": "镜像",
     "size": "大小 (MB)",
-    "created": "创建时间",
+    "createdAt": "创建时间",
     "restore": "恢复",
     "restoreConfirm": "恢复快照 \"{{name}}\" 中的所有备份？\n\n这将加载快照中的每个 .tar 文件。",
     "restored": "快照 \"{{name}}\" 已恢复",
@@ -563,7 +620,8 @@
     "snapshots": "快照",
     "cleanup": "清理",
     "report": "报告",
-    "portable": "便携式备份"
+    "portable": "便携式备份",
+    "deleteSelected": "删除（{{count}}）"
   },
   "metadata": {
     "title": "备份详情",
@@ -601,7 +659,9 @@
     "notes2": "备注（第二个）",
     "close": "关闭",
     "noNotes": "—",
-    "noVolume": "无法比较卷备份。请选择镜像备份。"
+    "noVolume": "无法比较卷备份。请选择镜像备份。",
+    "back": "← 返回",
+    "selectBoth": "请先选择两个文件"
   },
   "validateAll": {
     "title": "验证所有备份",
@@ -640,7 +700,9 @@
     "message": "消息",
     "refresh": "刷新",
     "close": "关闭",
-    "revalidate": "重新验证全部"
+    "revalidate": "重新验证全部",
+    "moreItems": "...以及另外 {{count}} 项",
+    "volumeBackupsSub": "卷备份"
   },
   "restoreAsNewTag": {
     "title": "作为新标签恢复",
@@ -652,7 +714,8 @@
     "failed": "恢复失败：{{error}}",
     "noTags": "无法从备份中读取镜像标签",
     "tagCreated": "已将 {{count}} 个镜像标记为 {{tag}}",
-    "notVolume": "无法将卷备份恢复为新标签。请使用卷选项卡。"
+    "notVolume": "无法将卷备份恢复为新标签。请使用卷选项卡。",
+    "enterTag": "输入标签名称"
   },
   "importAnywhere": {
     "title": "导入备份",
@@ -703,7 +766,8 @@
     "confirm": "删除所有超过 {{days}} 天的非收藏备份？\n\n收藏项将始终保留。",
     "done": "已删除 {{deleted}} 个文件，释放 {{freed}} MB，保留 {{kept}} 个",
     "empty": "没有超过 {{days}} 天的备份",
-    "close": "关闭"
+    "close": "关闭",
+    "invalidDays": "天数必须大于 0"
   },
   "compression": {
     "algorithm": "算法",
@@ -757,6 +821,9 @@
     "clear": "清除过滤",
     "active": "{{count}} 个活动过滤器"
   },
+  "sizeAnomaly": {
+    "detected": "⚠ {{image}}：大小从 {{previous}} MB 变为 {{current}} MB（{{ratio}} 倍）"
+  },
   "schedules": {
     "title": "计划配置文件",
     "open": "计划配置文件",
@@ -784,7 +851,14 @@
     "delete": "删除",
     "runSuccess": "计划 '{{name}}'：已保存={{saved}}，已跳过={{skipped}}",
     "close": "关闭",
-    "refresh": "刷新"
+    "refresh": "刷新",
+    "enterName": "输入名称",
+    "disabledTag": "已禁用",
+    "allImages": "全部镜像",
+    "imageCount": "{{count}} 个镜像",
+    "cronPlaceholder": "0 0 2 * * * *",
+    "imagesLabel": "镜像（逗号分隔，留空 = 全部）",
+    "notesLabel": "备注（可选）"
   },
   "containerSnapshots": {
     "title": "容器快照",
@@ -799,7 +873,8 @@
     "close": "关闭",
     "refresh": "刷新",
     "restore": "恢复",
-    "showInFolder": "在文件夹中显示"
+    "showInFolder": "在文件夹中显示",
+    "sizeMeta": "{{count}} 个容器 · {{size}} MB"
   },
   "migration": {
     "title": "迁移包",
@@ -815,7 +890,12 @@
     "filesCopied": "已复制 {{count}} 个文件（{{size}} MB）",
     "manifest": "manifest",
     "settings": "设置",
-    "script": "脚本"
+    "script": "脚本",
+    "selectTarget": "选择目标目录",
+    "resultSummary": "已复制 {{files}} 个文件（{{size}} MB）",
+    "resultManifest": "manifest",
+    "resultSettings": "设置",
+    "resultScript": "脚本"
   },
   "pointInTime": {
     "title": "时间点恢复",
@@ -843,7 +923,10 @@
     "onlyIn2": "仅在 {{name}} 中",
     "selectBoth": "选择两个文件",
     "back": "返回",
-    "close": "关闭"
+    "close": "关闭",
+    "inBothHeading": "✓ 两者都有（{{count}}）",
+    "onlyIn1Heading": "✗ 仅在 {{name}} 中（{{count}}）",
+    "onlyIn2Heading": "➕ 仅在 {{name}} 中（{{count}}）"
   },
   "layerSearch": {
     "title": "按层搜索",
@@ -864,7 +947,8 @@
     "importing": "导入中...",
     "imported": "已导入 {{imported}} 个镜像（{{failed}} 个失败）",
     "cancel": "取消",
-    "enterUsername": "请输入用户名"
+    "enterUsername": "请输入用户名",
+    "importingLabel": "导入中..."
   },
   "exportScript": {
     "title": "导出为脚本",
@@ -881,7 +965,11 @@
     "restore": "恢复",
     "restored": "已提取 {{count}} 个文件",
     "cancel": "取消",
-    "enterPatterns": "至少输入一个模式"
+    "enterPatterns": "至少输入一个模式",
+    "open": "选择性恢复...",
+    "patternsPrompt": "输入要提取的文件模式（逗号分隔，例如 manifest.json, repositories）：",
+    "noPatterns": "未输入模式",
+    "done": "已将 {{count}} 个文件提取到 {{dir}}"
   },
   "gfsRotation": {
     "title": "GFS 轮换",
@@ -911,6 +999,7 @@
     "valid": "所有 {{count}} 个条目已验证",
     "broken": "链在 '{{name}}' 处断裂",
     "empty": "没有条目可验证",
-    "ok": "确定"
+    "ok": "确定",
+    "firstBroken": "第一个断裂条目：{{name}}"
   }
 }

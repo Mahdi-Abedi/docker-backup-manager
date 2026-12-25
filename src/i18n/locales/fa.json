@@ -41,6 +41,12 @@
     "label": "زبان",
     "switchTo": "تغییر زبان ← {{next}}"
   },
+  "relative": {
+    "justNow": "همین الان",
+    "minutesAgo": "{{count}} دقیقه پیش",
+    "hoursAgo": "{{count}} ساعت پیش",
+    "daysAgo": "{{count}} روز پیش"
+  },
   "menu": {
     "analysis": "تحلیل",
     "tools": "ابزارها"
@@ -128,7 +134,18 @@
     "hookFailed": "✗ Hook شکست خورد: {{error}}",
     "splitCreated": "به {{count}} قسمت تقسیم شد",
     "secondaryCopied": "به پوشه‌ی دوم کپی شد",
-    "imported": "{{count}} فایل وارد شد"
+    "imported": "{{count}} فایل وارد شد",
+    "dockerHubReposFound": "Docker Hub: {{count}} مخزن پیدا شد",
+    "filesDropped": "{{count}} فایل رها شد",
+    "smartSkippedCount": "{{count}} ایمیج رد شد (تغییر نکرده)",
+    "copied": "{{label}} کپی شد",
+    "noMatches": "مطابقتی یافت نشد",
+    "deletedFilesCount": "{{count}} فایل حذف شد",
+    "validatingFile": "در حال اعتبارسنجی {{name}}...",
+    "validFile": "✓ {{name}}: {{message}}",
+    "invalidFile": "✗ {{name}}: {{message}}",
+    "fileNotFound": "فایل پیدا نشد: {{name}}",
+    "pushFailed": "Push {{image}} شکست خورد: {{error}}"
   },
   "status": {
     "showing": "نمایش {{current}} از {{total}}",
@@ -142,12 +159,20 @@
     "favorites": "★ {{count}}"
   },
   "confirm": {
-    "deleteFile": "این فایل حذف شود؟\n\n{{name}}"
+    "deleteFile": "این فایل حذف شود؟\n\n{{name}}",
+    "deleteBackupTitle": "حذف فایل بک‌آپ",
+    "deleteBackupMessage": "این فایل حذف شود؟\n\n{{name}}",
+    "deleteBackupsTitle": "حذف فایل‌های بک‌آپ",
+    "deleteBackupsMessage": "{{count}} فایل حذف شوند؟"
   },
   "errors": {
     "dockerNotRunning": "داکر در حال اجرا نیست.\n\nDocker Desktop را باز کنید و تا کامل بالا بیاید (آیکون نهنگ از انیمیشن بیفتد) صبر کنید، سپس بروزرسانی را بزنید.",
     "dockerNotFound": "Docker CLI پیدا نشد.\n\nDocker را نصب کنید و مطمئن شوید 'docker' در PATH سیستم است.",
-    "permissionDenied": "دسترسی رد شد.\n\nDocker Desktop را با دسترسی Administrator اجرا کنید، یا عضویت کاربر در گروه docker را بررسی کنید."
+    "permissionDenied": "دسترسی رد شد.\n\nDocker Desktop را با دسترسی Administrator اجرا کنید، یا عضویت کاربر در گروه docker را بررسی کنید.",
+    "manifestSaveFailed": "ذخیره‌ی Manifest شکست خورد: {{error}}",
+    "postSaveHookFailed": "Post-save hook شکست خورد: {{error}}",
+    "noImagesSelected": "هیچ ایمیجی در پنجره انتخاب نشده",
+    "copyFailed": "کپی ناموفق بود"
   },
   "tray": {
     "show": "نمایش پنجره",
@@ -211,6 +236,8 @@
     "export": "خروجی تنظیمات",
     "import": "ورود تنظیمات",
     "saved": "تنظیمات ذخیره شد",
+    "exported": "تنظیمات خروجی گرفته شد",
+    "imported": "تنظیمات وارد شد",
     "sections": {
       "general": "عمومی",
       "automation": "خودکارسازی",
@@ -249,9 +276,6 @@
     "incrementalBackup": "بک‌آپ افزایشی (رجیستری لوکال)",
     "incrementalBackupDesc": "ایمیج‌ها به رجیستری لوکال ذخیره می‌شوند به‌جای فایل tar. Docker خودکار لایه‌ها را یکپارچه می‌کند — فقط لایه‌های جدید در ذخیره‌های تکراری منتقل می‌شوند. نیازمند اجرای رجیستری لوکال است."
   },
-  "sizeAnomaly": {
-    "detected": "⚠ {{image}}: حجم از {{previous}} MB به {{current}} MB تغییر کرد ({{ratio}} برابر)"
-  },
   "volumes": {
     "title": "والیوم‌ها",
     "backup": "بک‌آپ والیوم",
@@ -280,7 +304,14 @@
     "restoreInUse": "این والیوم توسط {{count}} کانتینر استفاده می‌شود",
     "restoreInUseDesc": "کانتینرهای زیر از این والیوم استفاده می‌کنند:\n{{containers}}\n\nآیا هنگام بازیابی متوقف شوند و بعد دوباره شروع شوند؟",
     "restoreWithStop": "توقف کانتینرها و بازیابی",
-    "restoreWithoutStop": "بازیابی بدون توقف"
+    "restoreWithoutStop": "بازیابی بدون توقف",
+    "backingUp": "در حال بک‌آپ والیوم {{name}}...",
+    "backedUp": "والیوم {{name}} بک‌آپ شد",
+    "alreadyBackedUp": "والیوم {{name}} قبلاً بک‌آپ شده",
+    "backupFailed": "والیوم {{name}} شکست خورد: {{error}}",
+    "restoring": "در حال بازیابی والیوم {{name}}...",
+    "restored": "والیوم {{name}} بازیابی شد",
+    "backupFailedSeeLog": "والیوم {{name}} شکست خورد — گزارش فعالیت را ببینید"
   },
   "registry": {
     "pull": "دریافت از رجیستری",
@@ -310,7 +341,12 @@
     "title": "مقایسه با سیستم دیگر",
     "selectManifest": "انتخاب فایل manifest",
     "missing": "ایمیج‌های موجود نبوده",
-    "none": "تفاوتی یافت نشد"
+    "none": "تفاوتی یافت نشد",
+    "back": "← بازگشت",
+    "moreItems": "... و {{count}} مورد دیگر",
+    "extraLocal": "اضافه‌ی لوکال",
+    "inBoth": "در هر دو",
+    "selectBoth": "اول هر دو فایل را انتخاب کنید"
   },
   "preview": {
     "saveTitle": "پیش‌نمایش: ذخیره",
@@ -321,11 +357,21 @@
     "proceed": "ادامه",
     "cancel": "لغو",
     "nothing": "کاری برای انجام نیست",
-    "summary": "{{action}} {{count}} ایمیج"
+    "summary": "{{action}} {{count}} ایمیج",
+    "toDo": "{{count}} برای انجام",
+    "toSkip": "{{count}} برای رد کردن"
   },
   "notifications": {
     "saveComplete": "ذخیره کامل شد",
-    "loadComplete": "بارگذاری کامل شد"
+    "loadComplete": "بارگذاری کامل شد",
+    "autoBackupFinished": "بک‌آپ خودکار تمام شد",
+    "filesLoaded": "{{count}} فایل بارگذاری شد",
+    "saveResult": "{{saved}} ایمیج ذخیره شد (رد: {{skipped}}، خطا: {{failed}})",
+    "allAlreadySaved": "همه‌ی {{count}} ایمیج قبلاً ذخیره شده‌اند",
+    "rotatedCount": "چرخش: {{count}} بک‌آپ قدیمی حذف شد",
+    "allAlreadyLoaded": "همه‌ی {{count}} فایل قبلاً بارگذاری شده‌اند",
+    "fileLoaded": "{{name}} بارگذاری شد",
+    "fileAlreadyLoaded": "{{name}} قبلاً بارگذاری شده"
   },
   "diskUsage": {
     "title": "مصرف دیسک",
@@ -354,7 +400,13 @@
     "addSelection": "افزودن به انتخاب",
     "saveThese": "ذخیره‌ی این ایمیج‌ها",
     "close": "بستن",
-    "loaded": "{{count}} ایمیج از فایل compose استخراج شد"
+    "loaded": "{{count}} ایمیج از فایل compose استخراج شد",
+    "noLocalMatch": "هیچ‌کدام از ایمیج‌های انتخاب‌شده لوکال نیستند",
+    "addedToSelection": "{{count}} به انتخاب اضافه شد",
+    "imageCount": "{{total}} ایمیج در فایل — {{available}} لوکال موجود",
+    "local": "✓ لوکال",
+    "notPulled": "✗ دریافت‌نشده",
+    "selectedTooltip": "{{valid}} از {{total}} ایمیج انتخاب‌شده موجود است"
   },
   "profiles": {
     "button": "پروفایل‌ها",
@@ -402,7 +454,11 @@
     "diskFree": "قابل آزادسازی",
     "refresh": "بروزرسانی",
     "close": "بستن",
-    "never": "هرگز"
+    "never": "هرگز",
+    "customContext": "⚠ سفارشی",
+    "localContext": "✓ لوکال",
+    "staleLabel": "کهنه > {{hours}} ساعت",
+    "systemDf": "docker system df"
   },
   "activity": {
     "title": "گزارش فعالیت",
@@ -413,7 +469,8 @@
   "cmdPalette": {
     "placeholder": "یک دستور تایپ کنید...",
     "noResults": "دستوری یافت نشد",
-    "hint": "↑↓ حرکت · Enter اجرا · Esc بستن"
+    "hint": "↑↓ حرکت · Enter اجرا · Esc بستن",
+    "title": "پالت دستورات"
   },
   "common": {
     "copyName": "کپی نام",
@@ -478,7 +535,7 @@
     "name": "نام",
     "images": "ایمیج‌ها",
     "size": "حجم (MB)",
-    "created": "تاریخ ساخت",
+    "createdAt": "تاریخ ساخت",
     "restore": "بازیابی",
     "restoreConfirm": "همه‌ی بک‌آپ‌های اسنپ‌شات «{{name}}» بازیابی شوند؟\n\nاین کار همه‌ی فایل‌های .tar داخل اسنپ‌شات را بارگذاری می‌کند.",
     "restored": "اسنپ‌شات «{{name}}» بازیابی شد",
@@ -563,7 +620,8 @@
     "snapshots": "اسنپ‌شات‌ها",
     "cleanup": "پاک‌سازی",
     "report": "گزارش",
-    "portable": "بک‌آپ پرتابل"
+    "portable": "بک‌آپ پرتابل",
+    "deleteSelected": "حذف ({{count}})"
   },
   "metadata": {
     "title": "جزئیات بک‌آپ",
@@ -601,7 +659,9 @@
     "notes2": "یادداشت‌ها (دومی)",
     "close": "بستن",
     "noNotes": "—",
-    "noVolume": "امکان مقایسه‌ی بک‌آپ‌های والیوم وجود ندارد. فقط بک‌آپ‌های ایمیج انتخاب کنید."
+    "noVolume": "امکان مقایسه‌ی بک‌آپ‌های والیوم وجود ندارد. فقط بک‌آپ‌های ایمیج انتخاب کنید.",
+    "back": "← بازگشت",
+    "selectBoth": "اول هر دو فایل را انتخاب کنید"
   },
   "validateAll": {
     "title": "اعتبارسنجی همه‌ی بک‌آپ‌ها",
@@ -640,7 +700,9 @@
     "message": "پیام",
     "refresh": "بروزرسانی",
     "close": "بستن",
-    "revalidate": "اعتبارسنجی مجدد همه"
+    "revalidate": "اعتبارسنجی مجدد همه",
+    "moreItems": "... و {{count}} مورد دیگر",
+    "volumeBackupsSub": "بک‌آپ‌های والیوم"
   },
   "restoreAsNewTag": {
     "title": "بازیابی با تگ جدید",
@@ -652,7 +714,8 @@
     "failed": "بازیابی شکست خورد: {{error}}",
     "noTags": "نمی‌توان تگ‌های ایمیج را از بک‌آپ خواند",
     "tagCreated": "{{count}} ایمیج با تگ {{tag}} علامت‌گذاری شد",
-    "notVolume": "امکان بازیابی بک‌آپ والیوم با تگ جدید وجود ندارد. از تب والیوم‌ها استفاده کنید."
+    "notVolume": "امکان بازیابی بک‌آپ والیوم با تگ جدید وجود ندارد. از تب والیوم‌ها استفاده کنید.",
+    "enterTag": "نام تگ را وارد کنید"
   },
   "importAnywhere": {
     "title": "ورود بک‌آپ‌ها",
@@ -703,7 +766,8 @@
     "confirm": "همه‌ی بک‌آپ‌های غیرعلاقه‌مندی قدیمی‌تر از {{days}} روز حذف شوند؟\n\nعلاقه‌مندی‌ها همیشه نگه داشته می‌شوند.",
     "done": "{{deleted}} فایل حذف شد، {{freed}} MB آزاد شد، {{kept}} نگه داشته شد",
     "empty": "بک‌آپی قدیمی‌تر از {{days}} روز وجود ندارد",
-    "close": "بستن"
+    "close": "بستن",
+    "invalidDays": "روزها باید بزرگ‌تر از ۰ باشند"
   },
   "compression": {
     "algorithm": "الگوریتم",
@@ -757,6 +821,9 @@
     "clear": "پاک کردن فیلتر",
     "active": "{{count}} فیلتر فعال"
   },
+  "sizeAnomaly": {
+    "detected": "⚠ {{image}}: حجم از {{previous}} MB به {{current}} MB تغییر کرد ({{ratio}} برابر)"
+  },
   "schedules": {
     "title": "پروفایل‌های زمان‌بندی",
     "open": "پروفایل‌های زمان‌بندی",
@@ -784,7 +851,14 @@
     "delete": "حذف",
     "runSuccess": "زمان‌بندی '{{name}}': ذخیره={{saved}}، رد={{skipped}}",
     "close": "بستن",
-    "refresh": "بروزرسانی"
+    "refresh": "بروزرسانی",
+    "enterName": "نام را وارد کنید",
+    "disabledTag": "غیرفعال",
+    "allImages": "همه‌ی ایمیج‌ها",
+    "imageCount": "{{count}} ایمیج",
+    "cronPlaceholder": "0 0 2 * * * *",
+    "imagesLabel": "ایمیج‌ها (با کاما، خالی = همه)",
+    "notesLabel": "یادداشت (اختیاری)"
   },
   "containerSnapshots": {
     "title": "اسنپ‌شات‌های کانتینر",
@@ -799,7 +873,8 @@
     "close": "بستن",
     "refresh": "بروزرسانی",
     "restore": "بازیابی",
-    "showInFolder": "نمایش در پوشه"
+    "showInFolder": "نمایش در پوشه",
+    "sizeMeta": "{{count}} کانتینر · {{size}} MB"
   },
   "migration": {
     "title": "بسته‌ی انتقال",
@@ -815,7 +890,12 @@
     "filesCopied": "{{count}} فایل کپی شد ({{size}} MB)",
     "manifest": "manifest",
     "settings": "تنظیمات",
-    "script": "اسکریپت"
+    "script": "اسکریپت",
+    "selectTarget": "پوشه‌ی مقصد را انتخاب کنید",
+    "resultSummary": "{{files}} فایل کپی شد ({{size}} MB)",
+    "resultManifest": "manifest",
+    "resultSettings": "تنظیمات",
+    "resultScript": "اسکریپت"
   },
   "pointInTime": {
     "title": "بازیابی نقطه‌ای",
@@ -843,7 +923,10 @@
     "onlyIn2": "فقط در {{name}}",
     "selectBoth": "هر دو فایل را انتخاب کنید",
     "back": "بازگشت",
-    "close": "بستن"
+    "close": "بستن",
+    "inBothHeading": "✓ در هر دو ({{count}})",
+    "onlyIn1Heading": "✗ فقط در {{name}} ({{count}})",
+    "onlyIn2Heading": "➕ فقط در {{name}} ({{count}})"
   },
   "layerSearch": {
     "title": "جستجو بر اساس لایه",
@@ -864,7 +947,8 @@
     "importing": "در حال ورود...",
     "imported": "{{imported}} ایمیج وارد شد ({{failed}} خطا)",
     "cancel": "لغو",
-    "enterUsername": "نام کاربری را وارد کنید"
+    "enterUsername": "نام کاربری را وارد کنید",
+    "importingLabel": "در حال ورود..."
   },
   "exportScript": {
     "title": "خروجی به‌صورت اسکریپت",
@@ -881,7 +965,11 @@
     "restore": "بازیابی",
     "restored": "{{count}} فایل استخراج شد",
     "cancel": "لغو",
-    "enterPatterns": "حداقل یک الگو وارد کنید"
+    "enterPatterns": "حداقل یک الگو وارد کنید",
+    "open": "بازیابی انتخابی...",
+    "patternsPrompt": "الگوهای فایل را برای استخراج وارد کنید (با کاما جدا، مثلاً manifest.json, repositories):",
+    "noPatterns": "الگویی وارد نشد",
+    "done": "{{count}} فایل به {{dir}} استخراج شد"
   },
   "gfsRotation": {
     "title": "چرخش GFS",
@@ -911,6 +999,7 @@
     "valid": "همه‌ی {{count}} ورودی تأیید شد",
     "broken": "زنجیره در '{{name}}' شکسته است",
     "empty": "ورودی برای بررسی وجود ندارد",
-    "ok": "تأیید"
+    "ok": "تأیید",
+    "firstBroken": "اولین ورودی شکسته: {{name}}"
   }
 }
