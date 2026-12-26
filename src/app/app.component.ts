@@ -122,6 +122,9 @@ import {FilterService} from './core/filter.service';
 import {ModalService} from './core/modal.service';
 import {UiService} from './core/ui.service';
 import {open} from '@tauri-apps/plugin-dialog';
+import {RestoreAsNewTagComponent} from './features/backups/restore-as-new-tag.component';
+import {SelectiveRestoreComponent} from './features/backups/selective-restore.component';
+import {ExportScriptComponent} from './features/backups/export-script.component';
 
 interface BatteryInfo {
     has_battery: boolean;
@@ -169,6 +172,7 @@ interface SettingsShape {
         SchedulesComponent, ContainerSnapshotsComponent, MigrationComponent,
         PointInTimeComponent, LayerDiffComponent, LayerSearchComponent,
         DockerHubImportComponent, GfsRotationComponent, IntegrityComponent, DiskForecastComponent,
+        RestoreAsNewTagComponent, SelectiveRestoreComponent, ExportScriptComponent,
     ],
     templateUrl: './app.component.html',
     styleUrl: './app.component.css',
@@ -529,7 +533,6 @@ export class AppComponent implements OnInit, OnDestroy {
     private unlistenDrag?: () => void;
     private offCountsRefresh?: () => void;
     private offSettingsRefresh?: () => void;
-
     async ngOnInit() {
         if (localStorage.getItem('dbm-theme') === 'dark') this.darkMode.set(true);
         if (localStorage.getItem('dbm-sidebar-collapsed') === 'true') this.sidebarCollapsed.set(true);
@@ -571,6 +574,7 @@ export class AppComponent implements OnInit, OnDestroy {
         // Refresh counts
         this.offCountsRefresh = this.actions.on('refreshCounts', () => this.refreshCounts());
         this.offSettingsRefresh = this.actions.on('refreshSettings', () => this.loadSettingsCache());
+        document.addEventListener('mousedown', this.globalMouseDown, true);
 
         // Periodic tasks
         this.intervals.push(setInterval(() => this.refreshCounts(), 60000));
@@ -585,6 +589,27 @@ export class AppComponent implements OnInit, OnDestroy {
         this.unlistenDrag?.();
         this.offCountsRefresh?.();
         this.offSettingsRefresh?.();
+        document.removeEventListener('mousedown', this.globalMouseDown, true);
+    }
+
+    async pullImage() {
+        const name = window.prompt(this.lang.t('registry.prompt'));
+        if (!name || !name.trim()) return;
+        const image = name.trim();
+        this.logs.add('info', `Pulling ${image}...`);
+        this.toastService.info(`Pulling ${image}...`);
+        try {
+            await invoke('pull_from_registry', {image});
+            this.logs.add('success', `Pulled ${image}`);
+            this.toastService.success(`Pulled ${image}`);
+            this.actions.emit('refresh');
+            this.actions.emit('refreshImages');
+            this.refreshCounts();
+        } catch (e) {
+            const msg = String(e).split('\n')[0];
+            this.logs.add('error', msg);
+            this.toastService.error(msg);
+        }
     }
 
     async refreshCounts() {
@@ -666,25 +691,84 @@ export class AppComponent implements OnInit, OnDestroy {
         }
     }
 
-    async pullImage() {
-        const name = window.prompt(this.lang.t('registry.prompt'));
-        if (!name || !name.trim()) return;
-        this.progress.start('pull', 1);
-        this.logs.add('info', `Pulling ${name}...`);
-        try {
-            await invoke('pull_from_registry', {image: name.trim()});
-            this.logs.add('success', `Pulled ${name.trim()}`);
-            this.toastService.success(`Pulled ${name.trim()}`);
-            this.actions.emit('refresh');
-            this.actions.emit('refreshImages');
-            this.refreshCounts();
-        } catch (e) {
-            const msg = String(e).split('\n')[0];
-            this.logs.add('error', msg);
-            this.toastService.error(msg);
-        } finally {
-            this.progress.finish();
+    @HostListener('document:contextmenu', ['$event'])
+    onDocumentContextMenu(e: MouseEvent) {
+        // Close any open menus first
+        this.ctxMenu.close();
+        this.showLangMenu.set(false);
+        this.showMainMenu.set(false);
+        this.showActionsMenu.set(false);
+
+        const target = e.target as HTMLElement;
+        const isInput = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
+
+        // Always block the browser context menu
+        e.preventDefault();
+
+        if (!isInput) return;
+
+        const input = target as HTMLInputElement | HTMLTextAreaElement;
+        const hasSelection = (input.selectionStart ?? 0) !== (input.selectionEnd ?? 0);
+        const isReadonly = input.readOnly || input.disabled;
+
+        const items: ContextMenuItem[] = [];
+
+        // Cut — only when editable and there is a selection
+        if (!isReadonly && hasSelection) {
+            items.push({
+                label: '✂ Cut',
+                onClick: () => {
+                    input.focus();
+                    document.execCommand('cut');
+                },
+            });
         }
+
+        // Copy — always available (copies selection or whole value)
+        items.push({
+            label: '📋 Copy',
+            onClick: () => {
+                input.focus();
+                if (hasSelection) {
+                    document.execCommand('copy');
+                } else {
+                    navigator.clipboard.writeText(input.value).catch(() => {
+                    });
+                }
+            },
+        });
+
+        // Paste — only when editable
+        if (!isReadonly) {
+            items.push({
+                label: '📋 Paste',
+                onClick: async () => {
+                    input.focus();
+                    try {
+                        const text = await navigator.clipboard.readText();
+                        const start = input.selectionStart ?? input.value.length;
+                        const end = input.selectionEnd ?? input.value.length;
+                        input.value = input.value.slice(0, start) + text + input.value.slice(end);
+                        const newCursor = start + text.length;
+                        input.selectionStart = input.selectionEnd = newCursor;
+                        input.dispatchEvent(new Event('input', {bubbles: true}));
+                    } catch {
+                        // Clipboard permission denied or empty
+                    }
+                },
+            });
+        }
+
+        // Select All — always available
+        items.push({
+            label: '▢ Select All',
+            onClick: () => {
+                input.focus();
+                input.select();
+            },
+        });
+
+        this.ctxMenu.show(e.clientX, e.clientY, items);
     }
 
     async compareSystem() {
@@ -793,6 +877,7 @@ export class AppComponent implements OnInit, OnDestroy {
         if (mod && e.code === 'KeyS') {
             e.preventDefault();
             if (this.activeTab() === 'images') this.actions.emit('saveAll');
+            else if (this.activeTab() === 'settings') this.actions.emit('saveSettings');
             return;
         }
         if (mod && e.code === 'KeyR') {
@@ -800,9 +885,31 @@ export class AppComponent implements OnInit, OnDestroy {
             this.actions.emit('refresh');
             return;
         }
+
+        if (mod && e.code === 'KeyF') {
+            e.preventDefault();
+            this.actions.emit('focusSearch');
+            return;
+        }
+
+        if (mod && e.code === 'KeyE') {
+            e.preventDefault();
+            if (this.activeTab() === 'settings') {
+                this.actions.emit('exportSettings');
+            }
+            return;
+        }
         if (e.key === 'Delete' && this.activeTab() === 'backups' && this.selection.backups() > 0) {
             e.preventDefault();
             this.actions.emit('deleteSelected');
+        }
+    }
+
+    async openBackupFolder() {
+        try {
+            await invoke('open_backup_folder');
+        } catch (e) {
+            this.toastService.error(String(e).split('\n')[0]);
         }
     }
 
@@ -893,6 +1000,20 @@ export class AppComponent implements OnInit, OnDestroy {
     runCtxItem(item: ContextMenuItem) {
         this.ctxMenu.close();
         item.onClick();
+    }
+
+    private globalMouseDown = (e: MouseEvent) => {
+        if (!this.ctxMenu.state()) return;
+        const target = e.target;
+        if (!(target instanceof Element)) return;
+        if (target.closest('.context-menu')) return;
+        this.ctxMenu.close();
+    };
+
+    private applyTheme() {
+        const theme = this.darkMode() ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', theme);
+        localStorage.setItem('dbm-theme', theme);
     }
 
     private async setupEventListeners() {
@@ -1012,11 +1133,40 @@ export class AppComponent implements OnInit, OnDestroy {
         this.unlisteners.push(await listen('open-settings', () => {
             this.setTab('settings');
         }));
-    }
 
-    private applyTheme() {
-        const theme = this.darkMode() ? 'dark' : 'light';
-        document.documentElement.setAttribute('data-theme', theme);
-        localStorage.setItem('dbm-theme', theme);
+        // Auto-validate events
+        this.unlisteners.push(await listen('auto-validate-started', () => {
+            this.logs.add('info', this.lang.t('log.autoValidateStarted'));
+        }));
+
+        this.unlisteners.push(await listen('auto-validate-finished', () => {
+            this.logs.add('success', this.lang.t('log.autoValidateFinished'));
+        }));
+
+        this.unlisteners.push(await listen('auto-validate-error', (evt: any) => {
+            this.logs.add('error', this.lang.t('log.autoValidateError', {error: String(evt.payload).slice(0, 100)}));
+        }));
+
+// Schedule triggered
+        this.unlisteners.push(await listen('schedule-triggered', (evt: any) => {
+            this.logs.add('info', this.lang.t('log.scheduleTriggered', {name: evt.payload}));
+            this.toastService.info(this.lang.t('log.scheduleTriggered', {name: evt.payload}));
+        }));
+
+// Resume cleaned
+        this.unlisteners.push(await listen('resume-cleaned', (evt: any) => {
+            this.logs.add('info', this.lang.t('log.resumeCleaned', {count: evt.payload}));
+        }));
+
+// Auto-backup started
+        this.unlisteners.push(await listen('auto-backup-started', () => {
+            this.logs.add('info', this.lang.t('log.autoBackupStarted'));
+        }));
+
+// Files deleted
+        this.unlisteners.push(await listen('files-deleted', (evt: any) => {
+            this.actions.emit('refresh');
+            this.refreshCounts();
+        }));
     }
 }

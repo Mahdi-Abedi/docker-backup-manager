@@ -1,4 +1,4 @@
-import {Injectable, signal} from '@angular/core';
+import {computed, Injectable, signal} from '@angular/core';
 
 export interface BackupFilters {
     encrypted: boolean | null;
@@ -24,21 +24,8 @@ export const DEFAULT_FILTERS: BackupFilters = {
 export class FilterService {
     show = signal(false);
     filters = signal<BackupFilters>({...DEFAULT_FILTERS});
-    activeCount = signal(0);
 
-    open() {
-        this.show.set(true);
-    }
-
-    close() {
-        this.show.set(false);
-    }
-
-    clear() {
-        this.filters.set({...DEFAULT_FILTERS});
-    }
-
-    updateCount() {
+    activeCount = computed(() => {
         const f = this.filters();
         let c = 0;
         if (f.encrypted !== null) c++;
@@ -52,6 +39,18 @@ export class FilterService {
         if (f.unvalidated) c++;
         if (f.corrupted) c++;
         if (f.kind !== 'all') c++;
-        this.activeCount.set(c);
+        return c;
+    });
+
+    open() {
+        this.show.set(true);
+    }
+
+    close() {
+        this.show.set(false);
+    }
+
+    clear() {
+        this.filters.set({...DEFAULT_FILTERS});
     }
 }

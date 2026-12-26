@@ -1,4 +1,4 @@
-import {Component, OnInit, OnDestroy, signal, computed, inject} from '@angular/core';
+import {Component, computed, inject, OnDestroy, OnInit, signal} from '@angular/core';
 import {invoke} from '@tauri-apps/api/core';
 import {LucidePencil} from '@lucide/angular';
 import {ToastService} from '../../core/toast.service';
@@ -13,7 +13,8 @@ import {ProgressService} from '../../core/progress.service';
 import {SelectionService} from '../../core/selection.service';
 import {FilterService} from '../../core/filter.service';
 import {PreviewService} from '../../core/preview.service';
-import {open} from '@tauri-apps/plugin-dialog';
+import {ModalService} from '../../core/modal.service';
+import {EmptyStateComponent} from '../../shared/empty-state.component';
 
 export interface BackupFile {
     name: string;
@@ -42,13 +43,15 @@ interface ValidationResult {
 @Component({
     selector: 'app-backups',
     standalone: true,
-    imports: [LucidePencil],
+    imports: [LucidePencil, EmptyStateComponent],
     templateUrl: './backups.component.html',
     styleUrl: './backups.component.css',
 })
 export class BackupsComponent implements OnInit, OnDestroy {
     lang = inject(LangService);
     search = inject(SearchService);
+    private modal = inject(ModalService);
+
     files = signal<BackupFile[]>([]);
     loading = signal(false);
     validating = signal<Set<string>>(new Set());
@@ -122,19 +125,14 @@ export class BackupsComponent implements OnInit, OnDestroy {
         this.offs.push(this.actions.on('forceLoadAll', () => this.loadAll(true)));
         this.offs.push(this.actions.on('loadSelected', () => this.loadSelected()));
         this.offs.push(this.actions.on('deleteSelected', () => this.deleteSelected()));
-        this.offs.push(this.actions.on('openFolder', () => this.openFolder()));
+        this.offs.push(this.actions.on('focusSearch', () => {
+            const el = document.querySelector<HTMLInputElement>('.search-input');
+            el?.focus();
+        }));
     }
 
     ngOnDestroy() {
         this.offs.forEach(off => off());
-    }
-
-    async openFolder() {
-        try {
-            await invoke('open_backup_folder');
-        } catch (e) {
-            this.toast.error(String(e).split('\n')[0]);
-        }
     }
 
     async load() {
@@ -334,16 +332,59 @@ export class BackupsComponent implements OnInit, OnDestroy {
     onRightClick(event: MouseEvent, b: BackupFile) {
         event.preventDefault();
         event.stopPropagation();
-        this.ctxMenu.show(event.clientX, event.clientY, [
-            {label: '📥 ' + this.lang.t('common.load'), onClick: () => this.loadSingle(b)},
-            {label: '✓ ' + this.lang.t('common.validate'), onClick: () => this.validateBackup(b)},
-            {label: '📝 ' + this.lang.t('metadata.edit'), onClick: () => this.openMetadata(b)},
-            {
-                label: '★ ' + (b.favorite ? this.lang.t('common.unfavorite') : this.lang.t('common.favorite')),
-                onClick: () => this.toggleFavorite(b)
-            },
-            {label: '🗑 ' + this.lang.t('common.delete'), onClick: () => this.deleteOne(b), danger: true},
-        ]);
+        const isVolume = b.kind === 'volume';
+        const isRegistry = b.backend === 'registry';
+
+        const items: { label: string; onClick: () => void | Promise<void>; danger?: boolean }[] = [];
+
+        items.push({
+            label: '📥 ' + this.lang.t('common.load'),
+            onClick: () => this.loadSingle(b),
+        });
+
+        if (!isVolume) {
+            items.push({
+                label: '🏷 ' + this.lang.t('restoreAsNewTag.open'),
+                onClick: () => this.modal.openRestoreAsNewTag(b),
+            });
+        }
+
+        if (!isVolume && !isRegistry) {
+            items.push({
+                label: '📦 ' + this.lang.t('selectiveRestore.open'),
+                onClick: () => this.modal.openSelectiveRestore(b),
+            });
+        }
+
+        if (!isRegistry) {
+            items.push({
+                label: '📜 ' + this.lang.t('exportScript.title'),
+                onClick: () => this.modal.openExportScript(b),
+            });
+        }
+
+        items.push({
+            label: '✓ ' + this.lang.t('common.validate'),
+            onClick: () => this.validateBackup(b),
+        });
+
+        items.push({
+            label: '📝 ' + this.lang.t('metadata.edit'),
+            onClick: () => this.openMetadata(b),
+        });
+
+        items.push({
+            label: '★ ' + (b.favorite ? this.lang.t('common.unfavorite') : this.lang.t('common.favorite')),
+            onClick: () => this.toggleFavorite(b),
+        });
+
+        items.push({
+            label: '🗑 ' + this.lang.t('common.delete'),
+            onClick: () => this.deleteOne(b),
+            danger: true,
+        });
+
+        this.ctxMenu.show(event.clientX, event.clientY, items);
     }
 
     private async checkAndLoad(force: boolean, filesList: string[] | null) {

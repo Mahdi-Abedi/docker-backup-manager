@@ -1,9 +1,16 @@
-import {Component, OnInit, HostListener, signal, inject} from '@angular/core';
+import {Component, HostListener, inject, OnInit, signal} from '@angular/core';
 import {invoke} from '@tauri-apps/api/core';
-import {LucideLayoutDashboard, LucideRefreshCw} from '@lucide/angular';
+import {
+    LucideBattery,
+    LucideBatteryCharging,
+    LucideBatteryLow,
+    LucideLayoutDashboard,
+    LucideRefreshCw
+} from '@lucide/angular';
 import {LangService} from '../../core/lang.service';
 import {ToastService} from '../../core/toast.service';
 import {ModalService} from '../../core/modal.service';
+import {ActionsService} from '../../core/actions.service';
 
 interface DiskUsageRow {
     kind: string;
@@ -16,66 +23,91 @@ interface DiskUsageRow {
 @Component({
     selector: 'app-dashboard',
     standalone: true,
-    imports: [LucideLayoutDashboard, LucideRefreshCw],
+    imports: [LucideLayoutDashboard, LucideRefreshCw, LucideBattery, LucideBatteryCharging, LucideBatteryLow],
     template: `
-    <div class="modal-overlay" (click)="close()">
-      <div class="modal modal-dashboard" (click)="$event.stopPropagation()">
-        <h2>
-          <svg lucideLayoutDashboard [size]="18" style="display: inline; margin-inline-end: 6px"></svg>
-          {{ lang.t('dashboard.title') }}
-        </h2>
+        <div class="modal-overlay" (click)="close()">
+            <div class="modal modal-dashboard" (click)="$event.stopPropagation()">
+                <h2>
+                    <svg lucideLayoutDashboard [size]="18" style="display: inline; margin-inline-end: 6px"></svg>
+                    {{ lang.t('dashboard.title') }}
+                </h2>
 
-        <div class="dash-grid">
-          <div class="dash-card">
-            <div class="dash-label">🐳 {{ lang.t('dashboard.imagesCount') }}</div>
-            <div class="dash-value">{{ imageCount() }}</div>
-            <div class="dash-sub">{{ lang.t('dashboard.imagesSize') }}: {{ totalImageMB().toFixed(1) }} MB</div>
-          </div>
-          <div class="dash-card">
-            <div class="dash-label">📁 {{ lang.t('dashboard.backupsCount') }}</div>
-            <div class="dash-value">{{ backupCount() }}</div>
-            <div class="dash-sub">{{ lang.t('dashboard.backupsSize') }}: {{ totalBackupMB().toFixed(1) }} MB</div>
-          </div>
-          <div class="dash-card">
-            <div class="dash-label">🕒 {{ lang.t('dashboard.lastBackup') }}</div>
-            <div class="dash-value">{{ lastBackupStr() }}</div>
-            <div class="dash-sub">{{ lang.t('dashboard.staleLabel', { hours: staleHours() }) }}</div>
-          </div>
-          <div class="dash-card">
-            <div class="dash-label">⏰ {{ lang.t('dashboard.autoBackup') }}</div>
-            <div class="dash-value">{{ autoBackupEnabled() ? lang.t('dashboard.enabled') : lang.t('dashboard.disabled') }}</div>
-            <div class="dash-sub">
-              @if (autoBackupEnabled()) {
-                {{ lang.t('dashboard.intervalMin', { n: autoBackupInterval() }) }}
-              } @else {
-                —
-              }
+                <div class="dash-grid">
+                    <div class="dash-card">
+                        <div class="dash-label">🐳 {{ lang.t('dashboard.imagesCount') }}</div>
+                        <div class="dash-value">{{ imageCount() }}</div>
+                        <div class="dash-sub">{{ lang.t('dashboard.imagesSize') }}: {{ totalImageMB().toFixed(1) }}MB
+                        </div>
+                    </div>
+                    <div class="dash-card">
+                        <div class="dash-label">📁 {{ lang.t('dashboard.backupsCount') }}</div>
+                        <div class="dash-value">{{ backupCount() }}</div>
+                        <div class="dash-sub">{{ lang.t('dashboard.backupsSize') }}: {{ totalBackupMB().toFixed(1) }}
+                            MB
+                        </div>
+                    </div>
+                    <div class="dash-card">
+                        <div class="dash-label">🕒 {{ lang.t('dashboard.lastBackup') }}</div>
+                        <div class="dash-value">{{ lastBackupStr() }}</div>
+                        <div class="dash-sub">{{ lang.t('dashboard.staleLabel', {hours: staleHours()}) }}</div>
+                    </div>
+                    <div class="dash-card">
+                        <div class="dash-label">⏰ {{ lang.t('dashboard.autoBackup') }}</div>
+                        <div class="dash-value">{{ autoBackupEnabled() ? lang.t('dashboard.enabled') : lang.t('dashboard.disabled') }}</div>
+                        <div class="dash-sub">
+                            @if (autoBackupEnabled()) {
+                                {{ lang.t('dashboard.intervalMin', {n: autoBackupInterval()}) }}
+                            } @else {
+                                —
+                            }
+                        </div>
+                    </div>
+                    <div class="dash-card">
+                        <div class="dash-label">🔌 {{ lang.t('dashboard.context') }}</div>
+                        <div class="dash-value ltr-cell" style="font-size: 16px">{{ dockerContext() || '—' }}</div>
+                        <div class="dash-sub">{{ lang.t('dashboard.localContext') }}</div>
+                    </div>
+                    <div class="dash-card">
+                        <div class="dash-label">💾 {{ lang.t('dashboard.diskFree') }}</div>
+                        <div class="dash-value">{{ fmtMB(reclaimableMB()) }}</div>
+                        <div class="dash-sub">{{ lang.t('dashboard.systemDf') }}</div>
+                    </div>
+                    @if (battery()?.has_battery) {
+                        <div class="dash-card">
+                            <div class="dash-label">
+                                @if (battery()!.charging) {
+                                    <svg lucideBatteryCharging [size]="14" style="display: inline"></svg>
+                                } @else if (battery()!.percent < 20) {
+                                    <svg lucideBatteryLow [size]="14" style="display: inline"></svg>
+                                } @else {
+                                    <svg lucideBattery [size]="14" style="display: inline"></svg>
+                                }
+                                {{ lang.t('dashboard.battery') }}
+                            </div>
+                            <div class="dash-value">{{ battery()!.percent }}%</div>
+                            <div class="dash-sub">
+                                @if (battery()!.charging) {
+                                    {{ lang.t('dashboard.charging') }}
+                                } @else {
+                                    {{ lang.t('dashboard.onBattery') }}
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                <div class="modal-actions">
+                    <button class="icon-btn" (click)="load()" [title]="lang.t('dashboard.refresh')">
+                        <svg lucideRefreshCw [size]="16"></svg>
+                    </button>
+                    <button (click)="exportManifest()">📤 {{ lang.t('manifest.export') }}</button>
+                    <button (click)="importManifest()">📥 {{ lang.t('manifest.import') }}</button>
+                    <span style="flex: 1"></span>
+                    <button (click)="close()">{{ lang.t('dashboard.close') }}</button>
+                </div>
             </div>
-          </div>
-          <div class="dash-card">
-            <div class="dash-label">🔌 {{ lang.t('dashboard.context') }}</div>
-            <div class="dash-value ltr-cell" style="font-size: 16px">{{ dockerContext() || '—' }}</div>
-            <div class="dash-sub">{{ lang.t('dashboard.localContext') }}</div>
-          </div>
-          <div class="dash-card">
-            <div class="dash-label">💾 {{ lang.t('dashboard.diskFree') }}</div>
-            <div class="dash-value">{{ fmtMB(reclaimableMB()) }}</div>
-            <div class="dash-sub">{{ lang.t('dashboard.systemDf') }}</div>
-          </div>
         </div>
-
-          <div class="modal-actions">
-              <button class="icon-btn" (click)="load()" [title]="lang.t('dashboard.refresh')">
-                  <svg lucideRefreshCw [size]="16"></svg>
-              </button>
-              <button (click)="exportManifest()">📤 {{ lang.t('manifest.export') }}</button>
-              <button (click)="importManifest()">📥 {{ lang.t('manifest.import') }}</button>
-              <span style="flex: 1"></span>
-              <button (click)="close()">{{ lang.t('dashboard.close') }}</button>
-          </div>
-      </div>
-    </div>
-  `,
+    `,
 })
 export class DashboardComponent implements OnInit {
     lang = inject(LangService);
@@ -89,12 +121,19 @@ export class DashboardComponent implements OnInit {
     autoBackupInterval = signal(60);
     dockerContext = signal('');
     reclaimableMB = signal(0);
+    battery = signal<{ has_battery: boolean; percent: number; charging: boolean } | null>(null);
     private toast = inject(ToastService);
     private modalSvc = inject(ModalService);
+    private actions = inject(ActionsService);
     private closeHandler?: () => void;
 
     async ngOnInit() {
         await this.load();
+
+        try {
+            this.battery.set(await invoke('get_battery_info'));
+        } catch {
+        }
     }
 
     @HostListener('document:keydown.escape')
@@ -201,6 +240,7 @@ export class DashboardComponent implements OnInit {
                 const count = await invoke<number>('import_backup_manifest', {path});
                 this.toast.success(this.lang.t('manifest.imported', {count}));
                 await this.load();
+                this.actions.emit('refresh');
             } catch (e) {
                 this.toast.error(String(e).split('\n')[0]);
             }

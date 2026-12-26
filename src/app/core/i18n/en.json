@@ -27,6 +27,7 @@
     "saveWithMeta": "Save with Details..."
   },
   "search": {
+    "settings": "Search settings...",
     "images": "Search images...",
     "backups": "Search files...",
     "clear": "Clear",

@@ -1,8 +1,11 @@
-import {Component, OnInit, OnDestroy, signal, inject} from '@angular/core';
+import {Component, inject, OnDestroy, OnInit, signal} from '@angular/core';
 import {invoke} from '@tauri-apps/api/core';
 import {ToastService} from '../../core/toast.service';
 import {LangService} from '../../core/lang.service';
 import {ActionsService} from '../../core/actions.service';
+import {ContextMenuService} from '../../core/context-menu.service';
+import {ConfirmService} from '../../core/confirm.service';
+import {EmptyStateComponent} from '../../shared/empty-state.component';
 
 export interface VolumeInfo {
     name: string;
@@ -27,11 +30,14 @@ interface SaveResult {
 @Component({
     selector: 'app-volumes',
     standalone: true,
+    imports: [EmptyStateComponent],
     templateUrl: './volumes.component.html',
     styleUrl: './volumes.component.css',
 })
 export class VolumesComponent implements OnInit, OnDestroy {
     lang = inject(LangService);
+    private ctxMenu = inject(ContextMenuService);
+    private confirm = inject(ConfirmService);
     volumes = signal<VolumeInfo[]>([]);
     backups = signal<BackupFile[]>([]);
     loading = signal(false);
@@ -147,5 +153,70 @@ export class VolumesComponent implements OnInit, OnDestroy {
 
     formatDate(ts: number): string {
         return new Date(ts * 1000).toLocaleDateString();
+    }
+
+    async copyToClipboard(text: string, label: string) {
+        try {
+            await navigator.clipboard.writeText(text);
+            this.toast.success(this.lang.t('log.copied', {label}));
+        } catch {
+            this.toast.error(this.lang.t('errors.copyFailed'));
+        }
+    }
+
+    async openFileLocation(path: string) {
+        try {
+            await invoke('open_file_location', {path});
+        } catch (e) {
+            this.toast.error(String(e).split('\n')[0]);
+        }
+    }
+
+    onRightClick(event: MouseEvent, v: VolumeInfo) {
+        event.preventDefault();
+        event.stopPropagation();
+        const bk = this.findBackupFor(v.name);
+        const items: { label: string; onClick: () => void | Promise<void>; danger?: boolean }[] = [];
+
+        items.push({
+            label: '📋 ' + this.lang.t('common.copyName'),
+            onClick: () => this.copyToClipboard(v.name, 'Name'),
+        });
+
+        if (v.mountpoint) {
+            items.push({
+                label: '📋 ' + this.lang.t('volumes.copyMountpoint'),
+                onClick: () => this.copyToClipboard(v.mountpoint, 'Mountpoint'),
+            });
+        }
+
+        items.push({
+            label: '💾 ' + this.lang.t('volumes.backupCompressed'),
+            onClick: () => this.backupVol(v.name, true),
+        });
+
+        items.push({
+            label: '💾 ' + this.lang.t('volumes.backupUncompressed'),
+            onClick: () => this.backupVol(v.name, false),
+        });
+
+        if (bk) {
+            items.push({
+                label: '📥 ' + this.lang.t('volumes.restore'),
+                onClick: () => this.restoreVol(v.name, bk.path),
+            });
+            items.push({
+                label: '📂 ' + this.lang.t('common.showBackupInFolder'),
+                onClick: () => this.openFileLocation(bk.path),
+            });
+        }
+
+        items.push({
+            label: '🗑 ' + this.lang.t('volumes.delete'),
+            onClick: () => this.deleteVol(v.name),
+            danger: true,
+        });
+
+        this.ctxMenu.show(event.clientX, event.clientY, items);
     }
 }

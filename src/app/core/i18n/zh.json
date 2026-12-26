@@ -27,6 +27,7 @@
     "saveWithMeta": "保存并添加详情..."
   },
   "search": {
+    "settings": "搜索设置...",
     "images": "搜索镜像...",
     "backups": "搜索文件...",
     "clear": "清除",

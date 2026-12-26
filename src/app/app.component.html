@@ -191,11 +191,15 @@
         <header class="app-header" style="justify-content: space-between">
             <div style="display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--fg-muted); max-width: 45%; margin-inline-start: 0">
                 @if (settingsCache()?.backup_dir) {
-                    <svg lucideFolderOpen [size]="12"></svg>
-                    <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap"
-                          [title]="settingsCache()!.backup_dir">
-        {{ settingsCache()!.backup_dir }}
-      </span>
+                    <button class="icon-btn"
+                            style="height: 24px; padding: 0 8px; font-size: 11px; gap: 4px; max-width: 100%;"
+                            (click)="openBackupFolder()"
+                            [title]="settingsCache()!.backup_dir">
+                        <svg lucideFolderOpen [size]="12"></svg>
+                        <span dir="ltr" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">
+  {{ settingsCache()!.backup_dir }}
+</span>
+                    </button>
                 }
             </div>
             <div class="header-actions">
@@ -393,10 +397,6 @@
                         <svg lucideTrash2 [size]="14"></svg>
                         <span>{{ lang.t('actions.deleteSelected', {count: selection.backups()}) }}</span>
                     </button>
-                    <button class="btn btn-secondary" (click)="actions.emit('openFolder')">
-                        <svg lucideFolderOpen [size]="14"></svg>
-                        <span>{{ lang.t('toolbar.openFolder') }}</span>
-                    </button>
                     <button class="btn btn-secondary"
                             [class.btn-active]="filter.activeCount() > 0"
                             (click)="filter.open()">
@@ -498,11 +498,23 @@
                     }
                 </button>
                 @if (logs.drawerOpen()) {
+                    <div class="activity-search">
+                        <svg lucideSearch [size]="12" class="activity-search-icon"></svg>
+                        <input type="text" class="activity-search-input"
+                               [value]="logs.searchQuery()"
+                               (input)="logs.searchQuery.set($any($event.target).value)"
+                               [placeholder]="lang.t('log.filterPlaceholder')"/>
+                        @if (logs.searchQuery()) {
+                            <button class="activity-search-clear" (click)="logs.searchQuery.set('')">✕</button>
+                        }
+                    </div>
                     <div class="activity-body">
                         @if (logs.logs().length === 0) {
                             <div class="log-empty">{{ lang.t('empty.noActivity') }}</div>
+                        } @else if (logs.filtered().length === 0) {
+                            <div class="log-empty">No matches</div>
                         } @else {
-                            @for (l of logs.logs(); track $index) {
+                            @for (l of logs.filtered(); track $index) {
                                 <div class="log-entry log-{{ l.kind }}">
                                     <span class="log-time">[{{ l.time }}]</span> {{ l.text }}
                                 </div>
@@ -657,7 +669,8 @@
         <!-- Context Menu -->
         @if (ctxMenu.state(); as cm) {
             <div class="context-menu" [style.left.px]="cm.x" [style.top.px]="cm.y"
-                 (click)="$event.stopPropagation()" (contextmenu)="$event.preventDefault()">
+                 (click)="$event.stopPropagation()"
+                 (contextmenu)="$event.preventDefault(); $event.stopPropagation()">
                 @for (item of cm.items; track $index) {
                     <button class="context-menu-item" [class.danger]="item.danger" (click)="runCtxItem(item)">
                         {{ item.label }}
@@ -764,6 +777,15 @@
         }
         @if (modal.showDashboard()) {
             <app-dashboard/>
+        }
+        @if (modal.showRestoreAsNewTag()) {
+            <app-restore-as-new-tag/>
+        }
+        @if (modal.showSelectiveRestore()) {
+            <app-selective-restore/>
+        }
+        @if (modal.showExportScript()) {
+            <app-export-script/>
         }
 
         <!-- Toasts -->

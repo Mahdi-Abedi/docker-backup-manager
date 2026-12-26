@@ -11,17 +11,41 @@
         </thead>
         <tbody>
             @if (loading()) {
-                <tr>
-                    <td colspan="5" class="empty-cell">{{ lang.t('toolbar.loading') }}</td>
-                </tr>
+                @for (i of [1, 2, 3, 4]; track i) {
+                    <tr class="skeleton-row">
+                        <td>
+                            <div class="skeleton-cell w-60"></div>
+                        </td>
+                        <td>
+                            <div class="skeleton-cell w-40"></div>
+                        </td>
+                        <td>
+                            <div class="skeleton-cell w-20"></div>
+                        </td>
+                        <td>
+                            <div class="skeleton-cell w-40"></div>
+                        </td>
+                        <td class="actions-col">
+                            <div class="skeleton-cell w-20"></div>
+                        </td>
+                    </tr>
+                }
             } @else if (volumes().length === 0) {
                 <tr>
-                    <td colspan="5" class="empty-cell">{{ lang.t('volumes.noVolumes') }}</td>
+                    <td colspan="5">
+                        <app-empty-state
+                                icon="💽"
+                                [title]="lang.t('volumes.noVolumes')"
+                                [hint]="lang.t('empty.noVolumesHint')"
+                                [actionLabel]="lang.t('volumes.create')"
+                                [hasAction]="true"
+                                (action)="create()"/>
+                    </td>
                 </tr>
             } @else {
                 @for (v of volumes(); track v.name) {
                     @let bk = findBackupFor(v.name);
-                    <tr>
+                    <tr (contextmenu)="onRightClick($event, v)">
                         <td class="ltr-cell">{{ v.name }}</td>
                         <td class="ltr-cell"><span class="muted">{{ v.driver || '—' }}</span></td>
                         <td class="ltr-cell">{{ v.size || '—' }}</td>

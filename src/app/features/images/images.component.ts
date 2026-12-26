@@ -1,4 +1,4 @@
-import {Component, OnInit, OnDestroy, signal, computed, inject} from '@angular/core';
+import {Component, computed, inject, OnDestroy, OnInit, signal} from '@angular/core';
 import {invoke} from '@tauri-apps/api/core';
 import {ToastService} from '../../core/toast.service';
 import {LangService} from '../../core/lang.service';
@@ -9,6 +9,9 @@ import {SearchService} from '../../core/search.service';
 import {ErrorService} from '../../core/error.service';
 import {ProgressService} from '../../core/progress.service';
 import {SelectionService} from '../../core/selection.service';
+import {ContextMenuService} from '../../core/context-menu.service';
+import {ConfirmService} from '../../core/confirm.service';
+import {EmptyStateComponent} from '../../shared/empty-state.component';
 
 export interface ImageInfo {
     repository: string;
@@ -20,6 +23,7 @@ export interface ImageInfo {
 @Component({
     selector: 'app-images',
     standalone: true,
+    imports: [EmptyStateComponent],
     templateUrl: './images.component.html',
     styleUrl: './images.component.css',
 })
@@ -27,6 +31,9 @@ export class ImagesComponent implements OnInit, OnDestroy {
     lang = inject(LangService);
     search = inject(SearchService);
     selection = inject(SelectionService);
+    private ctxMenu = inject(ContextMenuService);
+    private confirm = inject(ConfirmService);
+
     images = signal<ImageInfo[]>([]);
     loading = signal(false);
     selected = computed(() => this.selection.selectedImages());
@@ -66,6 +73,10 @@ export class ImagesComponent implements OnInit, OnDestroy {
         this.offs.push(this.actions.on('previewSave', () => {
             const sel = this.selected().size > 0 ? Array.from(this.selected()) : null;
             this.previewSave(sel);
+        }));
+        this.offs.push(this.actions.on('focusSearch', () => {
+            const el = document.querySelector<HTMLInputElement>('.search-input');
+            el?.focus();
         }));
     }
 
@@ -169,6 +180,58 @@ export class ImagesComponent implements OnInit, OnDestroy {
             this.toast.error(msg);
         } finally {
             this.progress.finish();
+        }
+    }
+
+    async copyToClipboard(text: string, label: string) {
+        try {
+            await navigator.clipboard.writeText(text);
+            this.toast.success(this.lang.t('log.copied', {label}));
+        } catch {
+            this.toast.error(this.lang.t('errors.copyFailed'));
+        }
+    }
+
+    async saveThisImage(key: string) {
+        await this.doSave('save_selected_images', {images: [key]}, 1);
+    }
+
+    onRightClick(event: MouseEvent, img: ImageInfo) {
+        event.preventDefault();
+        event.stopPropagation();
+        const key = `${img.repository}:${img.tag}`;
+        this.ctxMenu.show(event.clientX, event.clientY, [
+            {
+                label: '📋 ' + this.lang.t('common.copyId'),
+                onClick: () => this.copyToClipboard(img.id, 'ID'),
+            },
+            {
+                label: '📋 ' + this.lang.t('common.copyName'),
+                onClick: () => this.copyToClipboard(key, 'Name'),
+            },
+            {
+                label: '👁 ' + this.lang.t('common.previewSave'),
+                onClick: () => this.previewSave([key]),
+            },
+            {
+                label: '💾 ' + this.lang.t('common.saveThisImage'),
+                onClick: () => this.saveThisImage(key),
+            },
+        ]);
+    }
+
+    async pullImage() {
+        const name = window.prompt(this.lang.t('registry.prompt'));
+        if (!name || !name.trim()) return;
+        const image = name.trim();
+        this.toast.info(`Pulling ${image}...`);
+        try {
+            await invoke('pull_from_registry', {image});
+            this.toast.success(`Pulled ${image}`);
+            this.actions.emit('refreshCounts');
+            await this.load();
+        } catch (e) {
+            this.toast.error(String(e).split('\n')[0]);
         }
     }
 }

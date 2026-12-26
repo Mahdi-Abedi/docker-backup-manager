@@ -1,6 +1,6 @@
-import {Component, HostListener, inject, effect} from '@angular/core';
+import {Component, HostListener, inject} from '@angular/core';
 import {LucideFilter} from '@lucide/angular';
-import {FilterService, BackupFilters} from '../../core/filter.service';
+import {BackupFilters, FilterService} from '../../core/filter.service';
 import {LangService} from '../../core/lang.service';
 
 @Component({
@@ -126,12 +126,10 @@ export class FilterModalComponent {
 
     patch(p: Partial<BackupFilters>) {
         this.filter.filters.update(cur => ({...cur, ...p}));
-        this.filter.updateCount();
     }
 
     clear() {
         this.filter.clear();
-        this.filter.updateCount();
     }
 
     @HostListener('document:keydown.escape')

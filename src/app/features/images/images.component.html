@@ -14,18 +14,48 @@
         </thead>
         <tbody>
             @if (loading()) {
-                <tr>
-                    <td colspan="5" class="empty-cell">{{ lang.t('toolbar.loading') }}</td>
-                </tr>
+                @for (i of [1, 2, 3, 4, 5, 6]; track i) {
+                    <tr class="skeleton-row">
+                        <td class="checkbox-col">
+                            <div class="skeleton-cell w-20"></div>
+                        </td>
+                        <td>
+                            <div class="skeleton-cell w-60"></div>
+                        </td>
+                        <td>
+                            <div class="skeleton-cell w-40"></div>
+                        </td>
+                        <td>
+                            <div class="skeleton-cell w-40"></div>
+                        </td>
+                        <td>
+                            <div class="skeleton-cell w-20"></div>
+                        </td>
+                    </tr>
+                }
             } @else if (filtered().length === 0) {
                 <tr>
-                    <td colspan="5" class="empty-cell">
-                        {{ search.query().trim() ? lang.t('empty.noSearchResults') : lang.t('empty.noImages') }}
+                    <td colspan="5">
+                        @if (search.query().trim()) {
+                            <app-empty-state
+                                    icon="🔍"
+                                    [title]="lang.t('empty.noSearchResults')"
+                                    [hint]="lang.t('empty.noSearchHint')"/>
+                        } @else {
+                            <app-empty-state
+                                    icon="📦"
+                                    [title]="lang.t('empty.noImages')"
+                                    [hint]="lang.t('empty.noImagesHint')"
+                                    [actionLabel]="lang.t('empty.pullImage')"
+                                    [hasAction]="true"
+                                    (action)="pullImage()"/>
+                        }
                     </td>
                 </tr>
             } @else {
                 @for (img of filtered(); track img.id) {
-                    <tr [class.row-selected]="isSelected(img.repository + ':' + img.tag)">
+                    <tr [class.row-selected]="isSelected(img.repository + ':' + img.tag)"
+                        (contextmenu)="onRightClick($event, img)">
                         <td class="checkbox-col">
                             <input type="checkbox" [checked]="isSelected(img.repository + ':' + img.tag)"
                                    (change)="toggleSelect(img.repository + ':' + img.tag)"/>

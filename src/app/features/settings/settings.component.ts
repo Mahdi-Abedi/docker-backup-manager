@@ -1,4 +1,4 @@
-import {Component, OnInit, signal, computed, inject} from '@angular/core';
+import {Component, computed, inject, OnDestroy, OnInit, signal} from '@angular/core';
 import {invoke} from '@tauri-apps/api/core';
 import {open} from '@tauri-apps/plugin-dialog';
 import {ToastService} from '../../core/toast.service';
@@ -51,7 +51,7 @@ export interface Settings {
     templateUrl: './settings.component.html',
     styleUrl: './settings.component.css',
 })
-export class SettingsComponent implements OnInit {
+export class SettingsComponent implements OnInit, OnDestroy {
     lang = inject(LangService);
     settings = signal<Settings | null>(null);
     draft = signal<Settings | null>(null);
@@ -63,6 +63,40 @@ export class SettingsComponent implements OnInit {
         if (!s || !d) return false;
         return JSON.stringify(s) !== JSON.stringify(d);
     });
+    searchQuery = signal('');
+
+    private sectionKeys: Record<string, string[]> = {
+        general: ['settings.sections.general', 'settings.backupDir', 'settings.backupDirDesc', 'settings.changeDir'],
+        automation: ['settings.sections.automation', 'settings.autoBackupEnabled', 'settings.autoBackupDesc', 'settings.interval', 'settings.autoBackupOnPull', 'settings.autoBackupOnPullDesc', 'settings.smartSchedule', 'settings.smartScheduleDesc', 'settings.minBattery'],
+        backupOptions: ['settings.sections.backupOptions', 'settings.compareIds', 'settings.compareIdsDesc', 'settings.verifyChecksums', 'settings.verifyChecksumsDesc', 'settings.confirmLoad', 'settings.confirmLoadDesc', 'settings.versionedFilenames', 'settings.versionedFilenamesDesc', 'settings.smartBackup', 'settings.smartBackupDesc', 'settings.incrementalBackup', 'settings.incrementalBackupDesc'],
+        compression: ['settings.sections.compression', 'settings.compress', 'settings.compressDesc', 'settings.compressionAlgo', 'settings.compressionAlgoDesc', 'settings.compressionLevel', 'settings.compressionLevelDesc', 'compression.gzip', 'compression.zstd'],
+        storage: ['settings.sections.storage', 'settings.splitSize', 'settings.splitSizeDesc', 'settings.secondaryDir', 'settings.secondaryDirDesc', 'settings.secondaryDirPlaceholder', 'settings.cleanupMaxAge', 'settings.cleanupMaxAgeDesc'],
+        hooks: ['settings.sections.hooks', 'settings.preSaveHook', 'settings.preSaveHookDesc', 'settings.postSaveHook', 'settings.postSaveHookDesc'],
+        security: ['settings.sections.security', 'settings.encryptBackups', 'settings.encryptBackupsDesc'],
+        system: ['settings.sections.system', 'settings.closeToTray', 'settings.closeToTrayDesc', 'settings.keepLast', 'settings.keepLastDesc', 'settings.staleHours', 'settings.staleHoursDesc', 'settings.watchFolder', 'settings.watchFolderDesc', 'settings.exportFormat', 'settings.exportFormatDesc', 'format.docker', 'format.oci'],
+        performance: ['settings.sections.performance', 'settings.parallelSaveCount', 'settings.parallelSaveCountDesc', 'settings.resumeEnabled', 'settings.resumeEnabledDesc'],
+        scheduling: ['settings.sections.scheduling', 'settings.cronEnabled', 'settings.cronEnabledDesc', 'settings.autoValidateInterval', 'settings.autoValidateIntervalDesc'],
+        gfsRetention: ['settings.sections.gfsRetention', 'settings.gfsKeepDaily', 'settings.gfsKeepDailyDesc', 'settings.gfsKeepWeekly', 'settings.gfsKeepMonthly', 'settings.diskWarningThreshold', 'settings.diskWarningThresholdDesc'],
+        integrityMigration: ['settings.sections.integrityMigration', 'settings.integrityChain', 'settings.integrityChainDesc', 'settings.migrationIncludeSettings', 'settings.migrationIncludeSettingsDesc'],
+    };
+
+    visibleSections = computed(() => {
+        const q = this.searchQuery().trim().toLowerCase();
+        if (!q) return Object.keys(this.sectionKeys);
+        return Object.keys(this.sectionKeys).filter(id =>
+            this.sectionKeys[id].some(k => this.lang.t(k).toLowerCase().includes(q))
+        );
+    });
+
+    isSectionVisible(id: string): boolean {
+        return this.visibleSections().includes(id);
+    }
+
+    matches(...keys: string[]): boolean {
+        const q = this.searchQuery().trim().toLowerCase();
+        if (!q) return true;
+        return keys.some(k => this.lang.t(k).toLowerCase().includes(q));
+    }
     private toast = inject(ToastService);
     private actions = inject(ActionsService);
     private ui = inject(UiService);
