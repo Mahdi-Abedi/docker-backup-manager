@@ -1,26 +1,26 @@
-# Adding a Language
+# افزودن یک زبان
 
-Docker Backup Manager supports multiple languages with automatic RTL/LTR.
+Docker Backup Manager از چندین زبان با پشتیبانی خودکار RTL/LTR پشتیبانی می‌کند.
 
-## Current Languages
+## زبان‌های فعلی
 
-- **English** (`en`) — LTR
-- **فارسی** (`fa`) — RTL
-- **中文** (`zh`) — LTR
+- **English** (`en`) — چپ‌به‌راست (LTR)
+- **فارسی** (`fa`) — راست‌به‌چپ (RTL)
+- **中文** (`zh`) — چپ‌به‌راست (LTR)
 
-## Adding a New Language
+## افزودن زبان جدید
 
-Only **three steps** are needed. The whole system is config-driven.
+فقط **سه مرحله** لازم است. کل سیستم مبتنی بر پیکربندی (config-driven) است.
 
-### Step 1: Create the translation file
+### مرحله ۱: ساخت فایل ترجمه
 
-Copy `src/i18n/locales/en.json` to a new file, e.g. `src/i18n/locales/de.json` for German:
+فایل `src/app/core/i18n/en.json` را در یک فایل جدید کپی کنید، مثلاً `src/app/core/i18n/de.json` برای زبان آلمانی:
 
 ```bash
-cp src/i18n/locales/en.json src/i18n/locales/de.json
+cp src/app/core/i18n/en.json src/app/core/i18n/de.json
 ```
 
-Translate every value (keys stay the same):
+تمام مقادیر را ترجمه کنید (کلیدها ثابت می‌مانند):
 
 ```json
 {
@@ -31,117 +31,122 @@ Translate every value (keys stay the same):
 }
 ```
 
-> **Tip:** Use the English file as the reference. Every key must exist in your file.
+> **نکته:** از فایل انگلیسی به‌عنوان مرجع استفاده کنید. هر کلیدی باید در فایل شما وجود داشته باشد.
 
-### Step 2: Add the language to the config
+### مرحله ۲: افزودن زبان به پیکربندی
 
-Edit `src/i18n/index.ts`:
+فایل `src/app/core/lang.service.ts` را ویرایش کنید:
 
 ```ts
 // 1) Import at the top
-import de from "./locales/de.json";
+import de from './i18n/de.json';
 
 // 2) Add an entry to LANGS
 export const LANGS: LangMeta[] = [
-{ code: "en", nativeName: "English", englishName: "English", rtl: false, flag: "🇺🇸" },
-{ code: "fa", nativeName: "فارسی",  englishName: "Persian", rtl: true,  flag: "🇮🇷" },
-{ code: "zh", nativeName: "中文",    englishName: "Chinese", rtl: false, flag: "🇨🇳" },
-{ code: "de", nativeName: "Deutsch", englishName: "German",  rtl: false, flag: "🇩🇪" },
+    {code: 'en', nativeName: 'English', englishName: 'English', rtl: false, flag: '🇺🇸'},
+    {code: 'fa', nativeName: 'فارسی', englishName: 'Persian', rtl: true, flag: '🇮🇷'},
+    {code: 'zh', nativeName: '中文', englishName: 'Chinese', rtl: false, flag: '🇨🇳'},
+    {code: 'de', nativeName: 'Deutsch', englishName: 'German', rtl: false, flag: '🇩🇪'},
 ];
 
 // 3) Add to resources
-i18n.use(initReactI18next).init({
-resources: {
-en: { translation: en },
-fa: { translation: fa },
-zh: { translation: zh },
-de: { translation: de },
-},
-// ...
-});
+const resources: Record<string, any> = {en, fa, zh, de};
 ```
 
-### Step 3: Test
+همچنین مطمئن شوید که `resolveJsonModule: true` در `tsconfig.json` تنظیم شده است (اگر ایمپورت‌های JSON کار می‌کنند، از
+قبل تنظیم شده است).
+
+### مرحله ۳: تست
 
 ```bash
 npm run tauri dev
 ```
 
-Open the language dropdown in the header — your new language should be listed by its **native name**.
+منوی کشویی زبان را در هدر باز کنید — زبان جدید باید با **نام بومی** خودش در لیست نمایش داده شود.
 
-## RTL Support
+## پشتیبانی RTL
 
-RTL is **automatic** from the `rtl` field in `LANGS`:
+RTL به‌طور خودکار از روی فیلد `rtl` در `LANGS` تعیین می‌شود:
 
 ```ts
-{ code: "ar", nativeName: "العربية", englishName: "Arabic", rtl: true, flag: "🇸🇦" }
+{
+    code: 'ar', nativeName
+:
+    'العربية', englishName
+:
+    'Arabic', rtl
+:
+    true, flag
+:
+    '🇸🇦'
+}
 ```
 
-When the user selects Arabic, the app sets `dir="rtl"` on `<html>`, and all UI flips automatically. No per-component
-changes needed.
+وقتی کاربر عربی را انتخاب می‌کند، متد `LangService.setLang()` مقدار `dir="rtl"` را روی `<html>` تنظیم می‌کند و کل رابط
+کاربری به‌طور خودکار از طریق خواص منطقی CSS (CSS logical properties) برمی‌گردد. نیازی به تغییر در هیچ کامپوننتی نیست.
 
-### RTL Testing Checklist
+### چک‌لیست تست RTL
 
-- [ ] Sidebar flips to the right
-- [ ] Text reads right to left
-- [ ] Input fields keep LTR (for code/paths/URLs)
-- [ ] Code blocks stay LTR
-- [ ] Tables are readable
-- [ ] Modals are centered correctly
-- [ ] Dropdowns align to the start side
+- [ ] سایدبار به سمت راست برمی‌گردد
+- [ ] متن از راست به چپ خوانده می‌شود
+- [ ] فیلدهای ورودی چپ‌به‌راست می‌مانند (برای کد/مسیرها/URLها)
+- [ ] بلوک‌های کد چپ‌به‌راست می‌مانند
+- [ ] جدول‌ها خوانا هستند
+- [ ] مودال‌ها به‌درستی در مرکز قرار می‌گیرند
+- [ ] منوهای کشویی به سمت شروع تراز می‌شوند
 
-## What Needs Translating
+## چه چیزهایی باید ترجمه شوند
 
-Every key in `en.json` must be translated. As of v1.2.0:
+هر کلید در `en.json` باید ترجمه شود. تا نسخه‌ی v1.2.0:
 
-| Section                                     | Count | What                               |
-|---------------------------------------------|-------|------------------------------------|
-| `app`, `tabs`, `toolbar`                    | ~15   | Main UI labels                     |
-| `settings`                                  | ~45   | All settings rows and descriptions |
-| `volumes`, `registry`, `compare`            | ~30   | Tab-specific labels                |
-| `log`, `status`, `empty`                    | ~30   | Status messages                    |
-| `errors`, `confirm`, `notifications`        | ~15   | Error and confirmation text        |
-| `encryption`                                | ~13   | Encryption password flow           |
-| `validation`                                | ~8    | Backup validation                  |
-| `snapshots`                                 | ~16   | Snapshot management                |
-| `timeline`, `cleanup`, `report`, `portable` | ~30   | v1.2.0 features                    |
-| `fileWatcher`, `battery`, `cancel`          | ~12   | System features                    |
-| `common`, `actions`                         | ~25   | Repeated action labels             |
+| بخش                                         | تعداد | چه چیزی                         |
+|---------------------------------------------|-------|---------------------------------|
+| `app`، `tabs`، `toolbar`                    | ~۱۵   | برچسب‌های اصلی رابط کاربری      |
+| `settings`                                  | ~۴۵   | همه‌ی ردیف‌ها و توضیحات تنظیمات |
+| `volumes`، `registry`، `compare`            | ~۳۰   | برچسب‌های مخصوص تب‌ها           |
+| `log`، `status`، `empty`                    | ~۳۰   | پیام‌های وضعیت                  |
+| `errors`، `confirm`، `notifications`        | ~۱۵   | متن خطا و تأییدیه               |
+| `encryption`                                | ~۱۳   | جریان رمز عبور رمزنگاری         |
+| `validation`                                | ~۸    | اعتبارسنجی پشتیبان              |
+| `snapshots`                                 | ~۱۶   | مدیریت اسنپ‌شات                 |
+| `timeline`، `cleanup`، `report`، `portable` | ~۳۰   | قابلیت‌های v1.2.0               |
+| `fileWatcher`، `battery`، `cancel`          | ~۱۲   | قابلیت‌های سیستمی               |
+| `common`، `actions`                         | ~۲۵   | برچسب‌های تکراری اقدامات        |
 
-**Total:** ~200+ keys. Take your time — translation quality matters.
+**مجموع:** بیش از ~۲۰۰ کلید. با حوصله انجام دهید — کیفیت ترجمه مهم است.
 
-## Conventions
+## قراردادها (Conventions)
 
-- Use **native names** in `nativeName` (e.g. `Deutsch`, not `German`)
-- `englishName` is for accessibility and search
-- Emoji flags are optional but recommended
-- Keys stay **English** (only values are translated)
-- Use `{{variable}}` for interpolation
-- Preserve placeholders: `{{count}}`, `{{name}}`, `{{when}}`, `{{size}}`, etc.
-- Keep **line breaks** (`\n`) where the original has them (e.g. confirm messages)
+- در `nativeName` از **نام بومی** استفاده کنید (مثلاً `Deutsch`، نه `German`)
+- `englishName` برای دسترس‌پذیری (accessibility) و جستجو است
+- پرچم‌های اموجی اختیاری هستند اما توصیه می‌شوند
+- کلیدها **انگلیسی** می‌مانند (فقط مقادیر ترجمه می‌شوند)
+- برای درون‌ریزی (interpolation) از `{{variable}}` استفاده کنید
+- نگهدارنده‌ها (placeholders) را حفظ کنید: `{{count}}`، `{{name}}`، `{{when}}`، `{{size}}` و غیره
+- **شکست خط** (`\n`) را در جایی که متن اصلی دارد حفظ کنید (مثلاً پیام‌های تأییدیه)
 
-## Verification
+## بررسی (Verification)
 
-After adding a language, run the app and check:
+پس از افزودن یک زبان، برنامه را اجرا کنید و بررسی کنید:
 
-- [ ] Language appears in the dropdown menu in the header (by native name)
-- [ ] All major tabs display translated text
-- [ ] Settings tab has no untranslated labels
-- [ ] Error messages appear translated
-- [ ] Modals (Snapshot, Cleanup, Report, Portable, Encryption) are translated
-- [ ] Command palette (Ctrl+K) shows translated labels
-- [ ] Context menu items are translated
-- [ ] Toasts and activity logs are translated
+- [ ] زبان در منوی کشویی هدر نمایش داده می‌شود (با نام بومی)
+- [ ] همه‌ی تب‌های اصلی متن ترجمه‌شده را نمایش می‌دهند
+- [ ] تب تنظیمات هیچ برچسب ترجمه‌نشده‌ای ندارد
+- [ ] پیام‌های خطا ترجمه‌شده نمایش داده می‌شوند
+- [ ] مودال‌ها (Snapshot، Cleanup، Report، Portable، Encryption) ترجمه شده‌اند
+- [ ] پالت دستورات (Ctrl+K) برچسب‌های ترجمه‌شده را نشان می‌دهد
+- [ ] آیتم‌های منوی زمینه (context menu) ترجمه شده‌اند
+- [ ] Toastها و لاگ‌های فعالیت ترجمه شده‌اند
 
-If any key shows as-is (e.g. `common.validate`), that key is missing from your JSON file.
+اگر هر کلیدی همان‌طور که هست نمایش داده شد (مثلاً `common.validate`)، آن کلید در فایل JSON شما وجود ندارد.
 
-## Adding a Language to the Docs
+## افزودن زبان به مستندات
 
-The docs (VitePress) are bilingual by default (English + فارسی). To add a third language:
+مستندات (VitePress) به‌طور پیش‌فرض دوزبانه هستند (انگلیسی + فارسی). برای افزودن زبان سوم:
 
-1. Create a folder `docs/<lang-code>/`
-2. Translate the `.md` files from `docs/` into that folder
-3. Add a new locale entry to `docs/.vitepress/config.mts`:
+1. یک پوشه‌ی `docs/<lang-code>/` بسازید
+2. فایل‌های `.md` را از `docs/` به آن پوشه ترجمه کنید
+3. یک ورودی locale جدید به `docs/.vitepress/config.mts` اضافه کنید:
 
 ```ts
 // In docs/.vitepress/config.mts -> locales
@@ -197,15 +202,15 @@ de: {
 }
 ```
 
-4. Translate the VitePress sidebar, nav, and footer labels
+4. برچسب‌های sidebar، nav و footer مربوط به VitePress را ترجمه کنید
 
-See [VitePress i18n guide](https://vitepress.dev/guide/i18n) for details.
+برای جزئیات به [راهنمای i18n در VitePress](https://vitepress.dev/guide/i18n) مراجعه کنید.
 
-## Adding RTL Language
+## افزودن زبان RTL
 
-If the new language is RTL (Arabic, Hebrew, Urdu, Persian):
+اگر زبان جدید راست‌به‌چپ است (عربی، عبری، اردو، فارسی):
 
-- Set `rtl: true` in `LANGS`
-- No other code changes needed — the CSS uses logical properties (`margin-inline-start`, `inset-inline-end`, etc.)
-- Test both LTR and RTL modes side by side
-- Check that code blocks and file paths stay LTR even in RTL mode
+- `rtl: true` را در `LANGS` تنظیم کنید
+- نیازی به هیچ تغییر کد دیگری نیست — CSS از خواص منطقی استفاده می‌کند (`margin-inline-start`، `inset-inline-end` و غیره)
+- هر دو حالت LTR و RTL را کنار هم تست کنید
+- بررسی کنید که بلوک‌های کد و مسیرهای فایل حتی در حالت RTL هم چپ‌به‌راست بمانند

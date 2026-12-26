@@ -51,8 +51,7 @@ npm run tauri dev
 The first run compiles the Rust backend (5–15 minutes). Subsequent runs are fast (1–3 minutes for frontend changes
 only).
 
-Hot reload is enabled for the frontend (React) — save a file and see it in the app immediately.
-
+Hot reload is enabled for the frontend (Angular) — save a file and see it in the app immediately.
 ## Build for Production
 
 ```bash
@@ -73,16 +72,26 @@ Installers are created in `src-tauri/target/release/bundle/`:
 
 ```text
 docker-backup-manager/
-├── src/                      Frontend (React + TypeScript)
-│   ├── App.tsx               Main component (all UI)
-│   ├── App.css               Styles
-│   ├── i18n/
-│   │   ├── index.ts          Language config + setup
-│   │   └── locales/          Translation files (en, fa, zh)
-│   └── main.tsx              Entry point
-├── src-tauri/                Backend (Rust)
-│   ├── src/
-│   │   └── lib.rs            All Tauri commands
+├── src/                      Frontend (Angular + TypeScript)
+│   ├── app/
+│   │   ├── app.component.*   Main component (layout + modals)
+│   │   ├── core/             Services (toast, lang, confirm, actions, ...)
+│   │   ├── features/
+│   │   │   ├── images/
+│   │   │   ├── backups/
+│   │   │   ├── volumes/
+│   │   │   ├── timeline/
+│   │   │   ├── settings/
+│   │   │   ├── analysis/
+│   │   │   ├── tools/
+│   │   │   ├── advanced/
+│   │   │   └── dashboard/
+│   │   └── core/i18n/        Translation files (en, fa, zh)
+│   ├── styles.css            Global styles (copied from old App.css)
+│   └── main.ts               Entry point
+├── src-tauri/                Backend (Rust, unchanged)
+│   └── src/
+│       └── lib.rs            All Tauri commands
 │   ├── Cargo.toml            Rust dependencies
 │   ├── tauri.conf.json       App config (name, icons, window)
 │   ├── capabilities/         Permissions
@@ -117,12 +126,12 @@ Key crates used in `src-tauri/Cargo.toml`:
 
 ## Frontend Dependencies
 
-- `react` + `react-dom`
+- `@angular/core` + `@angular/common` + `@angular/router`
 - `@tauri-apps/api` + `@tauri-apps/plugin-*`
-- `i18next` + `react-i18next`
-- `lucide-react` (icons)
+- `@lucide/angular` (icons)
+- Angular CLI (build + dev server)
 
-Dev dependencies include `vite`, `typescript`, `@vitejs/plugin-react`, `vitepress`.
+Dev dependencies include `@angular/cli`, `typescript`, `@tauri-apps/cli`.
 
 ## Running Docs Locally
 
@@ -147,10 +156,12 @@ Output goes to `docs/.vitepress/dist/`.
 
 ## Code Style
 
-- **Frontend:** TypeScript strict mode, functional React, hooks
+- **Frontend:** TypeScript strict mode, Angular standalone components, signals (`signal`, `computed`)
 - **Backend:** Rust 2021 edition, `serde` for serialization, async commands
 - **Comments:** English only (user-facing text is translated via i18n)
 - **i18n keys:** English keys, translated values
+- **Templates:** Use Angular control flow (`@if`, `@for`, `@switch`)
+- **No `private` on template-used fields** (Angular templates cannot access `private` members)
 
 ## Common Issues
 

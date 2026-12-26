@@ -14,10 +14,10 @@ Only **three steps** are needed. The whole system is config-driven.
 
 ### Step 1: Create the translation file
 
-Copy `src/i18n/locales/en.json` to a new file, e.g. `src/i18n/locales/de.json` for German:
+Copy `src/app/core/i18n/en.json` to a new file, e.g. `src/app/core/i18n/de.json` for German:
 
 ```bash
-cp src/i18n/locales/en.json src/i18n/locales/de.json
+cp src/app/core/i18n/en.json src/app/core/i18n/de.json
 ```
 
 Translate every value (keys stay the same):
@@ -35,31 +35,25 @@ Translate every value (keys stay the same):
 
 ### Step 2: Add the language to the config
 
-Edit `src/i18n/index.ts`:
+Edit `src/app/core/lang.service.ts`:
 
 ```ts
 // 1) Import at the top
-import de from "./locales/de.json";
+import de from './i18n/de.json';
 
 // 2) Add an entry to LANGS
 export const LANGS: LangMeta[] = [
-{ code: "en", nativeName: "English", englishName: "English", rtl: false, flag: "🇺🇸" },
-{ code: "fa", nativeName: "فارسی",  englishName: "Persian", rtl: true,  flag: "🇮🇷" },
-{ code: "zh", nativeName: "中文",    englishName: "Chinese", rtl: false, flag: "🇨🇳" },
-{ code: "de", nativeName: "Deutsch", englishName: "German",  rtl: false, flag: "🇩🇪" },
+    {code: 'en', nativeName: 'English', englishName: 'English', rtl: false, flag: '🇺🇸'},
+    {code: 'fa', nativeName: 'فارسی', englishName: 'Persian', rtl: true, flag: '🇮🇷'},
+    {code: 'zh', nativeName: '中文', englishName: 'Chinese', rtl: false, flag: '🇨🇳'},
+    {code: 'de', nativeName: 'Deutsch', englishName: 'German', rtl: false, flag: '🇩🇪'},
 ];
 
 // 3) Add to resources
-i18n.use(initReactI18next).init({
-resources: {
-en: { translation: en },
-fa: { translation: fa },
-zh: { translation: zh },
-de: { translation: de },
-},
-// ...
-});
+const resources: Record<string, any> = {en, fa, zh, de};
 ```
+
+Also ensure `resolveJsonModule: true` in `tsconfig.json` (already set if JSON imports work).
 
 ### Step 3: Test
 
@@ -71,14 +65,24 @@ Open the language dropdown in the header — your new language should be listed 
 
 ## RTL Support
 
-RTL is **automatic** from the `rtl` field in `LANGS`:
+RTL is automatic from the `rtl` field in `LANGS`:
 
 ```ts
-{ code: "ar", nativeName: "العربية", englishName: "Arabic", rtl: true, flag: "🇸🇦" }
+{
+    code: 'ar', nativeName
+:
+    'العربية', englishName
+:
+    'Arabic', rtl
+:
+    true, flag
+:
+    '🇸🇦'
+}
 ```
 
-When the user selects Arabic, the app sets `dir="rtl"` on `<html>`, and all UI flips automatically. No per-component
-changes needed.
+When the user selects Arabic, `LangService.setLang()` sets `dir="rtl"` on `<html>`, and all UI flips automatically via
+CSS logical properties. No per-component changes needed.
 
 ### RTL Testing Checklist
 

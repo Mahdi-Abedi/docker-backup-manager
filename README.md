@@ -1,5 +1,5 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/version-1.4.0-blue.svg)](https://github.com/Mahdi-Abedi/docker-backup-manager/releases)
+[![Version](https://img.shields.io/badge/version-1.5.0-blue.svg)](https://github.com/Mahdi-Abedi/docker-backup-manager/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](https://github.com/Mahdi-Abedi/docker-backup-manager/releases)
 
 # 🐳 Docker Backup Manager
@@ -177,6 +177,8 @@ sudo dpkg -i docker-backup-manager_1.4.0_amd64.deb
 
 ## 🛠️ Development
 
+This project uses **Angular** for the frontend and **Tauri 2 + Rust** for the backend.
+
 ```bash
 # Clone
 git clone https://github.com/Mahdi-Abedi/docker-backup-manager.git
@@ -201,7 +203,7 @@ npm run docs:dev
 - **Angular** — Frontend
 - **Rust** — Backend (with `aes-gcm`, `sha2`, `notify`, `chrono`, `zstd`, `cron`, `reqwest`)
 - **Lucide** — Icons
-- **i18next** — Internationalization
+- **Custom LangService** — Internationalization (JSON-based, English/فارسی/中文)
 - **VitePress** — Documentation
 
 ## 📝 License
@@ -219,9 +221,8 @@ The only requirement is to include the original copyright notice and license tex
 ## 🙏 Credits
 
 - [Tauri](https://tauri.app/) — Desktop framework (MIT/Apache 2.0)
-- [Lucide](https://lucide.dev/) — Icons (ISC)
+- [@lucide/angular](https://lucide.dev/) — Angular icon components (ISC)
 - [Angular](https://angular.dev/) — UI framework (MIT)
-- [i18next](https://www.i18next.com/) — Internationalization (MIT)
 - [VitePress](https://vitepress.dev/) — Documentation (MIT)
 - [aes-gcm](https://crates.io/crates/aes-gcm) — Encryption (MIT/Apache 2.0)
 - [notify](https://crates.io/crates/notify) — File watcher (CC0-1.0)
@@ -406,6 +407,8 @@ sudo dpkg -i docker-backup-manager_1.4.0_amd64.deb
 
 ## 🛠️ توسعه
 
+این پروژه از Angular برای فرانت‌اند و Tauri 2 + Rust برای بک‌اند استفاده می‌کند.
+
 ```bash
 # کلون
 git clone https://github.com/Mahdi-Abedi/docker-backup-manager.git
@@ -430,8 +433,8 @@ npm run docs:dev
 - **Angular** — فرانت‌اند
 - **Rust** — بک‌اند (با `aes-gcm`، `sha2`، `notify`، `chrono`، `zstd`، `cron`، `reqwest`)
 - **Lucide** — آیکون‌ها
-- **i18next** — چندزبانه‌سازی
-- **VitePress** — مستندات
+- **LangService سفارشی** — چندزبانه‌سازی (مبتنی بر JSON، English/فارسی/中文)
+  ]()- **VitePress** — مستندات
 
 ## 📝 لایسنس
 
@@ -448,9 +451,8 @@ npm run docs:dev
 ## 🙏 اعتبارها
 
 - [Tauri](https://tauri.app/) — فریم‌ورک دسکتاپ (MIT/Apache 2.0)
-- [Lucide](https://lucide.dev/) — آیکون‌ها (ISC)
+- [@lucide/angular](https://lucide.dev/) — Angular icon components (ISC)
 - [Angular](https://angular.dev/) — فریم‌ورک UI (MIT)
-- [i18next](https://www.i18next.com/) — چندزبانه‌سازی (MIT)
 - [VitePress](https://vitepress.dev/) — مستندات (MIT)
 - [aes-gcm](https://crates.io/crates/aes-gcm) — رمزنگاری (MIT/Apache 2.0)
 - [notify](https://crates.io/crates/notify) — پایش فایل (CC0-1.0)

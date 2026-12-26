@@ -51,7 +51,7 @@ npm run tauri dev
 اولین اجرا backend Rust را کامپایل می‌کند (۵ تا ۱۵ دقیقه). اجراهای بعدی سریع هستند (۱ تا ۳ دقیقه برای تغییرات
 فرانت‌اند).
 
-Hot reload برای فرانت‌اند (React) فعال است — فایل را ذخیره کنید و بلافاصله در برنامه ببینید.
+Hot reload برای فرانت‌اند (Angular) فعال است — فایل را ذخیره کنید و بلافاصله در برنامه ببینید.
 
 ## ساخت برای Production
 
@@ -73,16 +73,26 @@ npm run tauri build
 
 ```text
 docker-backup-manager/
-├── src/                      Frontend (React + TypeScript)
-│   ├── App.tsx               Main component (all UI)
-│   ├── App.css               Styles
-│   ├── i18n/
-│   │   ├── index.ts          Language config + setup
-│   │   └── locales/          Translation files (en, fa, zh)
-│   └── main.tsx              Entry point
-├── src-tauri/                Backend (Rust)
-│   ├── src/
-│   │   └── lib.rs            All Tauri commands
+├── src/                      Frontend (Angular + TypeScript)
+│   ├── app/
+│   │   ├── app.component.*   Main component (layout + modals)
+│   │   ├── core/             Services (toast, lang, confirm, actions, ...)
+│   │   ├── features/
+│   │   │   ├── images/
+│   │   │   ├── backups/
+│   │   │   ├── volumes/
+│   │   │   ├── timeline/
+│   │   │   ├── settings/
+│   │   │   ├── analysis/
+│   │   │   ├── tools/
+│   │   │   ├── advanced/
+│   │   │   └── dashboard/
+│   │   └── core/i18n/        Translation files (en, fa, zh)
+│   ├── styles.css            Global styles (copied from old App.css)
+│   └── main.ts               Entry point
+├── src-tauri/                Backend (Rust, unchanged)
+│   └── src/
+│       └── lib.rs            All Tauri commands
 │   ├── Cargo.toml            Rust dependencies
 │   ├── tauri.conf.json       App config (name, icons, window)
 │   ├── capabilities/         Permissions
@@ -117,12 +127,12 @@ crateهای اصلی در `src-tauri/Cargo.toml`:
 
 ## وابستگی‌های فرانت‌اند
 
-- `react` + `react-dom`
+- `@angular/core` + `@angular/common` + `@angular/router`
 - `@tauri-apps/api` + `@tauri-apps/plugin-*`
-- `i18next` + `react-i18next`
-- `lucide-react` (آیکون‌ها)
+- `@lucide/angular` (آیکون‌ها)
+- Angular CLI (build + dev server)
 
-وابستگی‌های dev شامل `vite`، `typescript`، `@vitejs/plugin-react`، `vitepress`.
+وابستگی‌های dev شامل `@angular/cli`, `typescript`, `@tauri-apps/cli`.
 
 ## اجرای مستندات به‌صورت محلی
 
@@ -146,10 +156,13 @@ npm run docs:build
 
 ## سبک کد
 
-- **فرانت‌اند:** TypeScript strict mode، React تابعی، hooks
+- **فرانت‌اند:** حالت سخت‌گیرانه‌ی TypeScript، کامپوننت‌های standalone در Angular، سیگنال‌ها (signal، computed)
 - **بک‌اند:** Rust 2021 edition، `serde` برای سریالایز، دستورات async
 - **کامنت‌ها:** فقط انگلیسی (متن کاربر از طریق i18n ترجمه می‌شود)
 - **کلیدهای i18n:** انگلیسی، مقادیر ترجمه‌شده
+  **- قالب‌ها (Templates):** از کنترل‌جریان Angular استفاده کنید (@if، @for، @switch)
+  **- فیلدهای استفاده‌شده در template نباید private باشند** (قالب‌های Angular نمی‌توانند به اعضای private دسترسی داشته
+  باشند)
 
 ## مشکلات رایج
 
