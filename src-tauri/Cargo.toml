@@ -1,6 +1,6 @@
 [package]
 name = "docker-backup-manager"
-version = "1.4.0"
+version = "1.5.0"
 description = "Docker Backup Manager"
 authors = ["Mahdi Abedi"]
 edition = "2021"

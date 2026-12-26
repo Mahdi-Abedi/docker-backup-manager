@@ -1,0 +1,52 @@
+<div class="timeline-page">
+    <div class="timeline-inner">
+        <h2 class="settings-header"><span>🕒 {{ lang.t('timeline.title') }}</span></h2>
+
+        <div style="margin-bottom: 12px;">
+            <button (click)="load()" [disabled]="loading()" class="btn btn-secondary">
+                ↻ {{ lang.t('common.refresh') }}
+            </button>
+        </div>
+
+        @if (loading()) {
+            <p class="muted">{{ lang.t('toolbar.loading') }}</p>
+        } @else if (error()) {
+            <pre class="error">{{ error() }}</pre>
+        } @else if (groups().length === 0) {
+            <div class="empty-state">
+                <div class="empty-title">{{ lang.t('timeline.empty') }}</div>
+                <div class="empty-hint">{{ lang.t('timeline.emptyHint') }}</div>
+            </div>
+        } @else {
+            @for (group of groups(); track group.date) {
+                <div class="timeline-group">
+                    <div class="timeline-date">
+                        <strong>{{ group.date }}</strong>
+                        <span class="muted">{{ lang.t('timeline.count', {count: group.entries.length}) }}</span>
+                        <button class="btn btn-secondary mini"
+                                (click)="loadGroup(group)"
+                                [disabled]="busy()">
+                            📥 {{ lang.t('timeline.loadAll') }}
+                        </button>
+                    </div>
+                    <div class="timeline-entries">
+                        @for (b of group.entries; track b.path) {
+                            <div class="timeline-entry">
+                                @if (b.favorite) {
+                                    <span class="star-active">★</span>
+                                }
+                                <code class="ltr-cell">{{ b.name }}</code>
+                                <span class="muted ltr-cell">{{ b.size_mb.toFixed(1) }} MB</span>
+                                <button class="mini-btn"
+                                        (click)="loadSingle(b)"
+                                        [disabled]="busy()"
+                                        [title]="lang.t('common.load')">📥
+                                </button>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        }
+    </div>
+</div>

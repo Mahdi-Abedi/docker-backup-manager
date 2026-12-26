@@ -1,0 +1,396 @@
+<div class="settings-page">
+    <div class="settings-inner">
+        <h2 class="settings-header"><span>⚙ {{ lang.t('settings.title') }}</span></h2>
+
+        @if (loading()) {
+            <p>{{ lang.t('toolbar.loading') }}</p>
+        } @else if (draft(); as d) {
+            <section class="settings-section">
+                <h3>{{ lang.t('settings.sections.general') }}</h3>
+                <div class="settings-row">
+                    <div class="settings-label">
+                        <div class="settings-label-title">{{ lang.t('settings.backupDir') }}</div>
+                        <div class="settings-label-desc">{{ lang.t('settings.backupDirDesc') }}</div>
+                    </div>
+                    <div class="settings-control">
+                        <input class="text-input" [value]="d.backup_dir" readonly style="width: 260px" dir="ltr"/>
+                        <button class="btn btn-secondary" (click)="pickBackupDir()">
+                            📂 {{ lang.t('settings.changeDir') }}
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <section class="settings-section">
+                <h3>{{ lang.t('settings.sections.automation') }}</h3>
+                <div class="settings-row">
+                    <div class="settings-label">
+                        <div class="settings-label-title">{{ lang.t('settings.autoBackupEnabled') }}</div>
+                        <div class="settings-label-desc">{{ lang.t('settings.autoBackupDesc') }}</div>
+                    </div>
+                    <button class="toggle" [class.on]="d.auto_backup_enabled"
+                            (click)="patch('auto_backup_enabled', !d.auto_backup_enabled)"></button>
+                </div>
+                @if (d.auto_backup_enabled) {
+                    <div class="settings-row settings-subrow">
+                        <div class="settings-label">
+                            <div class="settings-label-title">{{ lang.t('settings.interval') }}</div>
+                        </div>
+                        <input class="text-input" type="number" min="1" style="width: 120px" dir="ltr"
+                               [value]="d.auto_backup_interval_minutes"
+                               (input)="onInput('auto_backup_interval_minutes', $event, true, 1)"/>
+                    </div>
+                }
+                <div class="settings-row">
+                    <div class="settings-label">
+                        <div class="settings-label-title">{{ lang.t('settings.autoBackupOnPull') }}</div>
+                        <div class="settings-label-desc">{{ lang.t('settings.autoBackupOnPullDesc') }}</div>
+                    </div>
+                    <button class="toggle" [class.on]="d.auto_backup_on_pull"
+                            (click)="patch('auto_backup_on_pull', !d.auto_backup_on_pull)"></button>
+                </div>
+                <div class="settings-row">
+                    <div class="settings-label">
+                        <div class="settings-label-title">{{ lang.t('settings.smartSchedule') }}</div>
+                        <div class="settings-label-desc">{{ lang.t('settings.smartScheduleDesc') }}</div>
+                    </div>
+                    <button class="toggle" [class.on]="d.smart_schedule"
+                            (click)="patch('smart_schedule', !d.smart_schedule)"></button>
+                </div>
+                @if (d.smart_schedule) {
+                    <div class="settings-row settings-subrow">
+                        <div class="settings-label">
+                            <div class="settings-label-title">{{ lang.t('settings.minBattery') }}</div>
+                        </div>
+                        <input class="text-input" type="number" min="1" max="100" style="width: 120px" dir="ltr"
+                               [value]="d.min_battery_percent"
+                               (input)="onInput('min_battery_percent', $event, true, 1, 100)"/>
+                    </div>
+                }
+            </section>
+
+            <section class="settings-section">
+                <h3>{{ lang.t('settings.sections.backupOptions') }}</h3>
+                <div class="settings-row">
+                    <div class="settings-label">
+                        <div class="settings-label-title">{{ lang.t('settings.compareIds') }}</div>
+                        <div class="settings-label-desc">{{ lang.t('settings.compareIdsDesc') }}</div>
+                    </div>
+                    <button class="toggle" [class.on]="d.compare_image_ids"
+                            (click)="patch('compare_image_ids', !d.compare_image_ids)"></button>
+                </div>
+                <div class="settings-row">
+                    <div class="settings-label">
+                        <div class="settings-label-title">{{ lang.t('settings.verifyChecksums') }}</div>
+                        <div class="settings-label-desc">{{ lang.t('settings.verifyChecksumsDesc') }}</div>
+                    </div>
+                    <button class="toggle" [class.on]="d.verify_checksums"
+                            (click)="patch('verify_checksums', !d.verify_checksums)"></button>
+                </div>
+                <div class="settings-row">
+                    <div class="settings-label">
+                        <div class="settings-label-title">{{ lang.t('settings.confirmLoad') }}</div>
+                        <div class="settings-label-desc">{{ lang.t('settings.confirmLoadDesc') }}</div>
+                    </div>
+                    <button class="toggle" [class.on]="d.confirm_load"
+                            (click)="patch('confirm_load', !d.confirm_load)"></button>
+                </div>
+                <div class="settings-row">
+                    <div class="settings-label">
+                        <div class="settings-label-title">{{ lang.t('settings.versionedFilenames') }}</div>
+                        <div class="settings-label-desc">{{ lang.t('settings.versionedFilenamesDesc') }}</div>
+                    </div>
+                    <button class="toggle" [class.on]="d.versioned_filenames"
+                            (click)="patch('versioned_filenames', !d.versioned_filenames)"></button>
+                </div>
+                <div class="settings-row">
+                    <div class="settings-label">
+                        <div class="settings-label-title">{{ lang.t('settings.smartBackup') }}</div>
+                        <div class="settings-label-desc">{{ lang.t('settings.smartBackupDesc') }}</div>
+                    </div>
+                    <button class="toggle" [class.on]="d.smart_backup_only_changed"
+                            (click)="patch('smart_backup_only_changed', !d.smart_backup_only_changed)"></button>
+                </div>
+                <div class="settings-row">
+                    <div class="settings-label">
+                        <div class="settings-label-title">{{ lang.t('settings.incrementalBackup') }}</div>
+                        <div class="settings-label-desc">{{ lang.t('settings.incrementalBackupDesc') }}</div>
+                    </div>
+                    <button class="toggle" [class.on]="d.incremental_backup_enabled"
+                            (click)="patch('incremental_backup_enabled', !d.incremental_backup_enabled)"></button>
+                </div>
+            </section>
+
+            <section class="settings-section">
+                <h3>{{ lang.t('settings.sections.compression') }}</h3>
+                <div class="settings-row">
+                    <div class="settings-label">
+                        <div class="settings-label-title">{{ lang.t('settings.compress') }}</div>
+                        <div class="settings-label-desc">{{ lang.t('settings.compressDesc') }}</div>
+                    </div>
+                    <button class="toggle" [class.on]="d.compress_backups"
+                            (click)="patch('compress_backups', !d.compress_backups)"></button>
+                </div>
+                @if (d.compress_backups) {
+                    <div class="settings-row settings-subrow">
+                        <div class="settings-label">
+                            <div class="settings-label-title">{{ lang.t('settings.compressionAlgo') }}</div>
+                            <div class="settings-label-desc">{{ lang.t('settings.compressionAlgoDesc') }}</div>
+                        </div>
+                        <select class="text-input" style="width: 180px" [value]="d.compression_algorithm"
+                                (change)="onInput('compression_algorithm', $event)">
+                            <option value="gzip">{{ lang.t('compression.gzip') }}</option>
+                            <option value="zstd">{{ lang.t('compression.zstd') }}</option>
+                        </select>
+                    </div>
+                    <div class="settings-row settings-subrow">
+                        <div class="settings-label">
+                            <div class="settings-label-title">{{ lang.t('settings.compressionLevel') }}</div>
+                            <div class="settings-label-desc">{{ lang.t('settings.compressionLevelDesc') }}</div>
+                        </div>
+                        <input class="text-input" type="number" min="1" style="width: 120px" dir="ltr"
+                               [value]="d.compression_level"
+                               (input)="onInput('compression_level', $event, true, 1, 19)"/>
+                    </div>
+                }
+            </section>
+
+            <section class="settings-section">
+                <h3>{{ lang.t('settings.sections.storage') }}</h3>
+                <div class="settings-row">
+                    <div class="settings-label">
+                        <div class="settings-label-title">{{ lang.t('settings.splitSize') }}</div>
+                        <div class="settings-label-desc">{{ lang.t('settings.splitSizeDesc') }}</div>
+                    </div>
+                    <input class="text-input" type="number" min="0" style="width: 120px" dir="ltr"
+                           [value]="d.split_size_mb"
+                           (input)="onInput('split_size_mb', $event, true, 0)"/>
+                </div>
+                <div class="settings-row">
+                    <div class="settings-label">
+                        <div class="settings-label-title">{{ lang.t('settings.secondaryDir') }}</div>
+                        <div class="settings-label-desc">{{ lang.t('settings.secondaryDirDesc') }}</div>
+                    </div>
+                    <div class="settings-control">
+                        <input class="text-input" [value]="d.secondary_backup_dir" readonly style="width: 260px"
+                               dir="ltr"
+                               [placeholder]="lang.t('settings.secondaryDirPlaceholder')"/>
+                        <button class="btn btn-secondary" (click)="pickSecondaryDir()">📂</button>
+                        @if (d.secondary_backup_dir) {
+                            <button class="btn btn-secondary" (click)="patch('secondary_backup_dir', '')">✕</button>
+                        }
+                    </div>
+                </div>
+                <div class="settings-row">
+                    <div class="settings-label">
+                        <div class="settings-label-title">{{ lang.t('settings.cleanupMaxAge') }}</div>
+                        <div class="settings-label-desc">{{ lang.t('settings.cleanupMaxAgeDesc') }}</div>
+                    </div>
+                    <input class="text-input" type="number" min="0" style="width: 120px" dir="ltr"
+                           [value]="d.cleanup_max_age_days"
+                           (input)="onInput('cleanup_max_age_days', $event, true, 0)"/>
+                </div>
+            </section>
+
+            <section class="settings-section">
+                <h3>{{ lang.t('settings.sections.hooks') }}</h3>
+                <div class="settings-row">
+                    <div class="settings-label">
+                        <div class="settings-label-title">{{ lang.t('settings.preSaveHook') }}</div>
+                        <div class="settings-label-desc">{{ lang.t('settings.preSaveHookDesc') }}</div>
+                    </div>
+                </div>
+                <div class="settings-row settings-subrow">
+          <textarea class="text-input hook-input" rows="2" dir="ltr"
+                    [value]="d.pre_save_hook" (input)="onInput('pre_save_hook', $event)"
+                    placeholder="echo 'pre-save'"></textarea>
+                </div>
+                <div class="settings-row">
+                    <div class="settings-label">
+                        <div class="settings-label-title">{{ lang.t('settings.postSaveHook') }}</div>
+                        <div class="settings-label-desc">{{ lang.t('settings.postSaveHookDesc') }}</div>
+                    </div>
+                </div>
+                <div class="settings-row settings-subrow">
+          <textarea class="text-input hook-input" rows="2" dir="ltr"
+                    [value]="d.post_save_hook" (input)="onInput('post_save_hook', $event)"
+                    placeholder="echo 'post-save'"></textarea>
+                </div>
+            </section>
+
+            <section class="settings-section">
+                <h3>{{ lang.t('settings.sections.security') }}</h3>
+                <div class="settings-row">
+                    <div class="settings-label">
+                        <div class="settings-label-title">{{ lang.t('settings.encryptBackups') }}</div>
+                        <div class="settings-label-desc">{{ lang.t('settings.encryptBackupsDesc') }}</div>
+                    </div>
+                    <button class="toggle" [class.on]="d.encrypt_backups"
+                            (click)="patch('encrypt_backups', !d.encrypt_backups)"></button>
+                </div>
+            </section>
+
+            <section class="settings-section">
+                <h3>{{ lang.t('settings.sections.system') }}</h3>
+                <div class="settings-row">
+                    <div class="settings-label">
+                        <div class="settings-label-title">{{ lang.t('settings.closeToTray') }}</div>
+                        <div class="settings-label-desc">{{ lang.t('settings.closeToTrayDesc') }}</div>
+                    </div>
+                    <button class="toggle" [class.on]="d.close_to_tray"
+                            (click)="patch('close_to_tray', !d.close_to_tray)"></button>
+                </div>
+                <div class="settings-row">
+                    <div class="settings-label">
+                        <div class="settings-label-title">{{ lang.t('settings.keepLast') }}</div>
+                        <div class="settings-label-desc">{{ lang.t('settings.keepLastDesc') }}</div>
+                    </div>
+                    <input class="text-input" type="number" min="0" style="width: 120px" dir="ltr"
+                           [value]="d.keep_last_backups"
+                           (input)="onInput('keep_last_backups', $event, true, 0)"/>
+                </div>
+                <div class="settings-row">
+                    <div class="settings-label">
+                        <div class="settings-label-title">{{ lang.t('settings.staleHours') }}</div>
+                        <div class="settings-label-desc">{{ lang.t('settings.staleHoursDesc') }}</div>
+                    </div>
+                    <input class="text-input" type="number" min="1" style="width: 120px" dir="ltr"
+                           [value]="d.stale_hours"
+                           (input)="onInput('stale_hours', $event, true, 1)"/>
+                </div>
+                <div class="settings-row">
+                    <div class="settings-label">
+                        <div class="settings-label-title">{{ lang.t('settings.watchFolder') }}</div>
+                        <div class="settings-label-desc">{{ lang.t('settings.watchFolderDesc') }}</div>
+                    </div>
+                    <button class="toggle" [class.on]="d.watch_folder"
+                            (click)="patch('watch_folder', !d.watch_folder)"></button>
+                </div>
+                <div class="settings-row">
+                    <div class="settings-label">
+                        <div class="settings-label-title">{{ lang.t('settings.exportFormat') }}</div>
+                        <div class="settings-label-desc">{{ lang.t('settings.exportFormatDesc') }}</div>
+                    </div>
+                    <select class="text-input" style="width: 180px" [value]="d.export_format"
+                            (change)="onInput('export_format', $event)">
+                        <option value="docker">{{ lang.t('format.docker') }}</option>
+                        <option value="oci">{{ lang.t('format.oci') }}</option>
+                    </select>
+                </div>
+            </section>
+
+            <section class="settings-section">
+                <h3>{{ lang.t('settings.sections.performance') }}</h3>
+                <div class="settings-row">
+                    <div class="settings-label">
+                        <div class="settings-label-title">{{ lang.t('settings.parallelSaveCount') }}</div>
+                        <div class="settings-label-desc">{{ lang.t('settings.parallelSaveCountDesc') }}</div>
+                    </div>
+                    <input class="text-input" type="number" min="1" max="8" style="width: 100px" dir="ltr"
+                           [value]="d.parallel_save_count"
+                           (input)="onInput('parallel_save_count', $event, true, 1, 8)"/>
+                </div>
+                <div class="settings-row">
+                    <div class="settings-label">
+                        <div class="settings-label-title">{{ lang.t('settings.resumeEnabled') }}</div>
+                        <div class="settings-label-desc">{{ lang.t('settings.resumeEnabledDesc') }}</div>
+                    </div>
+                    <button class="toggle" [class.on]="d.resume_enabled"
+                            (click)="patch('resume_enabled', !d.resume_enabled)"></button>
+                </div>
+            </section>
+
+            <section class="settings-section">
+                <h3>{{ lang.t('settings.sections.scheduling') }}</h3>
+                <div class="settings-row">
+                    <div class="settings-label">
+                        <div class="settings-label-title">{{ lang.t('settings.cronEnabled') }}</div>
+                        <div class="settings-label-desc">{{ lang.t('settings.cronEnabledDesc') }}</div>
+                    </div>
+                    <button class="toggle" [class.on]="d.cron_enabled"
+                            (click)="patch('cron_enabled', !d.cron_enabled)"></button>
+                </div>
+                <div class="settings-row">
+                    <div class="settings-label">
+                        <div class="settings-label-title">{{ lang.t('settings.autoValidateInterval') }}</div>
+                        <div class="settings-label-desc">{{ lang.t('settings.autoValidateIntervalDesc') }}</div>
+                    </div>
+                    <input class="text-input" type="number" min="0" style="width: 100px" dir="ltr"
+                           [value]="d.auto_validate_interval_days"
+                           (input)="onInput('auto_validate_interval_days', $event, true, 0)"/>
+                </div>
+            </section>
+
+            <section class="settings-section">
+                <h3>{{ lang.t('settings.sections.gfsRetention') }}</h3>
+                <div class="settings-row">
+                    <div class="settings-label">
+                        <div class="settings-label-title">{{ lang.t('settings.gfsKeepDaily') }}</div>
+                        <div class="settings-label-desc">{{ lang.t('settings.gfsKeepDailyDesc') }}</div>
+                    </div>
+                    <input class="text-input" type="number" min="0" style="width: 100px" dir="ltr"
+                           [value]="d.gfs_keep_daily"
+                           (input)="onInput('gfs_keep_daily', $event, true, 0)"/>
+                </div>
+                <div class="settings-row">
+                    <div class="settings-label">
+                        <div class="settings-label-title">{{ lang.t('settings.gfsKeepWeekly') }}</div>
+                    </div>
+                    <input class="text-input" type="number" min="0" style="width: 100px" dir="ltr"
+                           [value]="d.gfs_keep_weekly"
+                           (input)="onInput('gfs_keep_weekly', $event, true, 0)"/>
+                </div>
+                <div class="settings-row">
+                    <div class="settings-label">
+                        <div class="settings-label-title">{{ lang.t('settings.gfsKeepMonthly') }}</div>
+                    </div>
+                    <input class="text-input" type="number" min="0" style="width: 100px" dir="ltr"
+                           [value]="d.gfs_keep_monthly"
+                           (input)="onInput('gfs_keep_monthly', $event, true, 0)"/>
+                </div>
+                <div class="settings-row">
+                    <div class="settings-label">
+                        <div class="settings-label-title">{{ lang.t('settings.diskWarningThreshold') }}</div>
+                        <div class="settings-label-desc">{{ lang.t('settings.diskWarningThresholdDesc') }}</div>
+                    </div>
+                    <input class="text-input" type="number" min="100" style="width: 120px" dir="ltr"
+                           [value]="d.disk_warning_threshold_mb"
+                           (input)="onInput('disk_warning_threshold_mb', $event, true, 100)"/>
+                </div>
+            </section>
+
+            <section class="settings-section">
+                <h3>{{ lang.t('settings.sections.integrityMigration') }}</h3>
+                <div class="settings-row">
+                    <div class="settings-label">
+                        <div class="settings-label-title">{{ lang.t('settings.integrityChain') }}</div>
+                        <div class="settings-label-desc">{{ lang.t('settings.integrityChainDesc') }}</div>
+                    </div>
+                    <button class="toggle" [class.on]="d.integrity_chain_enabled"
+                            (click)="patch('integrity_chain_enabled', !d.integrity_chain_enabled)"></button>
+                </div>
+                <div class="settings-row">
+                    <div class="settings-label">
+                        <div class="settings-label-title">{{ lang.t('settings.migrationIncludeSettings') }}</div>
+                        <div class="settings-label-desc">{{ lang.t('settings.migrationIncludeSettingsDesc') }}</div>
+                    </div>
+                    <button class="toggle" [class.on]="d.migration_include_settings"
+                            (click)="patch('migration_include_settings', !d.migration_include_settings)"></button>
+                </div>
+            </section>
+
+            <div class="settings-actions">
+                @if (dirty()) {
+                    <span class="unsaved-badge">{{ lang.t('settings.unsavedChanges') }}</span>
+                }
+                <span style="flex: 1"></span>
+                <button class="btn btn-secondary" (click)="discard()"
+                        [disabled]="!dirty()">{{ lang.t('settings.discard') }}
+                </button>
+                <button class="btn btn-primary" (click)="save()" [disabled]="!dirty() || saving()">
+                    {{ saving() ? lang.t('toolbar.saving') : lang.t('settings.saveChanges') }}
+                </button>
+            </div>
+        }
+    </div>
+</div>

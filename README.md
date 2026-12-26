@@ -198,7 +198,7 @@ npm run docs:dev
 ## 🏗️ Tech Stack
 
 - **Tauri 2** — Cross-platform desktop framework
-- **React + TypeScript** — Frontend
+- **Angular** — Frontend
 - **Rust** — Backend (with `aes-gcm`, `sha2`, `notify`, `chrono`, `zstd`, `cron`, `reqwest`)
 - **Lucide** — Icons
 - **i18next** — Internationalization
@@ -220,7 +220,7 @@ The only requirement is to include the original copyright notice and license tex
 
 - [Tauri](https://tauri.app/) — Desktop framework (MIT/Apache 2.0)
 - [Lucide](https://lucide.dev/) — Icons (ISC)
-- [React](https://react.dev/) — UI framework (MIT)
+- [Angular](https://angular.dev/) — UI framework (MIT)
 - [i18next](https://www.i18next.com/) — Internationalization (MIT)
 - [VitePress](https://vitepress.dev/) — Documentation (MIT)
 - [aes-gcm](https://crates.io/crates/aes-gcm) — Encryption (MIT/Apache 2.0)
@@ -427,7 +427,7 @@ npm run docs:dev
 ## 🏗️ تکنولوژی‌ها
 
 - **Tauri 2** — فریم‌ورک دسکتاپ cross-platform
-- **React + TypeScript** — فرانت‌اند
+- **Angular** — فرانت‌اند
 - **Rust** — بک‌اند (با `aes-gcm`، `sha2`، `notify`، `chrono`، `zstd`، `cron`، `reqwest`)
 - **Lucide** — آیکون‌ها
 - **i18next** — چندزبانه‌سازی
@@ -449,7 +449,7 @@ npm run docs:dev
 
 - [Tauri](https://tauri.app/) — فریم‌ورک دسکتاپ (MIT/Apache 2.0)
 - [Lucide](https://lucide.dev/) — آیکون‌ها (ISC)
-- [React](https://react.dev/) — فریم‌ورک UI (MIT)
+- [Angular](https://angular.dev/) — فریم‌ورک UI (MIT)
 - [i18next](https://www.i18next.com/) — چندزبانه‌سازی (MIT)
 - [VitePress](https://vitepress.dev/) — مستندات (MIT)
 - [aes-gcm](https://crates.io/crates/aes-gcm) — رمزنگاری (MIT/Apache 2.0)

@@ -10,6 +10,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## English
 
+## 1.5.0 - 2026-12-26
+
+- Frontend migrated from React to Angular
+- All features and UI preserved
+
 ### [1.4.0] - 2026-12-22
 
 ### Added (22 new features)
@@ -216,6 +221,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ---
 
 ## فارسی
+
+### 1.5.0 - 2026-12-26
+
+- مهاجرت از React به Angular
+- تمام قابلیت‌ها و رابط کاربری حفظ شد
 
 ### [1.4.0] - 2026-12-22
 

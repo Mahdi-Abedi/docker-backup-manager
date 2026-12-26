@@ -1,0 +1,962 @@
+import {
+    Component,
+    OnInit,
+    OnDestroy,
+    signal,
+    computed,
+    inject,
+    HostListener,
+    ElementRef,
+    ViewChild
+} from '@angular/core';
+import {invoke} from '@tauri-apps/api/core';
+import {listen, type UnlistenFn} from '@tauri-apps/api/event';
+import {getCurrentWebview} from '@tauri-apps/api/webview';
+import {
+    LucideBox, LucideFileText, LucideHardDrive, LucideClock, LucideHeart,
+    LucideShieldCheck, LucideGitCompare, LucideBarChart3, LucideSearch,
+    LucideCamera, LucideSparkles, LucideTrash2, LucideUsb, LucideFilePlus,
+    LucideFileSpreadsheet, LucideCalendar, LucideContainer, LucideWand2,
+    LucideArchive, LucideGitBranch, LucideListChecks, LucideCloudDownload,
+    LucideShieldAlert, LucideCalculator, LucideSettings, LucidePanelLeftClose,
+    LucidePanelLeftOpen, LucideGlobe, LucideSun, LucideMoon, LucideMoreVertical,
+    LucideLayoutDashboard, LucidePackage, LucideLock, LucideUnlock,
+    LucideTerminal, LucideAlertTriangle, LucideBattery, LucideBatteryCharging,
+    LucideBatteryLow, LucideChevronUp, LucideChevronDown, LucideSave, LucidePencil,
+    LucideEye, LucideLayers, LucideEraser, LucideArrowUpDown, LucideDownload,
+    LucideFolderOpen, LucideFilter, LucideRefreshCw, LucideX, LucideSquare,
+} from '@lucide/angular';
+
+import {ImagesComponent} from './features/images/images.component';
+import {BackupsComponent} from './features/backups/backups.component';
+import {VolumesComponent} from './features/volumes/volumes.component';
+import {SettingsComponent} from './features/settings/settings.component';
+import {TimelineComponent} from './features/timeline/timeline.component';
+import {HealthReportComponent} from './features/analysis/health-report.component';
+import {ValidateAllComponent} from './features/analysis/validate-all.component';
+import {CompareTwoComponent} from './features/analysis/compare-two.component';
+import {SizeHistoryComponent} from './features/analysis/size-history.component';
+import {DeepSearchComponent} from './features/analysis/deep-search.component';
+import {CleanupAgeComponent} from './features/analysis/cleanup-age.component';
+import {SnapshotsComponent} from './features/tools/snapshots.component';
+import {RegistryComponent} from './features/tools/registry.component';
+import {CleanupComponent} from './features/tools/cleanup.component';
+import {ReportComponent} from './features/tools/report.component';
+import {PortableComponent} from './features/tools/portable.component';
+import {ImportAnywhereComponent} from './features/tools/import-anywhere.component';
+import {EncryptionModalComponent} from './features/tools/encryption-modal.component';
+import {DiskUsageComponent} from './features/tools/disk-usage.component';
+import {PruneComponent} from './features/tools/prune.component';
+import {ComposeComponent} from './features/images/compose.component';
+import {ProfilesComponent} from './features/images/profiles.component';
+import {FilterModalComponent} from './features/backups/filter-modal.component';
+import {SaveMetadataModalComponent} from './features/images/save-metadata-modal.component';
+import {DashboardComponent} from './features/dashboard/dashboard.component';
+import {SchedulesComponent} from './features/advanced/schedules.component';
+import {ContainerSnapshotsComponent} from './features/advanced/container-snapshots.component';
+import {MigrationComponent} from './features/advanced/migration.component';
+import {PointInTimeComponent} from './features/advanced/point-in-time.component';
+import {LayerDiffComponent} from './features/advanced/layer-diff.component';
+import {LayerSearchComponent} from './features/advanced/layer-search.component';
+import {DockerHubImportComponent} from './features/advanced/dockerhub-import.component';
+import {GfsRotationComponent} from './features/advanced/gfs-rotation.component';
+import {IntegrityComponent} from './features/advanced/integrity.component';
+import {DiskForecastComponent} from './features/advanced/disk-forecast.component';
+
+import {ToastService} from './core/toast.service';
+import {LangService, LANGS} from './core/lang.service';
+import {ConfirmService} from './core/confirm.service';
+import {PreviewService} from './core/preview.service';
+import {ContextMenuService, ContextMenuItem} from './core/context-menu.service';
+import {ActionsService} from './core/actions.service';
+import {LogsService} from './core/logs.service';
+import {SearchService} from './core/search.service';
+import {ErrorService} from './core/error.service';
+import {ProgressService} from './core/progress.service';
+import {SelectionService} from './core/selection.service';
+import {AnalysisService} from './features/analysis/analysis.service';
+import {ToolsService} from './features/tools/tools.service';
+import {AdvancedService} from './features/advanced/advanced.service';
+import {FilterService} from './core/filter.service';
+import {ModalService} from './core/modal.service';
+import {UiService} from './core/ui.service';
+import {open} from '@tauri-apps/plugin-dialog';
+
+interface BatteryInfo {
+    has_battery: boolean;
+    percent: number;
+    charging: boolean;
+}
+
+interface BackupFile {
+    name: string;
+    path: string;
+    size_mb: number;
+    favorite: boolean;
+}
+
+interface SettingsShape {
+    backup_dir: string;
+    watch_folder: boolean;
+    stale_hours: number;
+    min_battery_percent: number;
+}
+
+@Component({
+    selector: 'app-root',
+    standalone: true,
+    imports: [
+        LucideBox, LucideFileText, LucideHardDrive, LucideClock, LucideHeart,
+        LucideShieldCheck, LucideGitCompare, LucideBarChart3, LucideSearch,
+        LucideCamera, LucideSparkles, LucideTrash2, LucideUsb, LucideFilePlus,
+        LucideFileSpreadsheet, LucideCalendar, LucideContainer, LucideWand2,
+        LucideArchive, LucideGitBranch, LucideListChecks, LucideCloudDownload,
+        LucideShieldAlert, LucideCalculator, LucideSettings, LucidePanelLeftClose,
+        LucidePanelLeftOpen, LucideGlobe, LucideSun, LucideMoon, LucideMoreVertical,
+        LucideLayoutDashboard, LucidePackage, LucideLock, LucideUnlock,
+        LucideTerminal, LucideAlertTriangle, LucideBattery, LucideBatteryCharging,
+        LucideBatteryLow, LucideChevronUp, LucideChevronDown, LucideSave, LucidePencil,
+        LucideEye, LucideLayers, LucideEraser, LucideArrowUpDown, LucideDownload,
+        LucideFolderOpen, LucideFilter, LucideRefreshCw, LucideX, LucideSquare,
+        ImagesComponent, BackupsComponent, VolumesComponent, SettingsComponent, TimelineComponent,
+        HealthReportComponent, ValidateAllComponent, CompareTwoComponent,
+        SizeHistoryComponent, DeepSearchComponent, CleanupAgeComponent,
+        SnapshotsComponent, RegistryComponent, CleanupComponent, ReportComponent,
+        PortableComponent, ImportAnywhereComponent, EncryptionModalComponent,
+        DiskUsageComponent, PruneComponent, ComposeComponent, ProfilesComponent,
+        FilterModalComponent, SaveMetadataModalComponent, DashboardComponent,
+        SchedulesComponent, ContainerSnapshotsComponent, MigrationComponent,
+        PointInTimeComponent, LayerDiffComponent, LayerSearchComponent,
+        DockerHubImportComponent, GfsRotationComponent, IntegrityComponent, DiskForecastComponent,
+    ],
+    templateUrl: './app.component.html',
+    styleUrl: './app.component.css',
+})
+export class AppComponent implements OnInit, OnDestroy {
+    toastService = inject(ToastService);
+    lang = inject(LangService);
+    confirm = inject(ConfirmService);
+    preview = inject(PreviewService);
+    ctxMenu = inject(ContextMenuService);
+    actions = inject(ActionsService);
+    logs = inject(LogsService);
+    search = inject(SearchService);
+    error = inject(ErrorService);
+    progress = inject(ProgressService);
+    selection = inject(SelectionService);
+    analysis = inject(AnalysisService);
+    tools = inject(ToolsService);
+    advanced = inject(AdvancedService);
+    filter = inject(FilterService);
+    modal = inject(ModalService);
+    ui = inject(UiService);
+
+    LANGS = LANGS;
+
+    activeTab = signal<string>('images');
+    darkMode = signal<boolean>(false);
+    sidebarCollapsed = signal<boolean>(false);
+    showLangMenu = signal(false);
+    showMainMenu = signal(false);
+    showActionsMenu = signal(false);
+    showCommandPalette = signal(false);
+    paletteQuery = signal('');
+    paletteIndex = signal(0);
+
+    dockerRunning = signal<boolean | null>(null);
+    dockerContext = signal<string>('');
+    contextBannerDismissed = signal(false);
+    startingDocker = signal(false);
+    dockerStartProgress = signal(0);
+    pendingWatcherFile = signal<string | null>(null);
+
+    imagesCount = signal(0);
+    backupsCount = signal(0);
+    totalBackupMB = signal(0);
+    favoriteCount = signal(0);
+    lastBackupTs = signal(0);
+    batteryInfo = signal<BatteryInfo | null>(null);
+    settingsCache = signal<SettingsShape | null>(null);
+
+    @ViewChild('cmdInput') cmdInput?: ElementRef<HTMLInputElement>;
+    nextLang = computed(() => {
+        const idx = LANGS.findIndex(l => l.code === this.lang.lang());
+        return LANGS[(idx + 1) % LANGS.length];
+    });
+    commands = computed(() => {
+        const t = (k: string, p?: any) => this.lang.t(k, p);
+        const list: { id: string; label: string; icon: string; action: () => void; keywords: string }[] = [
+            {
+                id: 'refresh',
+                label: t('common.refresh'),
+                icon: '↻',
+                action: () => this.actions.emit('refresh'),
+                keywords: 'refresh reload update'
+            },
+            {
+                id: 'dashboard',
+                label: t('dashboard.open'),
+                icon: '🏠',
+                action: () => this.modal.openDashboard(),
+                keywords: 'dashboard stats overview'
+            },
+            {
+                id: 'diskUsage',
+                label: t('diskUsage.open'),
+                icon: '💾',
+                action: () => this.ui.showDiskUsage.set(true),
+                keywords: 'disk usage space'
+            },
+            {
+                id: 'settings',
+                label: t('settings.title'),
+                icon: '⚙',
+                action: () => this.setTab('settings'),
+                keywords: 'settings preferences config'
+            },
+            {
+                id: 'images',
+                label: t('tabs.images'),
+                icon: '📦',
+                action: () => this.setTab('images'),
+                keywords: 'images docker'
+            },
+            {
+                id: 'backups',
+                label: t('tabs.backups'),
+                icon: '📄',
+                action: () => this.setTab('backups'),
+                keywords: 'backups files'
+            },
+            {
+                id: 'volumes',
+                label: t('volumes.title'),
+                icon: '💽',
+                action: () => this.setTab('volumes'),
+                keywords: 'volumes'
+            },
+            {
+                id: 'timeline',
+                label: t('timeline.title'),
+                icon: '🕒',
+                action: () => this.setTab('timeline'),
+                keywords: 'timeline history'
+            },
+            {
+                id: 'compose',
+                label: t('compose.button'),
+                icon: '📄',
+                action: () => this.ui.showCompose.set(true),
+                keywords: 'docker compose yml'
+            },
+            {
+                id: 'profiles',
+                label: t('profiles.button'),
+                icon: '📁',
+                action: () => this.ui.showProfiles.set(true),
+                keywords: 'profiles presets'
+            },
+            {
+                id: 'registry',
+                label: t('registry.open'),
+                icon: '📦',
+                action: () => this.tools.openRegistry(),
+                keywords: 'registry docker push pull'
+            },
+            {
+                id: 'prune',
+                label: t('prune.button'),
+                icon: '🧹',
+                action: () => this.ui.showPrune.set(true),
+                keywords: 'prune clean dangling'
+            },
+            {
+                id: 'snapshots',
+                label: t('snapshots.open'),
+                icon: '📸',
+                action: () => this.tools.openSnapshots(),
+                keywords: 'snapshot save state'
+            },
+            {
+                id: 'cleanup',
+                label: t('cleanup.open'),
+                icon: '✨',
+                action: () => this.tools.openCleanup(),
+                keywords: 'cleanup suggestions'
+            },
+            {
+                id: 'report',
+                label: t('report.open'),
+                icon: '📊',
+                action: () => this.tools.openReport(),
+                keywords: 'report export html markdown'
+            },
+            {
+                id: 'portable',
+                label: t('portable.open'),
+                icon: '💾',
+                action: () => this.tools.openPortable(),
+                keywords: 'portable usb export import'
+            },
+            {
+                id: 'importAnywhere',
+                label: t('importAnywhere.open'),
+                icon: '➕',
+                action: () => this.tools.openImportAnywhere(),
+                keywords: 'import anywhere'
+            },
+            {
+                id: 'compareTwo',
+                label: t('compareTwo.open'),
+                icon: '🔀',
+                action: () => this.analysis.openCompareTwo(),
+                keywords: 'compare two backups diff'
+            },
+            {
+                id: 'validateAll',
+                label: t('validateAll.open'),
+                icon: '✓',
+                action: () => this.analysis.openValidateAll(),
+                keywords: 'validate all backups'
+            },
+            {
+                id: 'health',
+                label: t('health.open'),
+                icon: '❤',
+                action: () => this.analysis.openHealth(),
+                keywords: 'health report status'
+            },
+            {
+                id: 'sizeHistory',
+                label: t('sizeHistory.open'),
+                icon: '📊',
+                action: () => this.analysis.openSizeHistory(),
+                keywords: 'size history chart'
+            },
+            {
+                id: 'deepSearch',
+                label: t('deepSearch.open'),
+                icon: '🔍',
+                action: () => this.analysis.openDeepSearch(),
+                keywords: 'deep search notes tags'
+            },
+            {
+                id: 'cleanupAge',
+                label: t('cleanupAge.open'),
+                icon: '🗑',
+                action: () => this.analysis.openCleanupAge(),
+                keywords: 'cleanup age old delete'
+            },
+            {
+                id: 'schedules',
+                label: t('schedules.open'),
+                icon: '📅',
+                action: () => this.advanced.openSchedules(),
+                keywords: 'schedule cron'
+            },
+            {
+                id: 'containerSnapshots',
+                label: t('containerSnapshots.open'),
+                icon: '📦',
+                action: () => this.advanced.openContainerSnapshots(),
+                keywords: 'container snapshot'
+            },
+            {
+                id: 'migration',
+                label: t('migration.open'),
+                icon: '🪄',
+                action: () => this.advanced.openMigration(),
+                keywords: 'migration transfer export'
+            },
+            {
+                id: 'pointInTime',
+                label: t('pointInTime.open'),
+                icon: '📦',
+                action: () => this.advanced.openPointInTime(),
+                keywords: 'point in time restore'
+            },
+            {
+                id: 'layerDiff',
+                label: t('layerDiff.open'),
+                icon: '🌿',
+                action: () => this.advanced.openLayerDiff(),
+                keywords: 'layer diff compare'
+            },
+            {
+                id: 'layerSearch',
+                label: t('layerSearch.open'),
+                icon: '✓',
+                action: () => this.advanced.openLayerSearch(),
+                keywords: 'layer search find'
+            },
+            {
+                id: 'dockerHubImport',
+                label: t('dockerHubImport.open'),
+                icon: '☁',
+                action: () => this.advanced.openDockerHubImport(),
+                keywords: 'dockerhub import user'
+            },
+            {
+                id: 'gfsRotation',
+                label: t('gfsRotation.open'),
+                icon: '✓',
+                action: () => this.advanced.openGfsRotation(),
+                keywords: 'gfs rotation daily weekly monthly'
+            },
+            {
+                id: 'integrity',
+                label: t('integrity.open'),
+                icon: '🛡',
+                action: () => this.advanced.openIntegrity(),
+                keywords: 'integrity chain verify hash'
+            },
+            {
+                id: 'diskForecast',
+                label: t('diskForecast.open'),
+                icon: '🧮',
+                action: () => this.advanced.openDiskForecast(),
+                keywords: 'disk forecast predict growth'
+            },
+            {
+                id: 'theme',
+                label: this.darkMode() ? t('theme.light') : t('theme.dark'),
+                icon: '☾',
+                action: () => this.toggleDark(),
+                keywords: 'theme dark light mode'
+            },
+            {
+                id: 'lang',
+                label: t('lang.switchTo', {next: this.nextLang().nativeName}),
+                icon: '🌐',
+                action: () => this.setLang(this.nextLang().code),
+                keywords: 'language lang'
+            },
+        ];
+        if (this.activeTab() === 'images') {
+            list.splice(1, 0, {
+                id: 'saveAll',
+                label: t('toolbar.saveAll'),
+                icon: '💾',
+                action: () => this.actions.emit('saveAll'),
+                keywords: 'save backup all'
+            });
+            list.splice(2, 0, {
+                id: 'saveWithMeta',
+                label: t('toolbar.saveWithMeta'),
+                icon: '💾',
+                action: () => this.modal.openSaveMetadata(),
+                keywords: 'save metadata notes tags'
+            });
+        }
+        if (this.activeTab() === 'backups') {
+            list.splice(1, 0, {
+                id: 'loadAll',
+                label: t('toolbar.loadAll'),
+                icon: '📥',
+                action: () => this.actions.emit('loadAll'),
+                keywords: 'load restore all'
+            });
+        }
+        return list;
+    });
+    filteredCommands = computed(() => {
+        const q = this.paletteQuery().trim().toLowerCase();
+        if (!q) return this.commands();
+        return this.commands().filter(c => c.label.toLowerCase().includes(q) || c.keywords.toLowerCase().includes(q));
+    });
+    private unlisteners: UnlistenFn[] = [];
+    private intervals: any[] = [];
+    private unlistenDrag?: () => void;
+    private offCountsRefresh?: () => void;
+    private offSettingsRefresh?: () => void;
+
+    async ngOnInit() {
+        if (localStorage.getItem('dbm-theme') === 'dark') this.darkMode.set(true);
+        if (localStorage.getItem('dbm-sidebar-collapsed') === 'true') this.sidebarCollapsed.set(true);
+        this.applyTheme();
+
+        this.refreshCounts();
+        this.checkDocker();
+        this.loadBattery();
+        this.loadContext();
+        this.loadSettingsCache();
+
+        setTimeout(() => {
+            const s = this.settingsCache();
+            if (s?.watch_folder) {
+                invoke('start_file_watcher').catch(() => {
+                });
+            }
+        }, 500);
+
+        // Event listeners
+        await this.setupEventListeners();
+
+        // Drag & drop
+        (async () => {
+            const webview = getCurrentWebview();
+            this.unlistenDrag = await webview.onDragDropEvent((event: any) => {
+                if (event.payload.type === 'drop') {
+                    const paths = (event.payload.paths as string[]).filter(p => {
+                        const name = p.split(/[\\/]/).pop() || '';
+                        return name.endsWith('.tar') || name.endsWith('.tar.gz')
+                            || name.endsWith('.tar.zst') || name.endsWith('.enc');
+                    });
+                    if (paths.length === 0) return;
+                    this.handleDroppedFiles(paths);
+                }
+            });
+        })();
+
+        // Refresh counts
+        this.offCountsRefresh = this.actions.on('refreshCounts', () => this.refreshCounts());
+        this.offSettingsRefresh = this.actions.on('refreshSettings', () => this.loadSettingsCache());
+
+        // Periodic tasks
+        this.intervals.push(setInterval(() => this.refreshCounts(), 60000));
+        this.intervals.push(setInterval(() => this.checkDocker(), 15000));
+        this.intervals.push(setInterval(() => this.loadBattery(), 300000));
+        this.intervals.push(setInterval(() => this.loadContext(), 300000));
+    }
+
+    ngOnDestroy() {
+        this.unlisteners.forEach(un => un());
+        this.intervals.forEach(id => clearInterval(id));
+        this.unlistenDrag?.();
+        this.offCountsRefresh?.();
+        this.offSettingsRefresh?.();
+    }
+
+    async refreshCounts() {
+        try {
+            const imgs = await invoke<any[]>('list_images');
+            this.imagesCount.set(imgs.length);
+        } catch {
+        }
+        try {
+            const b = await invoke<BackupFile[]>('list_backup_files');
+            this.backupsCount.set(b.length);
+            this.totalBackupMB.set(b.reduce((s, x) => s + (x.size_mb || 0), 0));
+            this.favoriteCount.set(b.filter(x => x.favorite).length);
+        } catch {
+        }
+        try {
+            this.lastBackupTs.set((await invoke<number | null>('get_last_backup_info')) ?? 0);
+        } catch {
+        }
+    }
+
+    async checkDocker() {
+        try {
+            this.dockerRunning.set(await invoke<boolean>('check_docker'));
+        } catch {
+            this.dockerRunning.set(false);
+        }
+    }
+
+    async loadBattery() {
+        try {
+            this.batteryInfo.set(await invoke<BatteryInfo>('get_battery_info'));
+        } catch {
+        }
+    }
+
+    async loadContext() {
+        try {
+            this.dockerContext.set(await invoke<string>('get_docker_context'));
+        } catch {
+        }
+    }
+
+    async loadSettingsCache() {
+        try {
+            this.settingsCache.set(await invoke<SettingsShape>('get_settings'));
+        } catch {
+        }
+    }
+
+    async handleDroppedFiles(paths: string[]) {
+        this.logs.add('info', this.lang.t('log.filesDropped', {count: paths.length}));
+        let ok = 0;
+        for (const p of paths) {
+            try {
+                await invoke('load_single_file', {path: p});
+                ok++;
+            } catch (e) {
+                this.logs.add('error', String(e).split('\n')[0]);
+            }
+        }
+        if (ok > 0) {
+            this.toastService.success(this.lang.t('notifications.filesLoaded', {count: ok}));
+            this.actions.emit('refreshImages');
+            this.refreshCounts();
+        }
+    }
+
+    async startDocker() {
+        if (this.startingDocker()) return;
+        this.startingDocker.set(true);
+        this.dockerStartProgress.set(0);
+        try {
+            await invoke<boolean>('start_docker');
+        } catch (e) {
+            this.toastService.error(String(e).split('\n')[0]);
+            this.startingDocker.set(false);
+            this.dockerStartProgress.set(0);
+        }
+    }
+
+    async pullImage() {
+        const name = window.prompt(this.lang.t('registry.prompt'));
+        if (!name || !name.trim()) return;
+        this.progress.start('pull', 1);
+        this.logs.add('info', `Pulling ${name}...`);
+        try {
+            await invoke('pull_from_registry', {image: name.trim()});
+            this.logs.add('success', `Pulled ${name.trim()}`);
+            this.toastService.success(`Pulled ${name.trim()}`);
+            this.actions.emit('refresh');
+            this.actions.emit('refreshImages');
+            this.refreshCounts();
+        } catch (e) {
+            const msg = String(e).split('\n')[0];
+            this.logs.add('error', msg);
+            this.toastService.error(msg);
+        } finally {
+            this.progress.finish();
+        }
+    }
+
+    async compareSystem() {
+        const path = await open({
+            multiple: false,
+            filters: [{name: 'JSON', extensions: ['json']}],
+        });
+        if (!path || typeof path !== 'string') return;
+        this.progress.start('compare', 1);
+        try {
+            const result = await invoke<{
+                missing_local: string[];
+                extra_local: string[];
+                in_both: string[];
+            }>('compare_with_manifest', {manifestPath: path});
+            this.toastService.info(
+                `Missing: ${result.missing_local.length}, Extra: ${result.extra_local.length}, In both: ${result.in_both.length}`
+            );
+            this.logs.add('info', `Compare: ${result.missing_local.length} missing, ${result.extra_local.length} extra`);
+        } catch (e) {
+            const msg = String(e).split('\n')[0];
+            this.logs.add('error', msg);
+            this.toastService.error(msg);
+        } finally {
+            this.progress.finish();
+        }
+    }
+
+    async cancelOperation() {
+        try {
+            await invoke('cancel_operation');
+            this.toastService.warn(this.lang.t('cancel.cancelling'));
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
+    isCustomContext(): boolean {
+        const c = this.dockerContext();
+        return !!c && c !== 'default' && c !== 'desktop-linux';
+    }
+
+    async watcherLoadNow() {
+        const name = this.pendingWatcherFile();
+        if (!name) return;
+        try {
+            const files = await invoke<BackupFile[]>('list_backup_files');
+            const match = files.find(b => b.name === name);
+            if (match) {
+                await invoke('load_single_file', {path: (match as any).path || name});
+            } else {
+                await invoke('load_single_file', {path: name});
+            }
+            this.actions.emit('refreshImages');
+            this.refreshCounts();
+        } catch (e) {
+            this.toastService.error(String(e).split('\n')[0]);
+        }
+        this.pendingWatcherFile.set(null);
+    }
+
+    formatRelative(ts: number): string {
+        const diff = Math.floor(Date.now() / 1000) - ts;
+        if (diff < 60) return this.lang.t('relative.justNow');
+        if (diff < 3600) return this.lang.t('relative.minutesAgo', {count: Math.floor(diff / 60)});
+        if (diff < 86400) return this.lang.t('relative.hoursAgo', {count: Math.floor(diff / 3600)});
+        return this.lang.t('relative.daysAgo', {count: Math.floor(diff / 86400)});
+    }
+
+    isStale(): boolean {
+        if (!this.lastBackupTs()) return false;
+        const staleHours = this.settingsCache()?.stale_hours ?? 24;
+        return (Date.now() / 1000 - this.lastBackupTs()) > staleHours * 3600;
+    }
+
+    @HostListener('document:click')
+    onDocClick() {
+        this.showLangMenu.set(false);
+        this.showMainMenu.set(false);
+        this.showActionsMenu.set(false);
+        this.ctxMenu.close();
+    }
+
+    @HostListener('document:keydown', ['$event'])
+    onKeydown(e: KeyboardEvent) {
+        const inInput = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+        const mod = e.ctrlKey || e.metaKey;
+
+        if (mod && (e.code === 'KeyK' || (e.shiftKey && e.code === 'KeyP'))) {
+            e.preventDefault();
+            this.openPalette();
+            return;
+        }
+        if (e.key === 'Escape') {
+            this.confirm.cancel();
+            this.preview.cancel();
+            this.ctxMenu.close();
+            this.showCommandPalette.set(false);
+            this.showLangMenu.set(false);
+            this.showMainMenu.set(false);
+            this.showActionsMenu.set(false);
+            if (inInput) (e.target as HTMLElement).blur();
+            return;
+        }
+        if (inInput) return;
+        if (mod && e.code === 'KeyS') {
+            e.preventDefault();
+            if (this.activeTab() === 'images') this.actions.emit('saveAll');
+            return;
+        }
+        if (mod && e.code === 'KeyR') {
+            e.preventDefault();
+            this.actions.emit('refresh');
+            return;
+        }
+        if (e.key === 'Delete' && this.activeTab() === 'backups' && this.selection.backups() > 0) {
+            e.preventDefault();
+            this.actions.emit('deleteSelected');
+        }
+    }
+
+    setTab(tab: string) {
+        this.activeTab.set(tab);
+        this.error.clear();
+    }
+
+    toggleDark() {
+        this.darkMode.set(!this.darkMode());
+        this.applyTheme();
+    }
+
+    toggleSidebar() {
+        const v = !this.sidebarCollapsed();
+        this.sidebarCollapsed.set(v);
+        localStorage.setItem('dbm-sidebar-collapsed', String(v));
+    }
+
+    toggleLangMenu(e: Event) {
+        e.stopPropagation();
+        this.showLangMenu.set(!this.showLangMenu());
+        this.showMainMenu.set(false);
+    }
+
+    toggleMainMenu(e: Event) {
+        e.stopPropagation();
+        this.showMainMenu.set(!this.showMainMenu());
+        this.showLangMenu.set(false);
+    }
+
+    toggleActionsMenu(e: Event) {
+        e.stopPropagation();
+        this.showActionsMenu.set(!this.showActionsMenu());
+    }
+
+    setLang(code: string) {
+        this.lang.setLang(code);
+        this.showLangMenu.set(false);
+    }
+
+    stub(key: string) {
+        this.toastService.info(`${this.lang.t(key)} - coming soon`);
+    }
+
+    onSearchInput(e: Event) {
+        this.search.query.set((e.target as HTMLInputElement).value);
+    }
+
+    clearSearch() {
+        this.search.query.set('');
+    }
+
+    openPalette() {
+        this.showCommandPalette.set(true);
+        this.paletteQuery.set('');
+        this.paletteIndex.set(0);
+        setTimeout(() => this.cmdInput?.nativeElement.focus(), 0);
+    }
+
+    onPaletteInput(e: Event) {
+        this.paletteQuery.set((e.target as HTMLInputElement).value);
+        this.paletteIndex.set(0);
+    }
+
+    onPaletteKeydown(e: KeyboardEvent) {
+        const max = this.filteredCommands().length - 1;
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            this.paletteIndex.set(Math.min(this.paletteIndex() + 1, max));
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            this.paletteIndex.set(Math.max(this.paletteIndex() - 1, 0));
+        } else if (e.key === 'Enter') {
+            e.preventDefault();
+            const cmd = this.filteredCommands()[this.paletteIndex()];
+            if (cmd) this.runCommand(cmd);
+        }
+    }
+
+    runCommand(cmd: any) {
+        this.showCommandPalette.set(false);
+        this.paletteQuery.set('');
+        this.paletteIndex.set(0);
+        setTimeout(() => cmd.action(), 50);
+    }
+
+    runCtxItem(item: ContextMenuItem) {
+        this.ctxMenu.close();
+        item.onClick();
+    }
+
+    private async setupEventListeners() {
+        // Save progress
+        this.unlisteners.push(await listen('save-progress', (evt: any) => {
+            const p = evt.payload;
+            this.progress.update(p.current, p.total);
+            if (p.status === 'saving') this.logs.add('info', this.lang.t('log.saving', {image: p.image}));
+            else if (p.status === 'saved') this.logs.add('success', this.lang.t('log.saved', {image: p.image}));
+            else if (p.status === 'skipped') this.logs.add('warn', this.lang.t('log.skippedExists', {image: p.image}));
+            else if (p.status === 'cancelled') this.logs.add('warn', this.lang.t('log.cancelled'));
+            else if (p.status === 'docker-stopped') {
+                this.logs.add('warn', this.lang.t('docker.stoppedMidOperation'));
+                this.toastService.warn(this.lang.t('docker.stoppedMidOperation'));
+            } else if (String(p.status).startsWith('failed|')) {
+                this.logs.add('error', this.lang.t('log.saveFailed', {
+                    image: p.image, error: String(p.status).slice(7).split('\n')[0],
+                }));
+            }
+        }));
+
+        // Load progress
+        this.unlisteners.push(await listen('load-progress', (evt: any) => {
+            const p = evt.payload;
+            this.progress.update(p.current, p.total);
+            if (p.status === 'loading') this.logs.add('info', this.lang.t('log.loading', {file: p.file}));
+            else if (p.status === 'loaded') this.logs.add('success', this.lang.t('log.loaded', {file: p.file}));
+            else if (p.status === 'skipped') this.logs.add('warn', this.lang.t('log.skippedLoaded', {file: p.file}));
+            else if (p.status === 'cancelled') this.logs.add('warn', this.lang.t('log.cancelled'));
+            else if (p.status === 'docker-stopped') {
+                this.logs.add('warn', this.lang.t('docker.stoppedMidOperation'));
+                this.toastService.warn(this.lang.t('docker.stoppedMidOperation'));
+            } else if (String(p.status).startsWith('failed|')) {
+                this.logs.add('error', this.lang.t('log.loadFailed', {
+                    file: p.file, error: String(p.status).slice(7).split('\n')[0],
+                }));
+            }
+        }));
+
+        // Auto backup finished
+        this.unlisteners.push(await listen('auto-backup-finished', () => {
+            this.logs.add('success', this.lang.t('notifications.autoBackupFinished'));
+            this.toastService.success(this.lang.t('notifications.autoBackupFinished'));
+            this.refreshCounts();
+            this.actions.emit('refresh');
+        }));
+
+        // Docker start progress
+        this.unlisteners.push(await listen('docker-start-progress', (evt: any) => {
+            this.dockerStartProgress.set(evt.payload);
+        }));
+
+        this.unlisteners.push(await listen('docker-started', () => {
+            this.startingDocker.set(false);
+            this.dockerStartProgress.set(0);
+            this.dockerRunning.set(true);
+            this.toastService.success(this.lang.t('docker.started'));
+            this.refreshCounts();
+            this.actions.emit('refresh');
+        }));
+
+        // Size anomaly detected
+        this.unlisteners.push(await listen('size-anomaly-detected', (evt: any) => {
+            const d = evt.payload;
+            const msg = this.lang.t('sizeAnomaly.detected', {
+                image: d.image,
+                previous: d.previous_size_mb.toFixed(1),
+                current: d.new_size_mb.toFixed(1),
+                ratio: d.ratio.toFixed(1),
+            });
+            this.logs.add('warn', msg);
+            this.toastService.warn(msg);
+        }));
+
+        // Manifest save error
+        this.unlisteners.push(await listen('manifest-save-error', (evt: any) => {
+            const msg = this.lang.t('errors.manifestSaveFailed', {error: evt.payload});
+            this.logs.add('error', msg);
+            this.toastService.error(msg);
+        }));
+
+        // Post-save hook error
+        this.unlisteners.push(await listen('post-save-hook-error', (evt: any) => {
+            this.logs.add('warn', this.lang.t('errors.postSaveHookFailed', {error: evt.payload}));
+        }));
+
+        // Dockerhub import progress
+        this.unlisteners.push(await listen('dockerhub-import-progress', (evt: any) => {
+            const p = evt.payload;
+            if (p.phase === 'discovered' && p.total) {
+                this.logs.add('info', this.lang.t('log.dockerHubReposFound', {count: p.total}));
+            } else if (p.phase === 'pulling' && p.current && p.total) {
+                this.progress.update(p.current, p.total);
+            }
+        }));
+
+        // File watcher
+        this.unlisteners.push(await listen('file-watcher-detected', (evt: any) => {
+            const name = evt.payload;
+            this.pendingWatcherFile.set(name);
+            this.logs.add('info', this.lang.t('fileWatcher.newFileDetected', {name}));
+        }));
+
+        // Tray events
+        this.unlisteners.push(await listen('tray-save-selected', () => {
+            if (this.selection.images() > 0) {
+                this.actions.emit('saveSelected');
+            } else {
+                this.toastService.warn(this.lang.t('errors.noImagesSelected'));
+            }
+        }));
+
+        this.unlisteners.push(await listen('open-dashboard', () => {
+            this.modal.openDashboard();
+        }));
+
+        this.unlisteners.push(await listen('open-settings', () => {
+            this.setTab('settings');
+        }));
+    }
+
+    private applyTheme() {
+        const theme = this.darkMode() ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', theme);
+        localStorage.setItem('dbm-theme', theme);
+    }
+}

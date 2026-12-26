@@ -1,0 +1,16 @@
+<div class="logs">
+    <div class="header">
+        <h2>Logs</h2>
+        <button (click)="load()">Refresh</button>
+    </div>
+
+    @if (loading()) {
+        <p>Loading...</p>
+    } @else if (error()) {
+        <pre class="error">{{ error() }}</pre>
+    } @else if (!logs()) {
+        <p>No logs.</p>
+    } @else {
+        <pre class="content">{{ logs() }}</pre>
+    }
+</div>

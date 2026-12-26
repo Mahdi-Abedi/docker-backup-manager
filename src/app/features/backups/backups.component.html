@@ -1,0 +1,145 @@
+<div class="tab-content">
+    <table class="images-table backups-table">
+        <thead>
+        <tr>
+            <th class="checkbox-col"><input (change)="toggleSelectAll()" [checked]="isAllSelected()" type="checkbox"/>
+            </th>
+            <th class="star-col">★</th>
+            <th (click)="setSort('image_name')"
+                class="sortable">{{ lang.t('table.image') }}{{ sortIndicator('image_name') }}
+            </th>
+            <th (click)="setSort('name')" class="sortable">{{ lang.t('table.file') }}{{ sortIndicator('name') }}</th>
+            <th>{{ lang.t('table.notes') }}</th>
+            <th (click)="setSort('size_mb')"
+                class="sortable">{{ lang.t('table.sizeMB') }}{{ sortIndicator('size_mb') }}
+            </th>
+            <th (click)="setSort('modified')"
+                class="sortable">{{ lang.t('table.modified') }}{{ sortIndicator('modified') }}
+            </th>
+            <th class="actions-col">{{ lang.t('table.actions') }}</th>
+        </tr>
+        </thead>
+        <tbody>
+            @if (loading()) {
+                <tr>
+                    <td colspan="8" class="empty-cell">{{ lang.t('toolbar.loading') }}</td>
+                </tr>
+            } @else if (filtered().length === 0) {
+                <tr>
+                    <td colspan="8" class="empty-cell">
+                        {{ search.query().trim() ? lang.t('empty.noSearchResults') : lang.t('empty.noBackups') }}
+                    </td>
+                </tr>
+            } @else {
+                @for (b of filtered(); track b.path) {
+                    <tr [class.row-selected]="isSelected(b.path)" (contextmenu)="onRightClick($event, b)">
+                        <td class="checkbox-col">
+                            <input type="checkbox" [checked]="isSelected(b.path)" (change)="toggleSelect(b.path)"/>
+                        </td>
+                        <td class="star-col">
+                            <button class="star-btn" [class.active]="b.favorite" (click)="toggleFavorite(b)">
+                                {{ b.favorite ? '★' : '☆' }}
+                            </button>
+                        </td>
+                        <td class="ltr-cell">
+                            @if (b.kind === 'volume') {
+                                <span class="volume-kind-badge">💽 {{ b.name }}</span>
+                            } @else if (b.image_name) {
+                                <code>{{ b.image_name }}</code>
+                            } @else {
+                                <span class="muted">—</span>
+                            }
+                            @if (b.sha256) {
+                                <span class="checksum-badge"> 🔒</span>
+                            }
+                            @if (b.encrypted) {
+                                <span class="encrypted-badge"> 🔐</span>
+                            }
+                            @if (b.is_split) {
+                                <span class="split-badge"> ⧉</span>
+                            }
+                        </td>
+                        <td class="ltr-cell">
+                            <span class="file-name-cell">{{ b.name }}</span>
+                            @if (b.compression && b.compression !== 'none') {
+                                <span class="compression-badge"
+                                      [class]="'compression-' + b.compression">{{ b.compression }}</span>
+                            }
+                        </td>
+                        <td class="notes-cell">
+                            @if (b.notes) {
+                                <span class="notes-preview" [title]="b.notes">{{ b.notes }}</span>
+                            }
+                            @if (b.tags && b.tags.length > 0) {
+                                <div class="tags-preview">
+                                    @for (tag of b.tags.slice(0, 3); track $index) {
+                                        <span class="tag-badge">{{ tag }}</span>
+                                    }
+                                    @if (b.tags.length > 3) {
+                                        <span class="tag-more">+{{ b.tags.length - 3 }}</span>
+                                    }
+                                </div>
+                            }
+                        </td>
+                        <td class="ltr-cell">{{ b.size_mb.toFixed(1) }}</td>
+                        <td class="ltr-cell">{{ formatDate(b.modified) }}</td>
+                        <td class="actions-col">
+                            <button class="mini-btn" (click)="loadSingle(b)" [title]="lang.t('common.load')">📥</button>
+                            <button class="mini-btn" [class.danger]="isVal(b.path)?.valid === false"
+                                    (click)="validateBackup(b)" [disabled]="isValidating(b.path)"
+                                    [title]="isVal(b.path)?.message || lang.t('common.validate')">
+                                {{ isValidating(b.path) ? '…' : (isVal(b.path) ? (isVal(b.path)?.valid ? '✓' : '✗') : '✓') }}
+                            </button>
+                            <button class="mini-btn" (click)="openMetadata(b)" [title]="lang.t('metadata.edit')">
+                                <svg lucidePencil [size]="11"></svg>
+                            </button>
+                            <button class="mini-btn danger" (click)="deleteOne(b)" [title]="lang.t('common.delete')">🗑
+                            </button>
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+
+    @if (showMetadata()) {
+        <div class="modal-overlay" (click)="showMetadata.set(false)">
+            <div class="modal modal-metadata" (click)="$event.stopPropagation()">
+                <h2>📝 {{ lang.t('metadata.title') }}</h2>
+                @if (metadataTarget(); as target) {
+                    <p class="confirm-message" style="margin-bottom: 12px">
+                        <code class="ltr-cell">{{ target.name }}</code>
+                    </p>
+                }
+                <div class="form-group">
+                    <label>{{ lang.t('metadata.notes') }}</label>
+                    <textarea class="text-input" rows="3"
+                              [value]="metadataNotes()"
+                              (input)="metadataNotes.set($any($event.target).value)"
+                              [placeholder]="lang.t('metadata.notesPlaceholder')"></textarea>
+                </div>
+                <div class="form-group">
+                    <label>{{ lang.t('metadata.tags') }}</label>
+                    <input class="text-input" type="text" dir="ltr"
+                           [value]="metadataTags()"
+                           (input)="metadataTags.set($any($event.target).value)"
+                           [placeholder]="lang.t('metadata.tagsPlaceholder')"/>
+                    <div class="settings-label-desc" style="margin-top: 4px">{{ lang.t('metadata.tagsHint') }}</div>
+                </div>
+                <div class="form-group">
+                    <label style="display: flex; align-items: center; gap: 8px">
+                        <button type="button" class="toggle" [class.on]="metadataFavorite()"
+                                (click)="metadataFavorite.set(!metadataFavorite())"></button>
+                        <span>{{ lang.t('metadata.favorite') }}</span>
+                    </label>
+                    <div class="settings-label-desc">{{ lang.t('metadata.favoriteDesc') }}</div>
+                </div>
+                <div class="modal-actions">
+                    <span style="flex: 1"></span>
+                    <button (click)="showMetadata.set(false)">{{ lang.t('preview.cancel') }}</button>
+                    <button class="btn-primary" (click)="saveMetadata()">💾 {{ lang.t('metadata.save') }}</button>
+                </div>
+            </div>
+        </div>
+    }
+</div>

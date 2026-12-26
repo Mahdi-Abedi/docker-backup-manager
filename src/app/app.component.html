@@ -1,0 +1,794 @@
+<div class="app-container">
+    <aside [class.collapsed]="sidebarCollapsed()" class="sidebar">
+        <div class="sidebar-brand">
+            <span class="brand-icon">🐳</span>
+            @if (!sidebarCollapsed()) {
+                <span class="brand-text">{{ lang.t('app.title') }}</span>
+            }
+        </div>
+        <div class="sidebar-scroll">
+            <button (click)="setTab('images')" [class.active]="activeTab() === 'images'" class="sidebar-item">
+                <svg [size]="18" lucideBox></svg>
+                @if (!sidebarCollapsed()) {
+                    <span>{{ lang.t('tabs.images') }}</span>
+                }
+            </button>
+            <button (click)="setTab('backups')" [class.active]="activeTab() === 'backups'" class="sidebar-item">
+                <svg [size]="18" lucideFileText></svg>
+                @if (!sidebarCollapsed()) {
+                    <span>{{ lang.t('tabs.backups') }}</span>
+                    @if (favoriteCount() > 0) {
+                        <span class="sidebar-badge">★{{ favoriteCount() }}</span>
+                    }
+                }
+            </button>
+            <button (click)="setTab('volumes')" [class.active]="activeTab() === 'volumes'" class="sidebar-item">
+                <svg [size]="18" lucideHardDrive></svg>
+                @if (!sidebarCollapsed()) {
+                    <span>{{ lang.t('volumes.title') }}</span>
+                }
+            </button>
+            <button (click)="setTab('timeline')" [class.active]="activeTab() === 'timeline'" class="sidebar-item">
+                <svg [size]="18" lucideClock></svg>
+                @if (!sidebarCollapsed()) {
+                    <span>{{ lang.t('tabs.timeline') }}</span>
+                }
+            </button>
+
+            @if (!sidebarCollapsed()) {
+                <div class="sidebar-group-title">{{ lang.t('menu.analysis') }}</div>
+            }
+            <button (click)="analysis.openHealth()" class="sidebar-item">
+                <svg [size]="18" lucideHeart></svg>
+                @if (!sidebarCollapsed()) {
+                    <span>{{ lang.t('health.open') }}</span>
+                }
+            </button>
+            <button (click)="analysis.openValidateAll()" class="sidebar-item">
+                <svg [size]="18" lucideShieldCheck></svg>
+                @if (!sidebarCollapsed()) {
+                    <span>{{ lang.t('validateAll.open') }}</span>
+                }
+            </button>
+            <button (click)="analysis.openCompareTwo()" class="sidebar-item">
+                <svg [size]="18" lucideGitCompare></svg>
+                @if (!sidebarCollapsed()) {
+                    <span>{{ lang.t('compareTwo.open') }}</span>
+                }
+            </button>
+            <button (click)="analysis.openSizeHistory()" class="sidebar-item">
+                <svg [size]="18" lucideBarChart3></svg>
+                @if (!sidebarCollapsed()) {
+                    <span>{{ lang.t('sizeHistory.open') }}</span>
+                }
+            </button>
+            <button (click)="analysis.openDeepSearch()" class="sidebar-item">
+                <svg [size]="18" lucideSearch></svg>
+                @if (!sidebarCollapsed()) {
+                    <span>{{ lang.t('deepSearch.open') }}</span>
+                }
+            </button>
+
+            @if (!sidebarCollapsed()) {
+                <div class="sidebar-group-title">{{ lang.t('menu.tools') }}</div>
+            }
+            <button (click)="tools.openSnapshots()" class="sidebar-item">
+                <svg [size]="18" lucideCamera></svg>
+                @if (!sidebarCollapsed()) {
+                    <span>{{ lang.t('snapshots.open') }}</span>
+                }
+            </button>
+            <button (click)="tools.openCleanup()" class="sidebar-item">
+                <svg [size]="18" lucideSparkles></svg>
+                @if (!sidebarCollapsed()) {
+                    <span>{{ lang.t('cleanup.open') }}</span>
+                }
+            </button>
+            <button (click)="analysis.openCleanupAge()" class="sidebar-item">
+                <svg [size]="18" lucideTrash2></svg>
+                @if (!sidebarCollapsed()) {
+                    <span>{{ lang.t('cleanupAge.open') }}</span>
+                }
+            </button>
+            <button (click)="tools.openPortable()" class="sidebar-item">
+                <svg [size]="18" lucideUsb></svg>
+                @if (!sidebarCollapsed()) {
+                    <span>{{ lang.t('portable.open') }}</span>
+                }
+            </button>
+            <button (click)="tools.openImportAnywhere()" class="sidebar-item">
+                <svg [size]="18" lucideFilePlus></svg>
+                @if (!sidebarCollapsed()) {
+                    <span>{{ lang.t('importAnywhere.open') }}</span>
+                }
+            </button>
+            <button (click)="tools.openReport()" class="sidebar-item">
+                <svg [size]="18" lucideFileSpreadsheet></svg>
+                @if (!sidebarCollapsed()) {
+                    <span>{{ lang.t('report.open') }}</span>
+                }
+            </button>
+            <button (click)="advanced.openSchedules()" class="sidebar-item">
+                <svg [size]="18" lucideCalendar></svg>
+                @if (!sidebarCollapsed()) {
+                    <span>{{ lang.t('schedules.open') }}</span>
+                }
+            </button>
+            <button (click)="advanced.openContainerSnapshots()" class="sidebar-item">
+                <svg [size]="18" lucideContainer></svg>
+                @if (!sidebarCollapsed()) {
+                    <span>{{ lang.t('containerSnapshots.open') }}</span>
+                }
+            </button>
+            <button (click)="advanced.openMigration()" class="sidebar-item">
+                <svg [size]="18" lucideWand2></svg>
+                @if (!sidebarCollapsed()) {
+                    <span>{{ lang.t('migration.open') }}</span>
+                }
+            </button>
+            <button (click)="advanced.openPointInTime()" class="sidebar-item">
+                <svg [size]="18" lucideArchive></svg>
+                @if (!sidebarCollapsed()) {
+                    <span>{{ lang.t('pointInTime.open') }}</span>
+                }
+            </button>
+            <button (click)="advanced.openLayerDiff()" class="sidebar-item">
+                <svg [size]="18" lucideGitBranch></svg>
+                @if (!sidebarCollapsed()) {
+                    <span>{{ lang.t('layerDiff.open') }}</span>
+                }
+            </button>
+            <button (click)="advanced.openLayerSearch()" class="sidebar-item">
+                <svg [size]="18" lucideListChecks></svg>
+                @if (!sidebarCollapsed()) {
+                    <span>{{ lang.t('layerSearch.open') }}</span>
+                }
+            </button>
+            <button (click)="advanced.openDockerHubImport()" class="sidebar-item">
+                <svg [size]="18" lucideCloudDownload></svg>
+                @if (!sidebarCollapsed()) {
+                    <span>{{ lang.t('dockerHubImport.open') }}</span>
+                }
+            </button>
+            <button (click)="advanced.openGfsRotation()" class="sidebar-item">
+                <svg [size]="18" lucideListChecks></svg>
+                @if (!sidebarCollapsed()) {
+                    <span>{{ lang.t('gfsRotation.open') }}</span>
+                }
+            </button>
+            <button (click)="advanced.openIntegrity()" class="sidebar-item">
+                <svg [size]="18" lucideShieldAlert></svg>
+                @if (!sidebarCollapsed()) {
+                    <span>{{ lang.t('integrity.open') }}</span>
+                }
+            </button>
+            <button (click)="advanced.openDiskForecast()" class="sidebar-item">
+                <svg [size]="18" lucideCalculator></svg>
+                @if (!sidebarCollapsed()) {
+                    <span>{{ lang.t('diskForecast.open') }}</span>
+                }
+            </button>
+
+            <div class="sidebar-divider"></div>
+
+            <button (click)="setTab('settings')" [class.active]="activeTab() === 'settings'" class="sidebar-item">
+                <svg [size]="18" lucideSettings></svg>
+                @if (!sidebarCollapsed()) {
+                    <span>{{ lang.t('settings.title') }}</span>
+                }
+            </button>
+        </div>
+        <button (click)="toggleSidebar()" class="sidebar-toggle">
+            @if (sidebarCollapsed()) {
+                <svg lucidePanelLeftOpen [size]="16"></svg>
+            } @else {
+                <svg lucidePanelLeftClose [size]="16"></svg>
+            }
+        </button>
+    </aside>
+
+    <div class="main-content">
+        <header class="app-header" style="justify-content: space-between">
+            <div style="display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--fg-muted); max-width: 45%; margin-inline-start: 0">
+                @if (settingsCache()?.backup_dir) {
+                    <svg lucideFolderOpen [size]="12"></svg>
+                    <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap"
+                          [title]="settingsCache()!.backup_dir">
+        {{ settingsCache()!.backup_dir }}
+      </span>
+                }
+            </div>
+            <div class="header-actions">
+
+                <div class="menu-wrap">
+                    <button (click)="toggleLangMenu($event)" [title]="lang.t('lang.label')" class="icon-btn lang-btn">
+                        <svg [size]="16" lucideGlobe></svg>
+                        <span>{{ lang.lang().toUpperCase() }}</span>
+                    </button>
+                    @if (showLangMenu()) {
+                        <div class="dropdown-menu lang-menu" (click)="$event.stopPropagation()">
+                            @for (l of LANGS; track l.code) {
+                                <button class="dropdown-item" [class.active]="lang.lang() === l.code"
+                                        (click)="setLang(l.code)">
+                                    @if (l.flag) {
+                                        <span class="lang-flag">{{ l.flag }}</span>
+                                    }
+                                    <span class="lang-native">{{ l.nativeName }}</span>
+                                    @if (lang.lang() === l.code) {
+                                        <span class="lang-check">✓</span>
+                                    }
+                                </button>
+                            }
+                        </div>
+                    }
+                </div>
+                <button (click)="toggleDark()" [title]="darkMode() ? lang.t('theme.light') : lang.t('theme.dark')"
+                        class="icon-btn">
+                    @if (darkMode()) {
+                        <svg lucideSun [size]="16"></svg>
+                    } @else {
+                        <svg lucideMoon [size]="16"></svg>
+                    }
+                </button>
+                <div class="menu-wrap">
+                    <button (click)="toggleMainMenu($event)" [title]="lang.t('common.more')" class="icon-btn">
+                        <svg [size]="16" lucideMoreVertical></svg>
+                    </button>
+                    @if (showMainMenu()) {
+                        <div class="dropdown-menu more-menu" (click)="$event.stopPropagation()">
+                            <button class="dropdown-item" (click)="showMainMenu.set(false); modal.openDashboard()">
+                                <svg lucideLayoutDashboard [size]="14"></svg>
+                                <span>{{ lang.t('dashboard.open') }}</span>
+                            </button>
+                            <button class="dropdown-item" (click)="showMainMenu.set(false); ui.showDiskUsage.set(true)">
+                                <svg lucideHardDrive [size]="14"></svg>
+                                <span>{{ lang.t('diskUsage.open') }}</span>
+                            </button>
+                            <button class="dropdown-item" (click)="showMainMenu.set(false); tools.openRegistry()">
+                                <svg lucidePackage [size]="14"></svg>
+                                <span>{{ lang.t('registry.open') }}</span>
+                            </button>
+                            <div class="dropdown-sep"></div>
+                            <button class="dropdown-item"
+                                    (click)="showMainMenu.set(false); ui.showEncryption.set(true)">
+                                <svg lucideUnlock [size]="14"></svg>
+                                <span>{{ lang.t('encryption.title') }}</span>
+                            </button>
+                            <button class="dropdown-item" (click)="showMainMenu.set(false); openPalette()">
+                                <svg lucideTerminal [size]="14"></svg>
+                                <span>{{ lang.t('cmdPalette.title') }}</span>
+                                <kbd class="kbd-hint">Ctrl+K</kbd>
+                            </button>
+                        </div>
+                    }
+                </div>
+            </div>
+        </header>
+
+        @if (dockerContext() && isCustomContext() && !contextBannerDismissed()) {
+            <div class="context-banner">
+                <span>{{ lang.t('context.warning', {name: dockerContext()}) }}</span>
+                <button class="context-dismiss" (click)="contextBannerDismissed.set(true)">✕</button>
+            </div>
+        }
+
+        @if (dockerRunning() === false) {
+            <div class="docker-offline-banner">
+                <svg lucideAlertTriangle [size]="14"></svg>
+                <span>{{ lang.t('docker.offlineBanner') }}</span>
+                <button class="btn btn-primary docker-start-btn" (click)="startDocker()" [disabled]="startingDocker()">
+                    @if (startingDocker()) {
+                        {{ lang.t('docker.starting') }} {{ dockerStartProgress() }}s
+                    } @else {
+                        {{ lang.t('docker.start') }}
+                    }
+                </button>
+            </div>
+        }
+
+        @if (pendingWatcherFile()) {
+            <div class="watcher-banner">
+                <span>{{ lang.t('fileWatcher.newFileDetected', {name: pendingWatcherFile()}) }}</span>
+                <button class="btn btn-primary" (click)="watcherLoadNow()" style="margin-inline-start: auto">
+                    {{ lang.t('fileWatcher.loadNow') }}
+                </button>
+                <button class="btn btn-secondary" (click)="pendingWatcherFile.set(null)">
+                    {{ lang.t('fileWatcher.ignore') }}
+                </button>
+            </div>
+        }
+
+        @if (activeTab() !== 'settings' && activeTab() !== 'timeline') {
+            <div class="toolbar">
+                @if (activeTab() === 'images') {
+                    <button class="btn btn-primary" (click)="actions.emit('saveAll')"
+                            [disabled]="progress.state().busy || imagesCount() === 0">
+                        <svg lucideSave [size]="14"></svg>
+                        <span>{{ progress.state().busy && progress.state().op === 'save' ? lang.t('toolbar.saving') : lang.t('toolbar.saveAll') }}</span>
+                    </button>
+                    <button class="btn btn-secondary" (click)="modal.openSaveMetadata()"
+                            [disabled]="progress.state().busy || imagesCount() === 0">
+                        <svg lucidePencil [size]="14"></svg>
+                        <span>{{ lang.t('toolbar.saveWithMeta') }}</span>
+                    </button>
+                    <button class="btn btn-secondary" (click)="actions.emit('previewSave')"
+                            [disabled]="progress.state().busy || imagesCount() === 0">
+                        <svg lucideEye [size]="14"></svg>
+                        <span>{{ lang.t('toolbar.previewSave') }}</span>
+                    </button>
+                    <button class="btn btn-secondary" (click)="actions.emit('saveSelected')"
+                            [disabled]="progress.state().busy || selection.images() === 0">
+                        <svg lucideSave [size]="14"></svg>
+                        <span>{{ lang.t('toolbar.saveSelected') }} ({{ selection.images() }})</span>
+                    </button>
+                    <div class="menu-wrap">
+                        <button class="btn btn-secondary" (click)="toggleActionsMenu($event)"
+                                [disabled]="progress.state().busy">
+                            <span>{{ lang.t('actions.menu') }}</span>
+                            <svg lucideChevronDown [size]="12"></svg>
+                        </button>
+                        @if (showActionsMenu()) {
+                            <div class="dropdown-menu" (click)="$event.stopPropagation()">
+                                <button class="dropdown-item"
+                                        (click)="showActionsMenu.set(false); ui.showCompose.set(true)">
+                                    <svg lucideFileText [size]="14"></svg>
+                                    <span>{{ lang.t('compose.button') }}</span>
+                                </button>
+                                <button class="dropdown-item"
+                                        (click)="showActionsMenu.set(false); ui.showProfiles.set(true)">
+                                    <svg lucideLayers [size]="14"></svg>
+                                    <span>{{ lang.t('profiles.button') }}</span>
+                                </button>
+                                <button class="dropdown-item" (click)="showActionsMenu.set(false); pullImage()">
+                                    <svg lucideCloudDownload [size]="14"></svg>
+                                    <span>{{ lang.t('registry.pull') }}</span>
+                                </button>
+                                <button class="dropdown-item"
+                                        (click)="showActionsMenu.set(false); ui.showPrune.set(true)">
+                                    <svg lucideEraser [size]="14"></svg>
+                                    <span>{{ lang.t('prune.button') }}</span>
+                                </button>
+                                <div class="dropdown-sep"></div>
+                                <button class="dropdown-item" (click)="showActionsMenu.set(false); compareSystem()">
+                                    <svg lucideGitCompare [size]="14"></svg>
+                                    <span>{{ lang.t('compare.title') }}</span>
+                                </button>
+                                <button class="dropdown-item"
+                                        (click)="showActionsMenu.set(false); analysis.openCompareTwo()">
+                                    <svg lucideArrowUpDown [size]="14"></svg>
+                                    <span>{{ lang.t('compareTwo.title') }}</span>
+                                </button>
+                                <button class="dropdown-item"
+                                        (click)="showActionsMenu.set(false); tools.openSnapshots()">
+                                    <svg lucideCamera [size]="14"></svg>
+                                    <span>{{ lang.t('snapshots.open') }}</span>
+                                </button>
+                                <button class="dropdown-item" (click)="showActionsMenu.set(false); tools.openCleanup()">
+                                    <svg lucideSparkles [size]="14"></svg>
+                                    <span>{{ lang.t('cleanup.open') }}</span>
+                                </button>
+                            </div>
+                        }
+                    </div>
+                }
+
+                @if (activeTab() === 'backups') {
+                    <button class="btn btn-primary" (click)="actions.emit('loadAll')"
+                            [disabled]="progress.state().busy || backupsCount() === 0">
+                        <svg lucideDownload [size]="14"></svg>
+                        <span>{{ progress.state().busy && progress.state().op === 'load' ? lang.t('toolbar.loading') : lang.t('toolbar.loadAll') }}</span>
+                    </button>
+                    <button class="btn btn-secondary" (click)="actions.emit('forceLoadAll')"
+                            [disabled]="progress.state().busy || backupsCount() === 0">
+                        <svg lucideAlertTriangle [size]="14"></svg>
+                        <span>{{ lang.t('toolbar.forceLoadAll') }}</span>
+                    </button>
+                    <button class="btn btn-secondary" (click)="actions.emit('loadSelected')"
+                            [disabled]="progress.state().busy || selection.backups() === 0">
+                        <svg lucideDownload [size]="14"></svg>
+                        <span>{{ lang.t('toolbar.loadSelected') }} ({{ selection.backups() }})</span>
+                    </button>
+                    <button class="btn btn-danger-outline" (click)="actions.emit('deleteSelected')"
+                            [disabled]="progress.state().busy || selection.backups() === 0">
+                        <svg lucideTrash2 [size]="14"></svg>
+                        <span>{{ lang.t('actions.deleteSelected', {count: selection.backups()}) }}</span>
+                    </button>
+                    <button class="btn btn-secondary" (click)="actions.emit('openFolder')">
+                        <svg lucideFolderOpen [size]="14"></svg>
+                        <span>{{ lang.t('toolbar.openFolder') }}</span>
+                    </button>
+                    <button class="btn btn-secondary"
+                            [class.btn-active]="filter.activeCount() > 0"
+                            (click)="filter.open()">
+                        <svg lucideFilter [size]="14"></svg>
+                        <span>{{ lang.t('filter.title') }}@if (filter.activeCount() > 0) {
+                            ({{ filter.activeCount() }})
+                        }</span>
+                    </button>
+                }
+
+                @if (activeTab() === 'volumes') {
+                    <button class="btn btn-primary" (click)="actions.emit('createVolume')"
+                            [disabled]="progress.state().busy">
+                        <svg lucidePackage [size]="14"></svg>
+                        <span>{{ lang.t('volumes.create') }}</span>
+                    </button>
+                    <button class="icon-btn" (click)="actions.emit('refresh')" [disabled]="progress.state().busy">
+                        <svg lucideRefreshCw [size]="16"></svg>
+                    </button>
+                }
+
+                @if (activeTab() === 'images' || activeTab() === 'backups') {
+                    <div class="search-wrap">
+                        <svg lucideSearch [size]="14" class="search-icon"></svg>
+                        <input class="search-input" type="text"
+                               [value]="search.query()"
+                               (input)="onSearchInput($event)"
+                               [placeholder]="activeTab() === 'images' ? lang.t('search.images') : lang.t('search.backups')"/>
+                        @if (search.query()) {
+                            <button class="search-clear" (click)="clearSearch()">
+                                <svg lucideX [size]="12"></svg>
+                            </button>
+                        }
+                    </div>
+                }
+            </div>
+        }
+
+        @if (progress.state().busy && progress.state().total > 0) {
+            <div class="progress-wrap">
+                <div class="progress-bar">
+                    <div class="progress-fill"
+                         [style.width.%]="(progress.state().current / progress.state().total) * 100"></div>
+                </div>
+                <div class="progress-text">{{ progress.state().current }} / {{ progress.state().total }}</div>
+                <button class="btn btn-secondary cancel-btn" (click)="cancelOperation()">
+                    <svg lucideSquare [size]="12"></svg>
+                    <span>{{ lang.t('toolbar.cancel') }}</span>
+                </button>
+            </div>
+        }
+
+        @if (error.message()) {
+            <div class="error">❌ {{ error.message() }}</div>
+        }
+
+        <div class="content">
+            @if (activeTab() === 'images' || activeTab() === 'backups' || activeTab() === 'volumes') {
+                <div class="table-container">
+                    @if (activeTab() === 'images') {
+                        <app-images/>
+                    }
+                    @if (activeTab() === 'backups') {
+                        <app-backups/>
+                    }
+                    @if (activeTab() === 'volumes') {
+                        <app-volumes/>
+                    }
+                </div>
+            }
+            @if (activeTab() === 'timeline') {
+                <app-timeline/>
+            }
+            @if (activeTab() === 'settings') {
+                <app-settings/>
+            }
+        </div>
+
+        @if (activeTab() !== 'settings' && activeTab() !== 'timeline') {
+            <div class="activity-drawer" [class.open]="logs.drawerOpen()">
+                <button class="activity-header" (click)="logs.toggleDrawer()">
+                    @if (logs.drawerOpen()) {
+                        <svg lucideChevronDown [size]="14"></svg>
+                    } @else {
+                        <svg lucideChevronUp [size]="14"></svg>
+                    }
+                    <span class="activity-title">{{ lang.t('activity.title') }}</span>
+                    @if (!logs.drawerOpen() && logs.newCount() > 0) {
+                        <span class="activity-badge">{{ logs.newCount() }}</span>
+                    }
+                    @if (logs.drawerOpen()) {
+                        <span class="activity-count">({{ logs.logs().length }})</span>
+                    }
+                    <span style="flex: 1"></span>
+                    @if (logs.drawerOpen() && logs.logs().length > 0) {
+                        <span class="activity-clear" (click)="$event.stopPropagation(); logs.clear()">
+              {{ lang.t('activity.clear') }}
+            </span>
+                    }
+                </button>
+                @if (logs.drawerOpen()) {
+                    <div class="activity-body">
+                        @if (logs.logs().length === 0) {
+                            <div class="log-empty">{{ lang.t('empty.noActivity') }}</div>
+                        } @else {
+                            @for (l of logs.logs(); track $index) {
+                                <div class="log-entry log-{{ l.kind }}">
+                                    <span class="log-time">[{{ l.time }}]</span> {{ l.text }}
+                                </div>
+                            }
+                        }
+                    </div>
+                }
+            </div>
+        }
+
+        <footer class="status-bar">
+            <span>{{ lang.t('status.images', {count: imagesCount()}) }}</span>
+            <span class="sep">·</span>
+            <span>{{ lang.t('status.files', {count: backupsCount(), size: totalBackupMB().toFixed(1)}) }}</span>
+            @if (favoriteCount() > 0) {
+                <span class="sep">·</span>
+                <span class="fav-status">★ {{ favoriteCount() }}</span>
+            }
+            <span class="sep">·</span>
+            <span [class.stale-warning]="isStale()">
+        @if (lastBackupTs() > 0) {
+            @if (isStale()) {
+                {{ lang.t('status.stale', {when: formatRelative(lastBackupTs())}) }}
+            } @else {
+                {{ lang.t('status.lastBackup', {when: formatRelative(lastBackupTs())}) }}
+            }
+        } @else {
+            {{ lang.t('status.neverBackedUp') }}
+        }
+      </span>
+            @if (batteryInfo()?.has_battery) {
+                <span class="sep">·</span>
+                <span class="battery-indicator">
+          @if (batteryInfo()!.charging) {
+              <svg lucideBatteryCharging [size]="12"></svg>
+          } @else if (batteryInfo()!.percent < (settingsCache()?.min_battery_percent ?? 20)) {
+              <svg lucideBatteryLow [size]="12"></svg>
+          } @else {
+              <svg lucideBattery [size]="12"></svg>
+          }
+                    {{ batteryInfo()!.percent }}%
+        </span>
+            }
+            <span style="flex: 1"></span>
+            @if (activeTab() === 'images' && selection.images() > 0) {
+                <span class="sel-info">{{ lang.t('status.selected', {count: selection.images()}) }}</span>
+            }
+            @if (activeTab() === 'backups' && selection.backups() > 0) {
+                <span class="sel-info">{{ lang.t('status.selected', {count: selection.backups()}) }}</span>
+            }
+        </footer>
+
+        <!-- Confirm Modal -->
+        @if (confirm.state(); as c) {
+            <div class="modal-overlay" (click)="confirm.cancel()">
+                <div class="modal modal-confirm" (click)="$event.stopPropagation()">
+                    <h2>⚠ {{ c.title }}</h2>
+                    <p class="confirm-message">{{ c.message }}</p>
+                    <div class="modal-actions">
+                        <span style="flex: 1"></span>
+                        <button (click)="confirm.cancel()">{{ lang.t('preview.cancel') }}</button>
+                        <button class="btn-danger" (click)="confirm.accept()">{{ lang.t('integrity.ok') }}</button>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <!-- Preview Modal -->
+        @if (preview.state(); as p) {
+            <div class="modal-overlay" (click)="preview.cancel()">
+                <div class="modal modal-preview" (click)="$event.stopPropagation()">
+                    <h2>👁 {{ p.title }}</h2>
+                    <div class="preview-summary">
+                        {{ lang.t('preview.toDo', {count: p.items.filter(i = > i.action !== 'skip').length }) }},
+                        {{ lang.t('preview.toSkip', {count: p.items.filter(i = > i.action === 'skip').length }) }}
+                    </div>
+                    <div class="preview-list">
+                        @if (p.items.length === 0) {
+                            <div class="preview-empty">{{ lang.t('preview.nothing') }}</div>
+                        } @else {
+                            @for (item of p.items; track $index) {
+                                <div class="preview-item preview-{{ item.action }}">
+                  <span class="preview-badge">
+                    @if (item.action === 'save') {
+                        💾
+                    }
+                      @if (item.action === 'load') {
+                          📥
+                      }
+                      @if (item.action === 'skip') {
+                          ⊘
+                      }
+                  </span>
+                                    <span class="preview-name">{{ item.name }}</span>
+                                    <span class="preview-reason">
+                    @if (item.action === 'save') {
+                        {{ lang.t('preview.wouldSave') }}
+                    }
+                                        @if (item.action === 'load') {
+                                            {{ lang.t('preview.wouldLoad') }}
+                                        }
+                                        @if (item.action === 'skip') {
+                                            {{ item.reason || lang.t('preview.wouldSkip') }}
+                                        }
+                  </span>
+                                </div>
+                            }
+                        }
+                    </div>
+                    <div class="modal-actions">
+                        <span style="flex: 1"></span>
+                        <button (click)="preview.cancel()">{{ lang.t('preview.cancel') }}</button>
+                        <button class="btn-primary" (click)="preview.accept()"
+                                [disabled]="p.items.filter(i => i.action !== 'skip').length === 0">
+                            {{ lang.t('preview.proceed') }}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <!-- Command Palette -->
+        @if (showCommandPalette()) {
+            <div class="cmd-overlay" (click)="showCommandPalette.set(false)">
+                <div class="cmd-modal" (click)="$event.stopPropagation()">
+                    <div class="cmd-search">
+                        <svg lucideSearch [size]="16" class="cmd-search-icon"></svg>
+                        <input #cmdInput class="cmd-input"
+                               [value]="paletteQuery()"
+                               (input)="onPaletteInput($event)"
+                               (keydown)="onPaletteKeydown($event)"
+                               [placeholder]="lang.t('cmdPalette.placeholder')"/>
+                    </div>
+                    <div class="cmd-list">
+                        @if (filteredCommands().length === 0) {
+                            <div class="cmd-empty">{{ lang.t('cmdPalette.noResults') }}</div>
+                        } @else {
+                            @for (cmd of filteredCommands(); track cmd.id; let i = $index) {
+                                <button class="cmd-item" [class.selected]="i === paletteIndex()"
+                                        (click)="runCommand(cmd)" (mouseenter)="paletteIndex.set(i)">
+                                    <span class="cmd-item-icon">{{ cmd.icon }}</span>
+                                    <span>{{ cmd.label }}</span>
+                                </button>
+                            }
+                        }
+                    </div>
+                    <div class="cmd-hint">{{ lang.t('cmdPalette.hint') }}</div>
+                </div>
+            </div>
+        }
+
+        <!-- Context Menu -->
+        @if (ctxMenu.state(); as cm) {
+            <div class="context-menu" [style.left.px]="cm.x" [style.top.px]="cm.y"
+                 (click)="$event.stopPropagation()" (contextmenu)="$event.preventDefault()">
+                @for (item of cm.items; track $index) {
+                    <button class="context-menu-item" [class.danger]="item.danger" (click)="runCtxItem(item)">
+                        {{ item.label }}
+                    </button>
+                }
+            </div>
+        }
+
+        <!-- Analysis Modals -->
+        @if (analysis.showHealth()) {
+            <app-health-report/>
+        }
+        @if (analysis.showValidateAll()) {
+            <app-validate-all/>
+        }
+        @if (analysis.showCompareTwo()) {
+            <app-compare-two/>
+        }
+        @if (analysis.showSizeHistory()) {
+            <app-size-history/>
+        }
+        @if (analysis.showDeepSearch()) {
+            <app-deep-search/>
+        }
+        @if (analysis.showCleanupAge()) {
+            <app-cleanup-age/>
+        }
+
+        <!-- Tools Modals -->
+        @if (tools.showSnapshots()) {
+            <app-snapshots/>
+        }
+        @if (tools.showRegistry()) {
+            <app-registry/>
+        }
+        @if (tools.showCleanup()) {
+            <app-cleanup/>
+        }
+        @if (tools.showReport()) {
+            <app-report/>
+        }
+        @if (tools.showPortable()) {
+            <app-portable/>
+        }
+        @if (tools.showImportAnywhere()) {
+            <app-import-anywhere/>
+        }
+
+        <!-- Advanced Modals -->
+        @if (advanced.showSchedules()) {
+            <app-schedules/>
+        }
+        @if (advanced.showContainerSnapshots()) {
+            <app-container-snapshots/>
+        }
+        @if (advanced.showMigration()) {
+            <app-migration/>
+        }
+        @if (advanced.showPointInTime()) {
+            <app-point-in-time/>
+        }
+        @if (advanced.showLayerDiff()) {
+            <app-layer-diff/>
+        }
+        @if (advanced.showLayerSearch()) {
+            <app-layer-search/>
+        }
+        @if (advanced.showDockerHubImport()) {
+            <app-dockerhub-import/>
+        }
+        @if (advanced.showGfsRotation()) {
+            <app-gfs-rotation/>
+        }
+        @if (advanced.showIntegrity()) {
+            <app-integrity/>
+        }
+        @if (advanced.showDiskForecast()) {
+            <app-disk-forecast/>
+        }
+
+        <!-- Ui Modals -->
+        @if (ui.showEncryption()) {
+            <app-encryption-modal/>
+        }
+        @if (ui.showDiskUsage()) {
+            <app-disk-usage/>
+        }
+        @if (ui.showPrune()) {
+            <app-prune/>
+        }
+        @if (ui.showCompose()) {
+            <app-compose/>
+        }
+        @if (ui.showProfiles()) {
+            <app-profiles/>
+        }
+
+        <!-- Other Modals -->
+        @if (filter.show()) {
+            <app-filter-modal/>
+        }
+        @if (modal.showSaveMetadata()) {
+            <app-save-metadata-modal/>
+        }
+        @if (modal.showDashboard()) {
+            <app-dashboard/>
+        }
+
+        <!-- Toasts -->
+        <div aria-atomic="true" aria-live="polite" class="toast-container">
+            @for (t of toastService.toasts(); track t.id) {
+                <div class="toast toast-{{ t.kind }}" role="status">
+          <span class="toast-icon">
+            @switch (t.kind) {
+                @case ('success') {
+                    ✓
+                }
+                @case ('error') {
+                    ✗
+                }
+                @case ('warn') {
+                    ⚠
+                }
+                @case ('info') {
+                    ℹ
+                }
+            }
+          </span>
+                    <span class="toast-message">{{ t.message }}</span>
+                </div>
+            }
+        </div>
+    </div>
+</div>

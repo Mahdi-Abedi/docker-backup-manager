@@ -1,0 +1,54 @@
+<div class="tab-content">
+    <table class="images-table">
+        <thead>
+        <tr>
+            <th>{{ lang.t('volumes.title') }}</th>
+            <th>{{ lang.t('volumes.driver') }}</th>
+            <th>{{ lang.t('volumes.size') }}</th>
+            <th>{{ lang.t('volumes.lastBackup') }}</th>
+            <th class="actions-col">{{ lang.t('table.actions') }}</th>
+        </tr>
+        </thead>
+        <tbody>
+            @if (loading()) {
+                <tr>
+                    <td colspan="5" class="empty-cell">{{ lang.t('toolbar.loading') }}</td>
+                </tr>
+            } @else if (volumes().length === 0) {
+                <tr>
+                    <td colspan="5" class="empty-cell">{{ lang.t('volumes.noVolumes') }}</td>
+                </tr>
+            } @else {
+                @for (v of volumes(); track v.name) {
+                    @let bk = findBackupFor(v.name);
+                    <tr>
+                        <td class="ltr-cell">{{ v.name }}</td>
+                        <td class="ltr-cell"><span class="muted">{{ v.driver || '—' }}</span></td>
+                        <td class="ltr-cell">{{ v.size || '—' }}</td>
+                        <td class="ltr-cell">
+                            @if (bk) {
+                                <span class="volume-backup-info">{{ formatDate(bk.modified) }}
+                                    · {{ bk.size_mb.toFixed(1) }} MB</span>
+                            } @else {
+                                <span class="muted">{{ lang.t('volumes.noBackup') }}</span>
+                            }
+                        </td>
+                        <td class="actions-col">
+                            <button class="mini-btn" (click)="backupVol(v.name, true)" [disabled]="busy()"
+                                    [title]="lang.t('volumes.backup')">💾
+                            </button>
+                            @if (bk) {
+                                <button class="mini-btn" (click)="restoreVol(v.name, bk.path)" [disabled]="busy()"
+                                        [title]="lang.t('volumes.restore')">📥
+                                </button>
+                            }
+                            <button class="mini-btn danger" (click)="deleteVol(v.name)" [disabled]="busy()"
+                                    [title]="lang.t('volumes.delete')">🗑
+                            </button>
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>

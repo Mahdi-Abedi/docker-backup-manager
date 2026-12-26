@@ -1,0 +1,42 @@
+<div class="tab-content">
+    <table class="images-table">
+        <thead>
+        <tr>
+            <th class="checkbox-col"><input (change)="toggleSelectAll()" [checked]="isAllSelected()" type="checkbox"/>
+            </th>
+            <th (click)="setSort('repository')"
+                class="sortable">{{ lang.t('table.repository') }}{{ sortIndicator('repository') }}
+            </th>
+            <th (click)="setSort('tag')" class="sortable">{{ lang.t('table.tag') }}{{ sortIndicator('tag') }}</th>
+            <th (click)="setSort('id')" class="sortable">{{ lang.t('table.id') }}{{ sortIndicator('id') }}</th>
+            <th (click)="setSort('size')" class="sortable">{{ lang.t('table.size') }}{{ sortIndicator('size') }}</th>
+        </tr>
+        </thead>
+        <tbody>
+            @if (loading()) {
+                <tr>
+                    <td colspan="5" class="empty-cell">{{ lang.t('toolbar.loading') }}</td>
+                </tr>
+            } @else if (filtered().length === 0) {
+                <tr>
+                    <td colspan="5" class="empty-cell">
+                        {{ search.query().trim() ? lang.t('empty.noSearchResults') : lang.t('empty.noImages') }}
+                    </td>
+                </tr>
+            } @else {
+                @for (img of filtered(); track img.id) {
+                    <tr [class.row-selected]="isSelected(img.repository + ':' + img.tag)">
+                        <td class="checkbox-col">
+                            <input type="checkbox" [checked]="isSelected(img.repository + ':' + img.tag)"
+                                   (change)="toggleSelect(img.repository + ':' + img.tag)"/>
+                        </td>
+                        <td class="ltr-cell">{{ img.repository }}</td>
+                        <td><span class="tag" [class.tag-none]="img.tag === '<none>'">{{ img.tag }}</span></td>
+                        <td class="ltr-cell"><code>{{ img.id }}</code></td>
+                        <td class="ltr-cell">{{ img.size }}</td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>
