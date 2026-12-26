@@ -1,30 +1,71 @@
 import {
     Component,
-    OnInit,
-    OnDestroy,
-    signal,
     computed,
-    inject,
-    HostListener,
     ElementRef,
+    HostListener,
+    inject,
+    OnDestroy,
+    OnInit,
+    signal,
     ViewChild
 } from '@angular/core';
 import {invoke} from '@tauri-apps/api/core';
 import {listen, type UnlistenFn} from '@tauri-apps/api/event';
 import {getCurrentWebview} from '@tauri-apps/api/webview';
 import {
-    LucideBox, LucideFileText, LucideHardDrive, LucideClock, LucideHeart,
-    LucideShieldCheck, LucideGitCompare, LucideBarChart3, LucideSearch,
-    LucideCamera, LucideSparkles, LucideTrash2, LucideUsb, LucideFilePlus,
-    LucideFileSpreadsheet, LucideCalendar, LucideContainer, LucideWand2,
-    LucideArchive, LucideGitBranch, LucideListChecks, LucideCloudDownload,
-    LucideShieldAlert, LucideCalculator, LucideSettings, LucidePanelLeftClose,
-    LucidePanelLeftOpen, LucideGlobe, LucideSun, LucideMoon, LucideMoreVertical,
-    LucideLayoutDashboard, LucidePackage, LucideLock, LucideUnlock,
-    LucideTerminal, LucideAlertTriangle, LucideBattery, LucideBatteryCharging,
-    LucideBatteryLow, LucideChevronUp, LucideChevronDown, LucideSave, LucidePencil,
-    LucideEye, LucideLayers, LucideEraser, LucideArrowUpDown, LucideDownload,
-    LucideFolderOpen, LucideFilter, LucideRefreshCw, LucideX, LucideSquare,
+    LucideAlertTriangle,
+    LucideArchive,
+    LucideArrowUpDown,
+    LucideBarChart3,
+    LucideBattery,
+    LucideBatteryCharging,
+    LucideBatteryLow,
+    LucideBox,
+    LucideCalculator,
+    LucideCalendar,
+    LucideCamera,
+    LucideChevronDown,
+    LucideChevronUp,
+    LucideClock,
+    LucideCloudDownload,
+    LucideContainer,
+    LucideDownload,
+    LucideEraser,
+    LucideEye,
+    LucideFilePlus,
+    LucideFileSpreadsheet,
+    LucideFileText,
+    LucideFilter,
+    LucideFolderOpen,
+    LucideGitBranch,
+    LucideGitCompare,
+    LucideGlobe,
+    LucideHardDrive,
+    LucideHeart,
+    LucideLayers,
+    LucideLayoutDashboard,
+    LucideListChecks,
+    LucideMoon,
+    LucideMoreVertical,
+    LucidePackage,
+    LucidePanelLeftClose,
+    LucidePanelLeftOpen,
+    LucidePencil,
+    LucideRefreshCw,
+    LucideSave,
+    LucideSearch,
+    LucideSettings,
+    LucideShieldAlert,
+    LucideShieldCheck,
+    LucideSparkles,
+    LucideSquare,
+    LucideSun,
+    LucideTerminal,
+    LucideTrash2,
+    LucideUnlock,
+    LucideUsb,
+    LucideWand2,
+    LucideX,
 } from '@lucide/angular';
 
 import {ImagesComponent} from './features/images/images.component';
@@ -64,10 +105,10 @@ import {IntegrityComponent} from './features/advanced/integrity.component';
 import {DiskForecastComponent} from './features/advanced/disk-forecast.component';
 
 import {ToastService} from './core/toast.service';
-import {LangService, LANGS} from './core/lang.service';
+import {LANGS, LangService} from './core/lang.service';
 import {ConfirmService} from './core/confirm.service';
 import {PreviewService} from './core/preview.service';
-import {ContextMenuService, ContextMenuItem} from './core/context-menu.service';
+import {ContextMenuItem, ContextMenuService} from './core/context-menu.service';
 import {ActionsService} from './core/actions.service';
 import {LogsService} from './core/logs.service';
 import {SearchService} from './core/search.service';
@@ -113,7 +154,7 @@ interface SettingsShape {
         LucideArchive, LucideGitBranch, LucideListChecks, LucideCloudDownload,
         LucideShieldAlert, LucideCalculator, LucideSettings, LucidePanelLeftClose,
         LucidePanelLeftOpen, LucideGlobe, LucideSun, LucideMoon, LucideMoreVertical,
-        LucideLayoutDashboard, LucidePackage, LucideLock, LucideUnlock,
+        LucideLayoutDashboard, LucidePackage, LucideUnlock,
         LucideTerminal, LucideAlertTriangle, LucideBattery, LucideBatteryCharging,
         LucideBatteryLow, LucideChevronUp, LucideChevronDown, LucideSave, LucidePencil,
         LucideEye, LucideLayers, LucideEraser, LucideArrowUpDown, LucideDownload,
@@ -464,6 +505,25 @@ export class AppComponent implements OnInit, OnDestroy {
         if (!q) return this.commands();
         return this.commands().filter(c => c.label.toLowerCase().includes(q) || c.keywords.toLowerCase().includes(q));
     });
+
+    previewToDo = computed(() => {
+        const s = this.preview.state();
+        if (!s) return 0;
+        return s.items.filter(i => i.action !== 'skip').length;
+    });
+
+    previewToSkip = computed(() => {
+        const s = this.preview.state();
+        if (!s) return 0;
+        return s.items.filter(i => i.action === 'skip').length;
+    });
+
+    previewProceedDisabled = computed(() => {
+        const s = this.preview.state();
+        if (!s) return true;
+        return s.items.filter(i => i.action !== 'skip').length === 0;
+    });
+
     private unlisteners: UnlistenFn[] = [];
     private intervals: any[] = [];
     private unlistenDrag?: () => void;

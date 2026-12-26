@@ -576,8 +576,8 @@
                 <div class="modal modal-preview" (click)="$event.stopPropagation()">
                     <h2>👁 {{ p.title }}</h2>
                     <div class="preview-summary">
-                        {{ lang.t('preview.toDo', {count: p.items.filter(i = > i.action !== 'skip').length }) }},
-                        {{ lang.t('preview.toSkip', {count: p.items.filter(i = > i.action === 'skip').length }) }}
+                        {{ lang.t('preview.toDo', {count: previewToDo()}) }},
+                        {{ lang.t('preview.toSkip', {count: previewToSkip()}) }}
                     </div>
                     <div class="preview-list">
                         @if (p.items.length === 0) {
@@ -585,29 +585,29 @@
                         } @else {
                             @for (item of p.items; track $index) {
                                 <div class="preview-item preview-{{ item.action }}">
-                  <span class="preview-badge">
-                    @if (item.action === 'save') {
-                        💾
-                    }
-                      @if (item.action === 'load') {
-                          📥
-                      }
-                      @if (item.action === 'skip') {
-                          ⊘
-                      }
-                  </span>
+              <span class="preview-badge">
+                @if (item.action === 'save') {
+                    💾
+                }
+                  @if (item.action === 'load') {
+                      📥
+                  }
+                  @if (item.action === 'skip') {
+                      ⊘
+                  }
+              </span>
                                     <span class="preview-name">{{ item.name }}</span>
                                     <span class="preview-reason">
-                    @if (item.action === 'save') {
-                        {{ lang.t('preview.wouldSave') }}
-                    }
+                @if (item.action === 'save') {
+                    {{ lang.t('preview.wouldSave') }}
+                }
                                         @if (item.action === 'load') {
                                             {{ lang.t('preview.wouldLoad') }}
                                         }
                                         @if (item.action === 'skip') {
                                             {{ item.reason || lang.t('preview.wouldSkip') }}
                                         }
-                  </span>
+              </span>
                                 </div>
                             }
                         }
@@ -616,7 +616,7 @@
                         <span style="flex: 1"></span>
                         <button (click)="preview.cancel()">{{ lang.t('preview.cancel') }}</button>
                         <button class="btn-primary" (click)="preview.accept()"
-                                [disabled]="p.items.filter(i => i.action !== 'skip').length === 0">
+                                [disabled]="previewProceedDisabled()">
                             {{ lang.t('preview.proceed') }}
                         </button>
                     </div>
