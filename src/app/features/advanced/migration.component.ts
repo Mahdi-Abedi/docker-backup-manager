@@ -1,10 +1,12 @@
-import {Component, HostListener, signal, inject} from '@angular/core';
+import {Component, HostListener, inject, signal} from '@angular/core';
 import {invoke} from '@tauri-apps/api/core';
 import {open} from '@tauri-apps/plugin-dialog';
-import {LucideWand2, LucideFolderOpen} from '@lucide/angular';
+import {LucideFolderOpen, LucideWand2} from '@lucide/angular';
 import {AdvancedService} from './advanced.service';
 import {LangService} from '../../core/lang.service';
 import {ToastService} from '../../core/toast.service';
+import {UiService} from '../../core/ui.service';
+import {HelpBtnComponent} from '../../shared/help-btn.component';
 
 interface MigrationPackageResult {
     files_copied: number;
@@ -23,69 +25,76 @@ interface BackupFile {
 @Component({
     selector: 'app-migration',
     standalone: true,
-    imports: [LucideWand2, LucideFolderOpen],
+    imports: [LucideWand2, LucideFolderOpen, HelpBtnComponent],
     template: `
-    <div class="modal-overlay" (click)="close()">
-      <div class="modal modal-migration" (click)="$event.stopPropagation()">
-        <h2>
-          <svg lucideWand2 [size]="18" style="display: inline; margin-inline-end: 6px"></svg>
-          {{ lang.t('migration.title') }}
-        </h2>
-        <p class="confirm-message" style="margin-bottom: 12px">{{ lang.t('migration.hint') }}</p>
+        <div class="modal-overlay" (click)="close()">
+            <div class="modal modal-migration" (click)="$event.stopPropagation()">
+                <h2 style="display: flex; align-items: center; gap: 8px">
+                    <svg lucideWand2 [size]="18"></svg>
+                    {{ lang.t('migration.title') }}
+                    <app-help-btn section="migration"/>
+                </h2>
+                <p class="confirm-message" style="margin-bottom: 12px">{{ lang.t('migration.hint') }}</p>
 
-        <div class="form-group">
-          <label>{{ lang.t('migration.targetDir') }}</label>
-          <div style="display: flex; gap: 8px">
-            <input class="text-input" [value]="targetDir()" readonly dir="ltr" style="flex: 1"/>
-            <button class="btn btn-secondary" (click)="pickDir()">
-              <svg lucideFolderOpen [size]="14"></svg> <span>{{ lang.t('migration.choose') }}</span>
-            </button>
-          </div>
-        </div>
+                <div class="form-group">
+                    <label>{{ lang.t('migration.targetDir') }}</label>
+                    <div style="display: flex; gap: 8px">
+                        <input class="text-input" [value]="targetDir()" readonly dir="ltr" style="flex: 1"/>
+                        <button class="btn btn-secondary" (click)="pickDir()">
+                            <svg lucideFolderOpen [size]="14"></svg>
+                            <span>{{ lang.t('migration.choose') }}</span>
+                        </button>
+                    </div>
+                </div>
 
-        <div class="form-group">
-          <label>{{ lang.t('migration.imagesToInclude') }}</label>
-          <div class="migration-image-list">
-            @for (name of imageNames(); track name) {
-              <label class="migration-image-row">
-                <input type="checkbox" [checked]="selected().has(name)" (change)="toggle(name)"/>
-                <span class="ltr-cell">{{ name }}</span>
-              </label>
-            }
-          </div>
-          <div class="settings-label-desc">{{ lang.t('migration.imagesHint') }}</div>
-        </div>
+                <div class="form-group">
+                    <label>{{ lang.t('migration.imagesToInclude') }}</label>
+                    <div class="migration-image-list">
+                        @for (name of imageNames(); track name) {
+                            <label class="migration-image-row">
+                                <input type="checkbox" [checked]="selected().has(name)" (change)="toggle(name)"/>
+                                <span class="ltr-cell">{{ name }}</span>
+                            </label>
+                        }
+                    </div>
+                    <div class="settings-label-desc">{{ lang.t('migration.imagesHint') }}</div>
+                </div>
 
-        @if (result(); as r) {
-          <div class="compare-section">
-            <div class="compare-item">
-              <span style="color: var(--success)">✓</span>
-              {{ lang.t('migration.resultSummary', {
-                files: r.files_copied, size: r.total_size_mb.toFixed(1)
-              }) }}
+                @if (result(); as r) {
+                    <div class="compare-section">
+                        <div class="compare-item">
+                            <span style="color: var(--success)">✓</span>
+                            {{
+                                lang.t('migration.resultSummary', {
+                                    files: r.files_copied, size: r.total_size_mb.toFixed(1)
+                                })
+                            }}
+                        </div>
+                        <div class="compare-item">
+                            <span>📄</span> {{ lang.t('migration.resultManifest') }} {{ r.manifest_included ? '✓' : '✗' }}
+                            · {{ lang.t('migration.resultSettings') }} {{ r.settings_included ? '✓' : '✗' }}
+                            · {{ lang.t('migration.resultScript') }} {{ r.script_generated ? '✓' : '✗' }}
+                        </div>
+                    </div>
+                }
+
+                <div class="modal-actions">
+                    <button class="btn-primary" (click)="create()" [disabled]="!targetDir() || busy()">
+                        <svg lucideWand2 [size]="14"></svg>
+                        <span>{{ lang.t('migration.create') }}</span>
+                    </button>
+                    <span style="flex: 1"></span>
+                    <button (click)="close()">{{ lang.t('migration.close') }}</button>
+                </div>
             </div>
-            <div class="compare-item">
-              <span>📄</span> {{ lang.t('migration.resultManifest') }} {{ r.manifest_included ? '✓' : '✗' }}
-              · {{ lang.t('migration.resultSettings') }} {{ r.settings_included ? '✓' : '✗' }}
-              · {{ lang.t('migration.resultScript') }} {{ r.script_generated ? '✓' : '✗' }}
-            </div>
-          </div>
-        }
-
-        <div class="modal-actions">
-          <button class="btn-primary" (click)="create()" [disabled]="!targetDir() || busy()">
-            <svg lucideWand2 [size]="14"></svg> <span>{{ lang.t('migration.create') }}</span>
-          </button>
-          <span style="flex: 1"></span>
-          <button (click)="close()">{{ lang.t('migration.close') }}</button>
         </div>
-      </div>
-    </div>
-  `,
+    `,
 })
 export class MigrationComponent {
     advanced = inject(AdvancedService);
     lang = inject(LangService);
+    ui = inject(UiService);
+
     targetDir = signal('');
     imageNames = signal<string[]>([]);
     selected = signal<Set<string>>(new Set());
@@ -149,4 +158,9 @@ export class MigrationComponent {
             this.busy.set(false);
         }
     }
+
+    openHelp() {
+        this.ui.openHelp('migration');
+    }
+
 }

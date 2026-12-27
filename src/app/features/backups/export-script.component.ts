@@ -4,14 +4,20 @@ import {save} from '@tauri-apps/plugin-dialog';
 import {ModalService} from '../../core/modal.service';
 import {LangService} from '../../core/lang.service';
 import {ToastService} from '../../core/toast.service';
+import {HelpBtnComponent} from '../../shared/help-btn.component';
 
 @Component({
     selector: 'app-export-script',
     standalone: true,
+    imports: [HelpBtnComponent],
     template: `
         <div class="modal-overlay" (click)="close()">
             <div class="modal modal-confirm" (click)="$event.stopPropagation()">
-                <h2>📜 {{ lang.t('exportScript.title') }}</h2>
+                <h2 style="display: flex; align-items: center; gap: 8px">
+                    📜 {{ lang.t('exportScript.title') }}
+                    <app-help-btn section="exportScript" />
+                </h2>
+
                 <p class="confirm-message" style="margin-bottom: 12px">{{ lang.t('exportScript.hint') }}</p>
 
                 @if (modal.targetBackup(); as b) {

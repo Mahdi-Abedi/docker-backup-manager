@@ -26,6 +26,7 @@ import {
     LucideCamera,
     LucideChevronDown,
     LucideChevronUp,
+    LucideCircleHelp,
     LucideClock,
     LucideCloudDownload,
     LucideContainer,
@@ -125,6 +126,13 @@ import {open} from '@tauri-apps/plugin-dialog';
 import {RestoreAsNewTagComponent} from './features/backups/restore-as-new-tag.component';
 import {SelectiveRestoreComponent} from './features/backups/selective-restore.component';
 import {ExportScriptComponent} from './features/backups/export-script.component';
+import {DockerStatusComponent} from './shared/docker-status.component';
+import {WelcomeService} from './core/welcome.service';
+import {WelcomeWizardComponent} from './shared/welcome-wizard.component';
+import {HelpModalComponent} from './shared/help-modal.component';
+import {ErrorModalComponent} from './shared/error-modal.component';
+import {TourService} from './core/tour.service';
+import {HotkeysModalComponent} from './shared/hotkeys-modal.component';
 
 interface BatteryInfo {
     has_battery: boolean;
@@ -161,7 +169,7 @@ interface SettingsShape {
         LucideTerminal, LucideAlertTriangle, LucideBattery, LucideBatteryCharging,
         LucideBatteryLow, LucideChevronUp, LucideChevronDown, LucideSave, LucidePencil,
         LucideEye, LucideLayers, LucideEraser, LucideArrowUpDown, LucideDownload,
-        LucideFolderOpen, LucideFilter, LucideRefreshCw, LucideX, LucideSquare,
+        LucideFolderOpen, LucideFilter, LucideRefreshCw, LucideX, LucideSquare, LucideCircleHelp,
         ImagesComponent, BackupsComponent, VolumesComponent, SettingsComponent, TimelineComponent,
         HealthReportComponent, ValidateAllComponent, CompareTwoComponent,
         SizeHistoryComponent, DeepSearchComponent, CleanupAgeComponent,
@@ -173,6 +181,7 @@ interface SettingsShape {
         PointInTimeComponent, LayerDiffComponent, LayerSearchComponent,
         DockerHubImportComponent, GfsRotationComponent, IntegrityComponent, DiskForecastComponent,
         RestoreAsNewTagComponent, SelectiveRestoreComponent, ExportScriptComponent,
+        DockerStatusComponent, WelcomeWizardComponent, HelpModalComponent, ErrorModalComponent, HotkeysModalComponent,
     ],
     templateUrl: './app.component.html',
     styleUrl: './app.component.css',
@@ -195,12 +204,21 @@ export class AppComponent implements OnInit, OnDestroy {
     filter = inject(FilterService);
     modal = inject(ModalService);
     ui = inject(UiService);
+    welcome = inject(WelcomeService);
+    tour = inject(TourService);
 
     LANGS = LANGS;
+    readonly APP_VERSION = '1.5.0';
 
     activeTab = signal<string>('images');
     darkMode = signal<boolean>(false);
     sidebarCollapsed = signal<boolean>(false);
+    collapsedGroups = signal<Record<string, boolean>>({
+        daily: false,
+        analysis: true,
+        tools: true,
+        advanced: true,
+    });
     showLangMenu = signal(false);
     showMainMenu = signal(false);
     showActionsMenu = signal(false);
@@ -220,6 +238,7 @@ export class AppComponent implements OnInit, OnDestroy {
     totalBackupMB = signal(0);
     favoriteCount = signal(0);
     lastBackupTs = signal(0);
+    showErrorDetail = signal(false);
     batteryInfo = signal<BatteryInfo | null>(null);
     settingsCache = signal<SettingsShape | null>(null);
 
@@ -230,10 +249,19 @@ export class AppComponent implements OnInit, OnDestroy {
     });
     commands = computed(() => {
         const t = (k: string, p?: any) => this.lang.t(k, p);
-        const list: { id: string; label: string; icon: string; action: () => void; keywords: string }[] = [
+        const d = (k: string) => this.lang.t('featureDesc.' + k);
+        const list: {
+            id: string;
+            label: string;
+            desc: string;
+            icon: string;
+            action: () => void;
+            keywords: string
+        }[] = [
             {
                 id: 'refresh',
                 label: t('common.refresh'),
+                desc: d('refresh'),
                 icon: '↻',
                 action: () => this.actions.emit('refresh'),
                 keywords: 'refresh reload update'
@@ -241,6 +269,7 @@ export class AppComponent implements OnInit, OnDestroy {
             {
                 id: 'dashboard',
                 label: t('dashboard.open'),
+                desc: d('dashboard'),
                 icon: '🏠',
                 action: () => this.modal.openDashboard(),
                 keywords: 'dashboard stats overview'
@@ -248,6 +277,7 @@ export class AppComponent implements OnInit, OnDestroy {
             {
                 id: 'diskUsage',
                 label: t('diskUsage.open'),
+                desc: d('diskUsage'),
                 icon: '💾',
                 action: () => this.ui.showDiskUsage.set(true),
                 keywords: 'disk usage space'
@@ -255,6 +285,7 @@ export class AppComponent implements OnInit, OnDestroy {
             {
                 id: 'settings',
                 label: t('settings.title'),
+                desc: d('settings'),
                 icon: '⚙',
                 action: () => this.setTab('settings'),
                 keywords: 'settings preferences config'
@@ -262,6 +293,7 @@ export class AppComponent implements OnInit, OnDestroy {
             {
                 id: 'images',
                 label: t('tabs.images'),
+                desc: d('images'),
                 icon: '📦',
                 action: () => this.setTab('images'),
                 keywords: 'images docker'
@@ -269,6 +301,7 @@ export class AppComponent implements OnInit, OnDestroy {
             {
                 id: 'backups',
                 label: t('tabs.backups'),
+                desc: d('backups'),
                 icon: '📄',
                 action: () => this.setTab('backups'),
                 keywords: 'backups files'
@@ -276,6 +309,7 @@ export class AppComponent implements OnInit, OnDestroy {
             {
                 id: 'volumes',
                 label: t('volumes.title'),
+                desc: d('volumes'),
                 icon: '💽',
                 action: () => this.setTab('volumes'),
                 keywords: 'volumes'
@@ -283,6 +317,7 @@ export class AppComponent implements OnInit, OnDestroy {
             {
                 id: 'timeline',
                 label: t('timeline.title'),
+                desc: d('timeline'),
                 icon: '🕒',
                 action: () => this.setTab('timeline'),
                 keywords: 'timeline history'
@@ -290,6 +325,7 @@ export class AppComponent implements OnInit, OnDestroy {
             {
                 id: 'compose',
                 label: t('compose.button'),
+                desc: d('compose'),
                 icon: '📄',
                 action: () => this.ui.showCompose.set(true),
                 keywords: 'docker compose yml'
@@ -297,6 +333,7 @@ export class AppComponent implements OnInit, OnDestroy {
             {
                 id: 'profiles',
                 label: t('profiles.button'),
+                desc: d('profiles'),
                 icon: '📁',
                 action: () => this.ui.showProfiles.set(true),
                 keywords: 'profiles presets'
@@ -304,6 +341,7 @@ export class AppComponent implements OnInit, OnDestroy {
             {
                 id: 'registry',
                 label: t('registry.open'),
+                desc: d('registry'),
                 icon: '📦',
                 action: () => this.tools.openRegistry(),
                 keywords: 'registry docker push pull'
@@ -311,6 +349,7 @@ export class AppComponent implements OnInit, OnDestroy {
             {
                 id: 'prune',
                 label: t('prune.button'),
+                desc: d('prune'),
                 icon: '🧹',
                 action: () => this.ui.showPrune.set(true),
                 keywords: 'prune clean dangling'
@@ -318,6 +357,7 @@ export class AppComponent implements OnInit, OnDestroy {
             {
                 id: 'snapshots',
                 label: t('snapshots.open'),
+                desc: d('snapshots'),
                 icon: '📸',
                 action: () => this.tools.openSnapshots(),
                 keywords: 'snapshot save state'
@@ -325,6 +365,7 @@ export class AppComponent implements OnInit, OnDestroy {
             {
                 id: 'cleanup',
                 label: t('cleanup.open'),
+                desc: d('cleanup'),
                 icon: '✨',
                 action: () => this.tools.openCleanup(),
                 keywords: 'cleanup suggestions'
@@ -332,6 +373,7 @@ export class AppComponent implements OnInit, OnDestroy {
             {
                 id: 'report',
                 label: t('report.open'),
+                desc: d('report'),
                 icon: '📊',
                 action: () => this.tools.openReport(),
                 keywords: 'report export html markdown'
@@ -339,6 +381,7 @@ export class AppComponent implements OnInit, OnDestroy {
             {
                 id: 'portable',
                 label: t('portable.open'),
+                desc: d('portable'),
                 icon: '💾',
                 action: () => this.tools.openPortable(),
                 keywords: 'portable usb export import'
@@ -346,6 +389,7 @@ export class AppComponent implements OnInit, OnDestroy {
             {
                 id: 'importAnywhere',
                 label: t('importAnywhere.open'),
+                desc: d('importAnywhere'),
                 icon: '➕',
                 action: () => this.tools.openImportAnywhere(),
                 keywords: 'import anywhere'
@@ -353,6 +397,7 @@ export class AppComponent implements OnInit, OnDestroy {
             {
                 id: 'compareTwo',
                 label: t('compareTwo.open'),
+                desc: d('compareTwo'),
                 icon: '🔀',
                 action: () => this.analysis.openCompareTwo(),
                 keywords: 'compare two backups diff'
@@ -360,6 +405,7 @@ export class AppComponent implements OnInit, OnDestroy {
             {
                 id: 'validateAll',
                 label: t('validateAll.open'),
+                desc: d('validateAll'),
                 icon: '✓',
                 action: () => this.analysis.openValidateAll(),
                 keywords: 'validate all backups'
@@ -367,6 +413,7 @@ export class AppComponent implements OnInit, OnDestroy {
             {
                 id: 'health',
                 label: t('health.open'),
+                desc: d('health'),
                 icon: '❤',
                 action: () => this.analysis.openHealth(),
                 keywords: 'health report status'
@@ -374,6 +421,7 @@ export class AppComponent implements OnInit, OnDestroy {
             {
                 id: 'sizeHistory',
                 label: t('sizeHistory.open'),
+                desc: d('sizeHistory'),
                 icon: '📊',
                 action: () => this.analysis.openSizeHistory(),
                 keywords: 'size history chart'
@@ -381,6 +429,7 @@ export class AppComponent implements OnInit, OnDestroy {
             {
                 id: 'deepSearch',
                 label: t('deepSearch.open'),
+                desc: d('deepSearch'),
                 icon: '🔍',
                 action: () => this.analysis.openDeepSearch(),
                 keywords: 'deep search notes tags'
@@ -388,6 +437,7 @@ export class AppComponent implements OnInit, OnDestroy {
             {
                 id: 'cleanupAge',
                 label: t('cleanupAge.open'),
+                desc: d('cleanupAge'),
                 icon: '🗑',
                 action: () => this.analysis.openCleanupAge(),
                 keywords: 'cleanup age old delete'
@@ -395,6 +445,7 @@ export class AppComponent implements OnInit, OnDestroy {
             {
                 id: 'schedules',
                 label: t('schedules.open'),
+                desc: d('schedules'),
                 icon: '📅',
                 action: () => this.advanced.openSchedules(),
                 keywords: 'schedule cron'
@@ -402,6 +453,7 @@ export class AppComponent implements OnInit, OnDestroy {
             {
                 id: 'containerSnapshots',
                 label: t('containerSnapshots.open'),
+                desc: d('containerSnapshots'),
                 icon: '📦',
                 action: () => this.advanced.openContainerSnapshots(),
                 keywords: 'container snapshot'
@@ -409,6 +461,7 @@ export class AppComponent implements OnInit, OnDestroy {
             {
                 id: 'migration',
                 label: t('migration.open'),
+                desc: d('migration'),
                 icon: '🪄',
                 action: () => this.advanced.openMigration(),
                 keywords: 'migration transfer export'
@@ -416,6 +469,7 @@ export class AppComponent implements OnInit, OnDestroy {
             {
                 id: 'pointInTime',
                 label: t('pointInTime.open'),
+                desc: d('pointInTime'),
                 icon: '📦',
                 action: () => this.advanced.openPointInTime(),
                 keywords: 'point in time restore'
@@ -423,6 +477,7 @@ export class AppComponent implements OnInit, OnDestroy {
             {
                 id: 'layerDiff',
                 label: t('layerDiff.open'),
+                desc: d('layerDiff'),
                 icon: '🌿',
                 action: () => this.advanced.openLayerDiff(),
                 keywords: 'layer diff compare'
@@ -430,6 +485,7 @@ export class AppComponent implements OnInit, OnDestroy {
             {
                 id: 'layerSearch',
                 label: t('layerSearch.open'),
+                desc: d('layerSearch'),
                 icon: '✓',
                 action: () => this.advanced.openLayerSearch(),
                 keywords: 'layer search find'
@@ -437,6 +493,7 @@ export class AppComponent implements OnInit, OnDestroy {
             {
                 id: 'dockerHubImport',
                 label: t('dockerHubImport.open'),
+                desc: d('dockerHubImport'),
                 icon: '☁',
                 action: () => this.advanced.openDockerHubImport(),
                 keywords: 'dockerhub import user'
@@ -444,6 +501,7 @@ export class AppComponent implements OnInit, OnDestroy {
             {
                 id: 'gfsRotation',
                 label: t('gfsRotation.open'),
+                desc: d('gfsRotation'),
                 icon: '✓',
                 action: () => this.advanced.openGfsRotation(),
                 keywords: 'gfs rotation daily weekly monthly'
@@ -451,6 +509,7 @@ export class AppComponent implements OnInit, OnDestroy {
             {
                 id: 'integrity',
                 label: t('integrity.open'),
+                desc: d('integrity'),
                 icon: '🛡',
                 action: () => this.advanced.openIntegrity(),
                 keywords: 'integrity chain verify hash'
@@ -458,6 +517,7 @@ export class AppComponent implements OnInit, OnDestroy {
             {
                 id: 'diskForecast',
                 label: t('diskForecast.open'),
+                desc: d('diskForecast'),
                 icon: '🧮',
                 action: () => this.advanced.openDiskForecast(),
                 keywords: 'disk forecast predict growth'
@@ -465,6 +525,7 @@ export class AppComponent implements OnInit, OnDestroy {
             {
                 id: 'theme',
                 label: this.darkMode() ? t('theme.light') : t('theme.dark'),
+                desc: d('theme'),
                 icon: '☾',
                 action: () => this.toggleDark(),
                 keywords: 'theme dark light mode'
@@ -472,6 +533,7 @@ export class AppComponent implements OnInit, OnDestroy {
             {
                 id: 'lang',
                 label: t('lang.switchTo', {next: this.nextLang().nativeName}),
+                desc: d('lang'),
                 icon: '🌐',
                 action: () => this.setLang(this.nextLang().code),
                 keywords: 'language lang'
@@ -481,6 +543,7 @@ export class AppComponent implements OnInit, OnDestroy {
             list.splice(1, 0, {
                 id: 'saveAll',
                 label: t('toolbar.saveAll'),
+                desc: d('saveAll'),
                 icon: '💾',
                 action: () => this.actions.emit('saveAll'),
                 keywords: 'save backup all'
@@ -488,6 +551,7 @@ export class AppComponent implements OnInit, OnDestroy {
             list.splice(2, 0, {
                 id: 'saveWithMeta',
                 label: t('toolbar.saveWithMeta'),
+                desc: d('saveWithMeta'),
                 icon: '💾',
                 action: () => this.modal.openSaveMetadata(),
                 keywords: 'save metadata notes tags'
@@ -497,6 +561,7 @@ export class AppComponent implements OnInit, OnDestroy {
             list.splice(1, 0, {
                 id: 'loadAll',
                 label: t('toolbar.loadAll'),
+                desc: d('loadAll'),
                 icon: '📥',
                 action: () => this.actions.emit('loadAll'),
                 keywords: 'load restore all'
@@ -533,6 +598,8 @@ export class AppComponent implements OnInit, OnDestroy {
     private unlistenDrag?: () => void;
     private offCountsRefresh?: () => void;
     private offSettingsRefresh?: () => void;
+    private offGoToTab?: () => void;
+
     async ngOnInit() {
         if (localStorage.getItem('dbm-theme') === 'dark') this.darkMode.set(true);
         if (localStorage.getItem('dbm-sidebar-collapsed') === 'true') this.sidebarCollapsed.set(true);
@@ -581,6 +648,14 @@ export class AppComponent implements OnInit, OnDestroy {
         this.intervals.push(setInterval(() => this.checkDocker(), 15000));
         this.intervals.push(setInterval(() => this.loadBattery(), 300000));
         this.intervals.push(setInterval(() => this.loadContext(), 300000));
+
+        try {
+            const saved = localStorage.getItem('dbm-sidebar-groups-v2');
+            if (saved) this.collapsedGroups.set(JSON.parse(saved));
+        } catch {
+        }
+
+        this.offGoToTab = this.actions.on('gotoTab:backups', () => this.setTab('backups'));
     }
 
     ngOnDestroy() {
@@ -590,6 +665,11 @@ export class AppComponent implements OnInit, OnDestroy {
         this.offCountsRefresh?.();
         this.offSettingsRefresh?.();
         document.removeEventListener('mousedown', this.globalMouseDown, true);
+        this.offGoToTab?.();
+    }
+
+    goHome() {
+        this.setTab('images');
     }
 
     async pullImage() {
@@ -871,6 +951,12 @@ export class AppComponent implements OnInit, OnDestroy {
             this.showMainMenu.set(false);
             this.showActionsMenu.set(false);
             if (inInput) (e.target as HTMLElement).blur();
+            return;
+        }
+        // ? → Hotkeys modal (only outside inputs, no modifier keys)
+        if (!inInput && !mod && !e.altKey && e.key === '?') {
+            e.preventDefault();
+            this.ui.openHotkeys();
             return;
         }
         if (inInput) return;
@@ -1168,5 +1254,54 @@ export class AppComponent implements OnInit, OnDestroy {
             this.actions.emit('refresh');
             this.refreshCounts();
         }));
+    }
+
+    openBackupDirFromHeader() {
+        const dir = this.settingsCache()?.backup_dir;
+        if (!dir) {
+            this.setTab('settings');
+        } else {
+            this.openBackupFolder();
+        }
+    }
+
+
+    dockerStatusTooltip(): string {
+        const r = this.dockerRunning();
+        if (r === null) return this.lang.t('docker.status');
+        if (r) {
+            const ctx = this.dockerContext();
+            return `${this.lang.t('docker.running')}${ctx ? ' · ' + this.lang.t('docker.context') + ': ' + ctx : ''}`;
+        }
+        return `${this.lang.t('docker.stopped')} — ${this.lang.t('docker.clickToStart')}`;
+    }
+
+    async dockerStatusClick() {
+        if (this.dockerRunning() === false) {
+            await this.startDocker();
+        } else {
+            this.actions.emit('refresh');
+            this.refreshCounts();
+            this.checkDocker();
+            this.loadContext();
+        }
+    }
+
+    toggleGroup(name: string) {
+        const g = {...this.collapsedGroups()};
+        g[name] = !g[name];
+        this.collapsedGroups.set(g);
+        try {
+            localStorage.setItem('dbm-sidebar-groups-v2', JSON.stringify(g));
+        } catch {
+        }
+    }
+
+    isGroupCollapsed(name: string): boolean {
+        return this.collapsedGroups()[name] ?? false;
+    }
+
+    showErrorModal() {
+        this.ui.showErrorDetail.set(true);
     }
 }

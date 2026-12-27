@@ -1,7 +1,6 @@
 import {Injectable, signal} from '@angular/core';
 import en from './i18n/en.json';
 import fa from './i18n/fa.json';
-import zh from './i18n/zh.json';
 
 export interface LangMeta {
     code: string;
@@ -14,16 +13,20 @@ export interface LangMeta {
 export const LANGS: LangMeta[] = [
     {code: 'en', nativeName: 'English', englishName: 'English', rtl: false, flag: '🇺🇸'},
     {code: 'fa', nativeName: 'فارسی', englishName: 'Persian', rtl: true, flag: '🇮🇷'},
-    {code: 'zh', nativeName: '中文', englishName: 'Chinese', rtl: false, flag: '🇨🇳'},
 ];
 
-const resources: Record<string, any> = {en, fa, zh};
+const resources: Record<string, any> = {en, fa};
 
 @Injectable({providedIn: 'root'})
 export class LangService {
     lang = signal<string>(localStorage.getItem('dbm-lang') || 'en');
 
     constructor() {
+        const saved = localStorage.getItem('dbm-lang');
+        if (saved === 'zh') {
+            localStorage.setItem('dbm-lang', 'en');
+            this.lang.set('en');
+        }
         this.apply();
     }
 
@@ -31,6 +34,12 @@ export class LangService {
         this.lang.set(code);
         localStorage.setItem('dbm-lang', code);
         this.apply();
+    }
+
+    private apply() {
+        const meta = LANGS.find(l => l.code === this.lang());
+        document.documentElement.setAttribute('dir', meta?.rtl ? 'rtl' : 'ltr');
+        document.documentElement.setAttribute('lang', this.lang());
     }
 
     t(key: string, params?: Record<string, any>): string {
@@ -49,11 +58,5 @@ export class LangService {
             return val.replace(/\{\{(\w+)\}\}/g, (_, k) => String(params[k] ?? `{{${k}}}`));
         }
         return String(val);
-    }
-
-    private apply() {
-        const meta = LANGS.find(l => l.code === this.lang());
-        document.documentElement.setAttribute('dir', meta?.rtl ? 'rtl' : 'ltr');
-        document.documentElement.setAttribute('lang', this.lang());
     }
 }

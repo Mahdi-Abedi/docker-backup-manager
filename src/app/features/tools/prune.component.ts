@@ -1,22 +1,23 @@
-import {Component, HostListener, signal, inject} from '@angular/core';
+import {Component, HostListener, inject, signal} from '@angular/core';
 import {invoke} from '@tauri-apps/api/core';
 import {LucideEraser} from '@lucide/angular';
 import {LangService} from '../../core/lang.service';
 import {ToastService} from '../../core/toast.service';
-import {ConfirmService} from '../../core/confirm.service';
 import {UiService} from '../../core/ui.service';
+import {HelpBtnComponent} from '../../shared/help-btn.component';
 
 @Component({
     selector: 'app-prune',
     standalone: true,
-    imports: [LucideEraser],
+    imports: [LucideEraser, HelpBtnComponent],
     template: `
     <div class="modal-overlay" (click)="close()">
       <div class="modal modal-confirm" (click)="$event.stopPropagation()">
-        <h2>
-          <svg lucideEraser [size]="18" style="display: inline; margin-inline-end: 6px"></svg>
+          <h2 style="display: flex; align-items: center; gap: 8px">
+              <svg lucideEraser [size]="18"></svg>
           {{ lang.t('prune.button') }}
-        </h2>
+              <app-help-btn section="prune" />
+          </h2>
         <p class="confirm-message">{{ lang.t('prune.confirm') }}</p>
         <div class="modal-actions">
           <span style="flex: 1"></span>

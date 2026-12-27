@@ -1,10 +1,12 @@
-import {Component, OnInit, HostListener, signal, inject} from '@angular/core';
+import {Component, HostListener, inject, OnInit, signal} from '@angular/core';
 import {invoke} from '@tauri-apps/api/core';
 import {LucideCalendar, LucideSave} from '@lucide/angular';
 import {AdvancedService} from './advanced.service';
 import {LangService} from '../../core/lang.service';
 import {ToastService} from '../../core/toast.service';
 import {ConfirmService} from '../../core/confirm.service';
+import {UiService} from '../../core/ui.service';
+import {HelpBtnComponent} from "../../shared/help-btn.component";
 
 interface ScheduleProfile {
     name: string;
@@ -27,14 +29,15 @@ interface CronNextRun {
 @Component({
     selector: 'app-schedules',
     standalone: true,
-    imports: [LucideCalendar, LucideSave],
+    imports: [LucideCalendar, LucideSave, HelpBtnComponent],
     template: `
     <div class="modal-overlay" (click)="close()">
       <div class="modal modal-schedules" (click)="$event.stopPropagation()">
-        <h2>
-          <svg lucideCalendar [size]="18" style="display: inline; margin-inline-end: 6px"></svg>
-          {{ lang.t('schedules.title') }}
-        </h2>
+          <h2 style="display: flex; align-items: center; gap: 8px">
+              <svg lucideCalendar [size]="18"></svg>
+              {{ lang.t('schedules.title') }}
+              <app-help-btn section="schedules" />
+          </h2>
 
         @if (!draft()) {
           @if (schedules().length === 0) {
@@ -148,6 +151,8 @@ interface CronNextRun {
 export class SchedulesComponent implements OnInit {
     advanced = inject(AdvancedService);
     lang = inject(LangService);
+    ui = inject(UiService);
+
     schedules = signal<ScheduleProfile[]>([]);
     draft = signal<ScheduleProfile | null>(null);
     cronPreview = signal<CronNextRun[]>([]);
@@ -250,4 +255,9 @@ export class SchedulesComponent implements OnInit {
             this.busy.set(false);
         }
     }
+
+    openHelp() {
+        this.ui.openHelp('schedules');
+    }
+
 }

@@ -18,6 +18,14 @@
         </div>
     </div>
 
+    <div style="display: flex; align-items: center; justify-content: flex-end; margin-bottom: 12px">
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--fg-muted); cursor: pointer">
+            <button (click)="toggleAdvanced()" [class.on]="showAdvanced()" class="toggle"
+                    type="button"></button>
+            <span>{{ lang.t('settings.showAdvanced') }}</span>
+        </label>
+    </div>
+
     <!-- Scrollable content -->
     <div style="flex: 1; overflow-y: auto; min-height: 0; padding: var(--sp-3) var(--sp-4) var(--sp-5);">
         <div class="settings-inner">
@@ -104,6 +112,7 @@
                 </section>
 
                 <!-- BACKUP OPTIONS -->
+                @if (showAdvanced()) {
                 <section class="settings-section" [hidden]="!isSectionVisible('backupOptions')">
                     <h3>{{ lang.t('settings.sections.backupOptions') }}</h3>
                     <div class="settings-row" [hidden]="!matches('settings.compareIds', 'settings.compareIdsDesc')">
@@ -158,8 +167,10 @@
                                 (click)="patch('incremental_backup_enabled', !d.incremental_backup_enabled)"></button>
                     </div>
                 </section>
+                }
 
                 <!-- COMPRESSION -->
+                @if (showAdvanced()) {
                 <section class="settings-section" [hidden]="!isSectionVisible('compression')">
                     <h3>{{ lang.t('settings.sections.compression') }}</h3>
                     <div class="settings-row" [hidden]="!matches('settings.compress', 'settings.compressDesc')">
@@ -195,8 +206,10 @@
                         </div>
                     }
                 </section>
+                }
 
                 <!-- STORAGE -->
+                @if (showAdvanced()) {
                 <section class="settings-section" [hidden]="!isSectionVisible('storage')">
                     <h3>{{ lang.t('settings.sections.storage') }}</h3>
                     <div class="settings-row" [hidden]="!matches('settings.splitSize', 'settings.splitSizeDesc')">
@@ -235,8 +248,10 @@
                                (input)="onInput('cleanup_max_age_days', $event, true, 0)"/>
                     </div>
                 </section>
+                }
 
                 <!-- HOOKS -->
+                @if (showAdvanced()) {
                 <section class="settings-section" [hidden]="!isSectionVisible('hooks')">
                     <h3>{{ lang.t('settings.sections.hooks') }}</h3>
                     <div class="settings-row" [hidden]="!matches('settings.preSaveHook', 'settings.preSaveHookDesc')">
@@ -264,6 +279,7 @@
                       placeholder="echo 'post-save'"></textarea>
                     </div>
                 </section>
+                }
 
                 <!-- SECURITY -->
                 <section class="settings-section" [hidden]="!isSectionVisible('security')">
@@ -331,6 +347,7 @@
                 </section>
 
                 <!-- PERFORMANCE -->
+                @if (showAdvanced()) {
                 <section class="settings-section" [hidden]="!isSectionVisible('performance')">
                     <h3>{{ lang.t('settings.sections.performance') }}</h3>
                     <div class="settings-row"
@@ -353,8 +370,10 @@
                                 (click)="patch('resume_enabled', !d.resume_enabled)"></button>
                     </div>
                 </section>
+                }
 
                 <!-- SCHEDULING -->
+                @if (showAdvanced()) {
                 <section class="settings-section" [hidden]="!isSectionVisible('scheduling')">
                     <h3>{{ lang.t('settings.sections.scheduling') }}</h3>
                     <div class="settings-row" [hidden]="!matches('settings.cronEnabled', 'settings.cronEnabledDesc')">
@@ -376,8 +395,10 @@
                                (input)="onInput('auto_validate_interval_days', $event, true, 0)"/>
                     </div>
                 </section>
+                }
 
                 <!-- GFS RETENTION -->
+                @if (showAdvanced()) {
                 <section class="settings-section" [hidden]="!isSectionVisible('gfsRetention')">
                     <h3>{{ lang.t('settings.sections.gfsRetention') }}</h3>
                     <div class="settings-row" [hidden]="!matches('settings.gfsKeepDaily', 'settings.gfsKeepDailyDesc')">
@@ -416,6 +437,7 @@
                                (input)="onInput('disk_warning_threshold_mb', $event, true, 100)"/>
                     </div>
                 </section>
+                }
 
                 <!-- INTEGRITY & MIGRATION -->
                 <section class="settings-section" [hidden]="!isSectionVisible('integrityMigration')">

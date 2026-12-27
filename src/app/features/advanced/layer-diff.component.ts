@@ -1,10 +1,11 @@
-import {Component, HostListener, signal, inject} from '@angular/core';
+import {Component, HostListener, inject, signal} from '@angular/core';
 import {invoke} from '@tauri-apps/api/core';
 import {open} from '@tauri-apps/plugin-dialog';
 import {LucideGitBranch} from '@lucide/angular';
 import {AdvancedService} from './advanced.service';
 import {LangService} from '../../core/lang.service';
 import {ToastService} from '../../core/toast.service';
+import {HelpBtnComponent} from '../../shared/help-btn.component';
 
 interface LayerDiffResult {
     file1_name: string;
@@ -17,14 +18,15 @@ interface LayerDiffResult {
 @Component({
     selector: 'app-layer-diff',
     standalone: true,
-    imports: [LucideGitBranch],
+    imports: [LucideGitBranch, HelpBtnComponent],
     template: `
     <div class="modal-overlay" (click)="close()">
       <div class="modal modal-compare-two" (click)="$event.stopPropagation()">
-        <h2>
-          <svg lucideGitBranch [size]="18" style="display: inline; margin-inline-end: 6px"></svg>
+          <h2 style="display: flex; align-items: center; gap: 8px">
+              <svg lucideGitBranch [size]="18"></svg>
           {{ lang.t('layerDiff.title') }}
-        </h2>
+              <app-help-btn section="layerDiff" />
+          </h2>
 
         @if (!result()) {
           <p class="confirm-message" style="margin-bottom: 12px">{{ lang.t('layerDiff.hint') }}</p>

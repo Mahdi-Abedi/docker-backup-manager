@@ -11,6 +11,7 @@ import {LangService} from '../../core/lang.service';
 import {ToastService} from '../../core/toast.service';
 import {ModalService} from '../../core/modal.service';
 import {ActionsService} from '../../core/actions.service';
+import {HelpBtnComponent} from '../../shared/help-btn.component';
 
 interface DiskUsageRow {
     kind: string;
@@ -23,13 +24,14 @@ interface DiskUsageRow {
 @Component({
     selector: 'app-dashboard',
     standalone: true,
-    imports: [LucideLayoutDashboard, LucideRefreshCw, LucideBattery, LucideBatteryCharging, LucideBatteryLow],
+    imports: [LucideLayoutDashboard, LucideRefreshCw, LucideBattery, LucideBatteryCharging, LucideBatteryLow, HelpBtnComponent],
     template: `
         <div class="modal-overlay" (click)="close()">
             <div class="modal modal-dashboard" (click)="$event.stopPropagation()">
-                <h2>
-                    <svg lucideLayoutDashboard [size]="18" style="display: inline; margin-inline-end: 6px"></svg>
+                <h2 style="display: flex; align-items: center; gap: 8px">
+                    <svg lucideLayoutDashboard [size]="18"></svg>
                     {{ lang.t('dashboard.title') }}
+                    <app-help-btn section="dashboard" />
                 </h2>
 
                 <div class="dash-grid">

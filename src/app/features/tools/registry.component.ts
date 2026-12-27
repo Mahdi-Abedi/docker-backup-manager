@@ -1,12 +1,13 @@
-import {Component, OnInit, HostListener, signal, inject} from '@angular/core';
+import {Component, HostListener, inject, OnInit, signal} from '@angular/core';
 import {invoke} from '@tauri-apps/api/core';
-import {LucidePackage, LucideRefreshCw, LucideCloudDownload} from '@lucide/angular';
+import {LucideCloudDownload, LucidePackage, LucideRefreshCw} from '@lucide/angular';
 import {ToolsService} from './tools.service';
 import {LangService} from '../../core/lang.service';
 import {ToastService} from '../../core/toast.service';
 import {ConfirmService} from '../../core/confirm.service';
 import {SelectionService} from '../../core/selection.service';
 import {LogsService} from '../../core/logs.service';
+import {HelpBtnComponent} from '../../shared/help-btn.component';
 
 interface RegistryStatus {
     running: boolean;
@@ -23,13 +24,14 @@ interface RegistryImage {
 @Component({
     selector: 'app-registry',
     standalone: true,
-    imports: [LucidePackage, LucideRefreshCw, LucideCloudDownload],
+    imports: [LucidePackage, LucideRefreshCw, LucideCloudDownload, HelpBtnComponent],
     template: `
         <div class="modal-overlay" (click)="close()">
             <div class="modal modal-registry" (click)="$event.stopPropagation()">
-                <h2>
-                    <svg lucidePackage [size]="18" style="display: inline; margin-inline-end: 6px"></svg>
+                <h2 style="display: flex; align-items: center; gap: 8px">
+                    <svg lucidePackage [size]="18"></svg>
                     {{ lang.t('registry.title') }}
+                    <app-help-btn section="registry"/>
                 </h2>
 
                 <div class="registry-status-row">

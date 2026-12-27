@@ -170,8 +170,17 @@ export class ImagesComponent implements OnInit, OnDestroy {
         try {
             const r = await invoke<{ saved: number; skipped: number; failed: number }>(cmd, params);
             this.logs.add('info', `Saved: ${r.saved}, Skipped: ${r.skipped}, Failed: ${r.failed}`);
-            if (r.saved > 0) this.toast.success(`Saved: ${r.saved}, Skipped: ${r.skipped}, Failed: ${r.failed}`);
-            else if (r.skipped > 0) this.toast.warn(`Skipped: ${r.skipped}`);
+            if (r.saved > 0) {
+                this.toast.success(
+                    `Saved: ${r.saved}, Skipped: ${r.skipped}, Failed: ${r.failed}`,
+                    [
+                        {label: 'Open Folder', onClick: () => invoke('open_backup_folder')},
+                        {label: 'View Backups', onClick: () => this.actions.emit('gotoTab:backups')},
+                    ]
+                );
+            } else if (r.skipped > 0) {
+                this.toast.warn(`Skipped: ${r.skipped}`);
+            }
             this.actions.emit('refreshCounts');
         } catch (e) {
             const msg = String(e).split('\n')[0];

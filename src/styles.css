@@ -828,7 +828,7 @@ body {
     align-items: center;
     justify-content: center;
     z-index: 1000;
-    animation: fade-in 0.15s ease-out;
+    animation: fade-in 0.12s ease-out;
 }
 
 @keyframes fade-in {
@@ -849,13 +849,13 @@ body {
     max-height: 90vh;
     overflow-y: auto;
     box-shadow: var(--shadow-lg);
-    animation: modal-in 0.2s ease-out;
+    animation: modal-in 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes modal-in {
     from {
         opacity: 0;
-        transform: scale(0.96) translateY(8px);
+        transform: scale(0.97) translateY(4px);
     }
     to {
         opacity: 1;
@@ -3549,7 +3549,7 @@ textarea.text-input:focus {
 .sidebar-item.active {
     background: var(--accent-soft);
     color: var(--accent);
-    border-left-color: var(--accent);
+    border-inline-start-color: var(--accent);
     font-weight: 600;
 }
 
@@ -3613,7 +3613,7 @@ textarea.text-input:focus {
 .sidebar {
     width: 220px;
     background: var(--bg);
-    border-right: 1px solid var(--border);
+    border-inline-end: 1px solid var(--border);
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -3676,6 +3676,7 @@ textarea.text-input:focus {
     width: 100%;
     text-align: start;
     border-inline-start: 3px solid transparent;
+    border-inline-start-color: transparent;
     transition: all 0.15s;
     white-space: nowrap;
     font-family: inherit;
@@ -4062,4 +4063,267 @@ textarea.text-input:focus {
 
 [hidden] {
     display: none !important;
+}
+
+.sidebar-item-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1;
+    text-align: start;
+}
+
+.sidebar-item-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sidebar-item-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.sidebar-item-desc {
+    font-size: 10px;
+    color: var(--fg-muted);
+    font-weight: 400;
+    line-height: 1.2;
+    opacity: 0.75;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cmd-item-text {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    min-width: 0;
+    flex: 1;
+    text-align: start;
+}
+
+.cmd-item-desc {
+    font-size: 11px;
+    color: var(--fg-muted);
+    font-weight: 400;
+    line-height: 1.2;
+    opacity: 0.8;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sidebar-group-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 14px 16px 6px 16px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--fg-muted);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+    opacity: 0.75;
+    transition: opacity 0.15s, background 0.15s;
+}
+
+.sidebar-group-header:hover {
+    opacity: 1;
+    background: var(--bg-subtle);
+}
+
+.sidebar-group-arrow {
+    font-size: 14px;
+    line-height: 1;
+    opacity: 0.9;
+    min-width: 18px;
+    text-align: center;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.sidebar-search-hint {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: calc(100% - 16px);
+    margin: 8px 8px 6px;
+    padding: 7px 10px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--fg-muted);
+    cursor: pointer;
+    font-size: 12px;
+    font-family: inherit;
+    text-align: start;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.sidebar-search-hint:hover {
+    background: var(--bg);
+    color: var(--fg);
+    border-color: var(--fg-muted);
+}
+
+.sidebar-search-hint svg {
+    flex-shrink: 0;
+}
+
+.sidebar-search-hint kbd {
+    margin-inline-start: auto;
+    padding: 1px 6px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    font-size: 9px;
+    font-family: "Cascadia Code", Consolas, monospace;
+    color: var(--fg-muted);
+    line-height: 1.4;
+}
+
+.btn-cta {
+    height: 38px;
+    padding: 0 18px;
+    font-size: 14px;
+    font-weight: 600;
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
+}
+
+.btn-cta:hover:not(:disabled) {
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+    transform: translateY(-1px);
+}
+
+.help-nav-item {
+    display: block;
+    width: 100%;
+    padding: 8px 12px;
+    margin-bottom: 2px;
+    background: transparent;
+    border: none;
+    color: var(--fg-muted);
+    text-align: start;
+    cursor: pointer;
+    border-radius: 6px;
+    font-size: 13px;
+    font-family: inherit;
+    font-weight: 500;
+    transition: background 0.15s, color 0.15s;
+}
+
+.help-nav-item:hover {
+    background: var(--bg-subtle);
+    color: var(--fg);
+}
+
+.help-nav-item.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.help-content {
+    line-height: 1.7;
+    font-size: 14px;
+    color: var(--fg);
+}
+
+.help-content h1 {
+    font-size: 22px;
+    margin: 0 0 16px 0;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+}
+
+.help-content h2 {
+    font-size: 16px;
+    margin: 24px 0 8px 0;
+    color: var(--fg);
+}
+
+.help-content h3 {
+    font-size: 14px;
+    margin: 16px 0 6px 0;
+    color: var(--fg);
+}
+
+.help-content p {
+    margin: 0 0 12px 0;
+}
+
+.help-content ul, .help-content ol {
+    padding-inline-start: 20px;
+    margin: 0 0 12px 0;
+}
+
+.help-content li {
+    margin-bottom: 4px;
+}
+
+.help-content code {
+    background: var(--code-bg);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: "Cascadia Code", Consolas, monospace;
+    font-size: 12px;
+    direction: ltr;
+    display: inline-block;
+}
+
+.help-content pre {
+    background: var(--code-bg);
+    padding: 12px;
+    border-radius: 6px;
+    overflow-x: auto;
+    direction: ltr;
+    text-align: left;
+    margin: 0 0 12px 0;
+}
+
+.help-content pre code {
+    padding: 0;
+    background: transparent;
+    display: block;
+}
+
+.help-content table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 0 0 16px 0;
+    font-size: 13px;
+}
+
+.help-content th, .help-content td {
+    border: 1px solid var(--border);
+    padding: 8px 10px;
+    text-align: start;
+}
+
+.help-content th {
+    background: var(--bg-subtle);
+    font-weight: 600;
+    color: var(--fg-muted);
+}
+
+.help-content strong {
+    font-weight: 600;
+    color: var(--fg);
+}
+
+.help-content a {
+    color: var(--accent);
+    text-decoration: none;
 }

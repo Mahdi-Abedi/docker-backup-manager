@@ -1,10 +1,10 @@
-import {Component, HostListener, signal, inject} from '@angular/core';
+import {Component, HostListener, inject, signal} from '@angular/core';
 import {invoke} from '@tauri-apps/api/core';
-import {open} from '@tauri-apps/plugin-dialog';
-import {LucideSearch, LucideSearchX} from '@lucide/angular';
+import {LucideSearch} from '@lucide/angular';
 import {AnalysisService} from './analysis.service';
 import {LangService} from '../../core/lang.service';
 import {ToastService} from '../../core/toast.service';
+import {HelpBtnComponent} from '../../shared/help-btn.component';
 
 interface SearchHit {
     file_name: string;
@@ -18,14 +18,15 @@ interface SearchHit {
 @Component({
     selector: 'app-deep-search',
     standalone: true,
-    imports: [LucideSearch, LucideSearchX],
+    imports: [LucideSearch, HelpBtnComponent],
     template: `
     <div class="modal-overlay" (click)="close()">
       <div class="modal modal-deep-search" (click)="$event.stopPropagation()">
-        <h2>
-          <svg lucideSearch [size]="18" style="display: inline; margin-inline-end: 6px"></svg>
+          <h2 style="display: flex; align-items: center; gap: 8px">
+              <svg lucideSearch [size]="18"></svg>
           {{ lang.t('deepSearch.title') }}
-        </h2>
+              <app-help-btn section="deepSearch"/>
+          </h2>
 
         <div class="form-group">
           <div style="display: flex; gap: 8px">

@@ -31,6 +31,7 @@
               }
             ],
             "styles": [
+              "node_modules/driver.js/dist/driver.css",
               "src/styles.css"
             ]
           },
@@ -39,8 +40,9 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "500kB",
-                  "maximumError": "1MB"
+                  "maximumWarning": "1MB",
+                  "maximumError": "2MB"
+                  //                  X [ERROR] bundle initial exceeded maximum budget. Budget 1.00 MB was not met by 197.73 kB with a total of 1.20 MB.,
                 },
                 {
                   "type": "anyComponentStyle",

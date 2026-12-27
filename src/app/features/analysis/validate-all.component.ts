@@ -1,9 +1,10 @@
-import {Component, OnInit, HostListener, signal, inject} from '@angular/core';
+import {Component, HostListener, inject, OnInit, signal} from '@angular/core';
 import {invoke} from '@tauri-apps/api/core';
 import {LucideShieldCheck} from '@lucide/angular';
 import {AnalysisService} from './analysis.service';
 import {LangService} from '../../core/lang.service';
 import {ToastService} from '../../core/toast.service';
+import {HelpBtnComponent} from '../../shared/help-btn.component';
 
 interface HealthCheckRow {
     file: string;
@@ -14,14 +15,15 @@ interface HealthCheckRow {
 @Component({
     selector: 'app-validate-all',
     standalone: true,
-    imports: [LucideShieldCheck],
+    imports: [LucideShieldCheck, HelpBtnComponent],
     template: `
     <div class="modal-overlay" (click)="close()">
       <div class="modal modal-validate-all" (click)="$event.stopPropagation()">
-        <h2>
-          <svg lucideShieldCheck [size]="18" style="display: inline; margin-inline-end: 6px"></svg>
+          <h2 style="display: flex; align-items: center; gap: 8px">
+              <svg lucideShieldCheck [size]="18"></svg>
           {{ lang.t('validateAll.title') }}
-        </h2>
+              <app-help-btn section="validateAll" />
+          </h2>
         @if (running() && rows().length === 0) {
           <div class="empty-state">
             <div class="empty-title">{{ lang.t('validateAll.running', { current: 0, total: '...' }) }}</div>

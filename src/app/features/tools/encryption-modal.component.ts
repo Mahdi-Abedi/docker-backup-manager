@@ -1,19 +1,24 @@
-import {Component, OnInit, HostListener, signal, inject} from '@angular/core';
+import {Component, HostListener, inject, OnInit, signal} from '@angular/core';
 import {invoke} from '@tauri-apps/api/core';
 import {LucideLock, LucideUnlock} from '@lucide/angular';
 import {LangService} from '../../core/lang.service';
 import {ToastService} from '../../core/toast.service';
 import {UiService} from '../../core/ui.service';
+import {HelpBtnComponent} from '../../shared/help-btn.component';
 
 @Component({
     selector: 'app-encryption-modal',
     standalone: true,
-    imports: [LucideLock, LucideUnlock],
+    imports: [LucideLock, LucideUnlock, HelpBtnComponent],
     template: `
     <div class="modal-overlay" (click)="close()">
       <div class="modal modal-encryption" (click)="$event.stopPropagation()">
-        <h2>🔐 {{ lang.t('encryption.title') }}</h2>
-        <p class="confirm-message" style="margin-bottom: 16px">{{ lang.t('settings.encryptBackupsDesc') }}</p>
+          <h2 style="display: flex; align-items: center; gap: 8px">
+              🔐 {{ lang.t('encryption.title') }}
+              <app-help-btn section="encryption" />
+          </h2>
+
+          <p class="confirm-message" style="margin-bottom: 16px">{{ lang.t('settings.encryptBackupsDesc') }}</p>
 
         @if (hasPassword()) {
           <p class="confirm-message" style="color: var(--success)">

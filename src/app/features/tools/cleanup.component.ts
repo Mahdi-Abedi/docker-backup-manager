@@ -1,10 +1,11 @@
-import {Component, HostListener, signal, inject} from '@angular/core';
+import {Component, HostListener, inject, signal} from '@angular/core';
 import {invoke} from '@tauri-apps/api/core';
-import {LucideSparkles, LucideRefreshCw} from '@lucide/angular';
+import {LucideRefreshCw, LucideSparkles} from '@lucide/angular';
 import {ToolsService} from './tools.service';
 import {LangService} from '../../core/lang.service';
 import {ToastService} from '../../core/toast.service';
 import {ConfirmService} from '../../core/confirm.service';
+import {HelpBtnComponent} from '../../shared/help-btn.component';
 
 interface CleanupSuggestion {
     kind: string;
@@ -15,14 +16,15 @@ interface CleanupSuggestion {
 @Component({
     selector: 'app-cleanup',
     standalone: true,
-    imports: [LucideSparkles, LucideRefreshCw],
+    imports: [LucideSparkles, LucideRefreshCw, HelpBtnComponent],
     template: `
     <div class="modal-overlay" (click)="close()">
       <div class="modal modal-cleanup" (click)="$event.stopPropagation()">
-        <h2>
-          <svg lucideSparkles [size]="18" style="display: inline; margin-inline-end: 6px"></svg>
+          <h2 style="display: flex; align-items: center; gap: 8px">
+              <svg lucideSparkles [size]="18"></svg>
           {{ lang.t('cleanup.title') }}
-        </h2>
+              <app-help-btn section="cleanup"/>
+          </h2>
 
         @if (suggestions().length === 0) {
           <div class="empty-state">

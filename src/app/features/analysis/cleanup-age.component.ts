@@ -6,6 +6,7 @@ import {LangService} from '../../core/lang.service';
 import {ToastService} from '../../core/toast.service';
 import {ConfirmService} from '../../core/confirm.service';
 import {ActionsService} from '../../core/actions.service';
+import {HelpBtnComponent} from '../../shared/help-btn.component';
 
 interface CleanupAgeResult {
     deleted: number;
@@ -17,13 +18,14 @@ interface CleanupAgeResult {
 @Component({
     selector: 'app-cleanup-age',
     standalone: true,
-    imports: [LucideTrash2],
+    imports: [LucideTrash2, HelpBtnComponent],
     template: `
         <div class="modal-overlay" (click)="close()">
             <div class="modal modal-confirm" (click)="$event.stopPropagation()">
-                <h2>
-                    <svg lucideTrash2 [size]="18" style="display: inline; margin-inline-end: 6px"></svg>
+                <h2 style="display: flex; align-items: center; gap: 8px">
+                    <svg lucideTrash2 [size]="18"></svg>
                     {{ lang.t('cleanupAge.title') }}
+                    <app-help-btn section="cleanupAge"/>
                 </h2>
                 <div class="form-group">
                     <label>{{ lang.t('cleanupAge.prompt') }}</label>

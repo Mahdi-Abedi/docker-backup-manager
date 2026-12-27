@@ -1,9 +1,10 @@
-import {Component, OnInit, HostListener, signal, inject} from '@angular/core';
+import {Component, HostListener, inject, OnInit, signal} from '@angular/core';
 import {invoke} from '@tauri-apps/api/core';
 import {LangService} from '../../core/lang.service';
 import {ToastService} from '../../core/toast.service';
 import {UiService} from '../../core/ui.service';
 import {SelectionService} from '../../core/selection.service';
+import {HelpBtnComponent} from '../../shared/help-btn.component';
 
 interface Profile {
     name: string;
@@ -19,10 +20,15 @@ interface ImageInfo {
 @Component({
     selector: 'app-profiles',
     standalone: true,
+    imports: [HelpBtnComponent],
     template: `
         <div class="modal-overlay" (click)="close()">
             <div class="modal modal-profiles" (click)="$event.stopPropagation()">
-                <h2>📁 {{ lang.t('profiles.title') }}</h2>
+                <h2 style="display: flex; align-items: center; gap: 8px">
+                    📁 {{ lang.t('profiles.title') }}
+                    <app-help-btn section="profiles"/>
+                </h2>
+
 
                 @if (profiles().length === 0) {
                     <div class="preview-empty">{{ lang.t('profiles.empty') }}</div>

@@ -1,9 +1,11 @@
-import {Component, OnInit, HostListener, signal, inject} from '@angular/core';
+import {Component, HostListener, inject, OnInit, signal} from '@angular/core';
 import {invoke} from '@tauri-apps/api/core';
 import {LucideHeart, LucideRefreshCw} from '@lucide/angular';
 import {AnalysisService} from './analysis.service';
 import {LangService} from '../../core/lang.service';
 import {ToastService} from '../../core/toast.service';
+import {UiService} from '../../core/ui.service';
+import {HelpBtnComponent} from "../../shared/help-btn.component";
 
 interface HealthReport {
     total_backups: number;
@@ -23,14 +25,15 @@ interface HealthReport {
 @Component({
     selector: 'app-health-report',
     standalone: true,
-    imports: [LucideHeart, LucideRefreshCw],
+    imports: [LucideHeart, LucideRefreshCw, HelpBtnComponent],
     template: `
     <div class="modal-overlay" (click)="close()">
       <div class="modal modal-health" (click)="$event.stopPropagation()">
-        <h2>
-          <svg lucideHeart [size]="18" style="display: inline; margin-inline-end: 6px"></svg>
-          {{ lang.t('health.title') }}
-        </h2>
+          <h2 style="display: flex; align-items: center; gap: 8px">
+              <svg lucideHeart [size]="18"></svg>
+              {{ lang.t('health.title') }}
+              <app-help-btn section="health-report"/>
+          </h2>
         @if (report(); as r) {
           <div class="dash-grid" style="margin-bottom: 12px">
             <div class="dash-card">
@@ -114,6 +117,8 @@ interface HealthReport {
 export class HealthReportComponent implements OnInit {
     analysis = inject(AnalysisService);
     lang = inject(LangService);
+    ui = inject(UiService);
+
     report = signal<HealthReport | null>(null);
     private toast = inject(ToastService);
 
@@ -143,4 +148,9 @@ export class HealthReportComponent implements OnInit {
         this.analysis.closeHealth();
         this.analysis.openValidateAll();
     }
+
+    openHelp() {
+        this.ui.openHelp('health-report');
+    }
+
 }

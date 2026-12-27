@@ -1,4 +1,4 @@
-import {Component, HostListener, signal, inject} from '@angular/core';
+import {Component, computed, HostListener, inject, signal} from '@angular/core';
 import {invoke} from '@tauri-apps/api/core';
 import {open} from '@tauri-apps/plugin-dialog';
 import {LangService} from '../../core/lang.service';
@@ -6,7 +6,7 @@ import {ToastService} from '../../core/toast.service';
 import {ActionsService} from '../../core/actions.service';
 import {UiService} from '../../core/ui.service';
 import {SelectionService} from '../../core/selection.service';
-import {computed} from '@angular/core';
+import {HelpBtnComponent} from '../../shared/help-btn.component';
 
 interface ComposeItem {
     name: string;
@@ -21,10 +21,15 @@ interface ImageInfo {
 @Component({
     selector: 'app-compose',
     standalone: true,
+    imports: [HelpBtnComponent],
     template: `
         <div class="modal-overlay" (click)="close()">
             <div class="modal modal-compose" (click)="$event.stopPropagation()">
-                <h2>📄 {{ lang.t('compose.title') }}</h2>
+                <h2 style="display: flex; align-items: center; gap: 8px">
+                    📄 {{ lang.t('compose.title') }}
+                    <app-help-btn section="compose" />
+                </h2>
+
 
                 @if (items().length === 0) {
                     <div class="preview-empty">{{ lang.t('compose.empty') }}</div>

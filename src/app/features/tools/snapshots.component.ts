@@ -1,10 +1,11 @@
-import {Component, OnInit, HostListener, signal, inject} from '@angular/core';
+import {Component, HostListener, inject, OnInit, signal} from '@angular/core';
 import {invoke} from '@tauri-apps/api/core';
 import {LucideCamera, LucideRefreshCw} from '@lucide/angular';
 import {ToolsService} from './tools.service';
 import {LangService} from '../../core/lang.service';
 import {ToastService} from '../../core/toast.service';
 import {ConfirmService} from '../../core/confirm.service';
+import {HelpBtnComponent} from '../../shared/help-btn.component';
 
 interface SnapshotInfo {
     name: string;
@@ -17,13 +18,17 @@ interface SnapshotInfo {
 @Component({
     selector: 'app-snapshots',
     standalone: true,
-    imports: [LucideCamera, LucideRefreshCw],
+    imports: [LucideCamera, LucideRefreshCw, HelpBtnComponent],
     template: `
     <div class="modal-overlay" (click)="close()">
       <div class="modal modal-snapshots" (click)="$event.stopPropagation()">
-        <h2>📸 {{ lang.t('snapshots.title') }}</h2>
+          <h2 style="display: flex; align-items: center; gap: 8px">
+              📸 {{ lang.t('snapshots.title') }}
+              <app-help-btn section="snapshots"/>
+          </h2>
 
-        @if (snapshots().length === 0) {
+
+          @if (snapshots().length === 0) {
           <div class="empty-state">
             <div class="empty-title">{{ lang.t('snapshots.empty') }}</div>
           </div>

@@ -4,6 +4,7 @@ import {LucideCalculator} from '@lucide/angular';
 import {AdvancedService} from './advanced.service';
 import {LangService} from '../../core/lang.service';
 import {ToastService} from '../../core/toast.service';
+import {HelpBtnComponent} from '../../shared/help-btn.component';
 
 interface DiskForecast {
     enough_data: boolean;
@@ -17,14 +18,15 @@ interface DiskForecast {
 @Component({
     selector: 'app-disk-forecast',
     standalone: true,
-    imports: [LucideCalculator],
+    imports: [LucideCalculator, HelpBtnComponent],
     template: `
     <div class="modal-overlay" (click)="close()">
       <div class="modal modal-confirm" (click)="$event.stopPropagation()">
-        <h2>
-          <svg lucideCalculator [size]="18" style="display: inline; margin-inline-end: 6px"></svg>
+          <h2 style="display: flex; align-items: center; gap: 8px">
+              <svg lucideCalculator [size]="18"></svg>
           {{ lang.t('diskForecast.title') }}
-        </h2>
+              <app-help-btn section="diskForecast" />
+          </h2>
 
         @if (result(); as r) {
           <p class="confirm-message">{{ r.message }}</p>

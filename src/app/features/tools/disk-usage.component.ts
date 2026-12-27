@@ -1,9 +1,10 @@
-import {Component, OnInit, HostListener, signal, inject} from '@angular/core';
+import {Component, HostListener, inject, OnInit, signal} from '@angular/core';
 import {invoke} from '@tauri-apps/api/core';
-import {LucideHardDrive, LucideRefreshCw} from '@lucide/angular';
+import {LucideRefreshCw} from '@lucide/angular';
 import {LangService} from '../../core/lang.service';
 import {ToastService} from '../../core/toast.service';
 import {UiService} from '../../core/ui.service';
+import {HelpBtnComponent} from '../../shared/help-btn.component';
 
 interface DiskUsageRow {
     kind: string;
@@ -16,12 +17,16 @@ interface DiskUsageRow {
 @Component({
     selector: 'app-disk-usage',
     standalone: true,
-    imports: [LucideHardDrive, LucideRefreshCw],
+    imports: [LucideRefreshCw, HelpBtnComponent],
     template: `
     <div class="modal-overlay" (click)="close()">
       <div class="modal modal-disk" (click)="$event.stopPropagation()">
-        <h2>📊 {{ lang.t('diskUsage.title') }}</h2>
-        <table class="images-table" style="margin-top: 8px">
+          <h2 style="display: flex; align-items: center; gap: 8px">
+              📊 {{ lang.t('diskUsage.title') }}
+              <app-help-btn section="diskUsage"/>
+          </h2>
+
+          <table class="images-table" style="margin-top: 8px">
           <thead>
             <tr>
               <th>{{ lang.t('diskUsage.kind') }}</th>

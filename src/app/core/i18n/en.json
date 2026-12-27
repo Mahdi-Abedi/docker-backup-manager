@@ -4,8 +4,16 @@
     "refresh": "Refresh"
   },
   "sidebar": {
+
     "collapse": "Collapse sidebar",
-    "expand": "Expand sidebar"
+    "expand": "Expand sidebar",
+    "search": "Search...",
+    "groups": {
+      "daily": "Daily",
+      "analysis": "Analysis",
+      "tools": "Tools",
+      "advanced": "Advanced"
+    }
   },
   "tabs": {
     "images": "Docker Images",
@@ -20,7 +28,7 @@
     "previewSave": "Preview Save",
     "loadAll": "Load All",
     "loading": "Loading...",
-    "forceLoadAll": "Force Load All",
+    "forceLoadAll": "Load All (ignore checks)",
     "loadSelected": "Load Selected",
     "openFolder": "Open Folder",
     "cancel": "Cancel",
@@ -30,6 +38,7 @@
     "settings": "Search settings...",
     "images": "Search images...",
     "backups": "Search files...",
+    "volumes": "Search volumes...",
     "clear": "Clear",
     "deepSearch": "Deep search (notes, tags, image names)...",
     "deepSearchHint": "Searches inside all backups"
@@ -61,7 +70,10 @@
     "start": "Start Docker",
     "starting": "Starting...",
     "started": "Docker started successfully",
-    "stoppedMidOperation": "Docker stopped during operation. The process was paused."
+    "stoppedMidOperation": "Docker stopped during operation. The process was paused.",
+    "status": "Docker Status",
+    "context": "Context",
+    "clickToStart": "Click to start Docker"
   },
   "backupKind": {
     "title": "Backup kind",
@@ -160,6 +172,8 @@
     "favorites": "★ {{count}}"
   },
   "confirm": {
+    "title": "Confirm",
+    "dontAsk": "Don't ask again this session",
     "deleteFile": "Delete this file?\n\n{{name}}",
     "deleteBackupTitle": "Delete Backup File",
     "deleteBackupMessage": "Are you sure you want to delete this file?\n\n{{name}}",
@@ -239,6 +253,10 @@
     "saved": "Settings saved",
     "exported": "Settings exported",
     "imported": "Settings imported",
+    "basicView": "Basic",
+    "advancedView": "Advanced",
+    "showAdvanced": "Show advanced settings",
+    "hideAdvanced": "Hide advanced settings",
     "sections": {
       "general": "General",
       "automation": "Automation",
@@ -339,7 +357,7 @@
     "close": "Close"
   },
   "compare": {
-    "title": "Compare with another system",
+    "title": "Compare with Another Machine",
     "selectManifest": "Select manifest file",
     "missing": "Missing images",
     "none": "No differences found",
@@ -497,7 +515,8 @@
     "unfavorite": "Unfavorite",
     "save": "Save",
     "close": "Close",
-    "refresh": "Refresh"
+    "refresh": "Refresh",
+    "clearSelection": "Clear Selection"
   },
   "encryption": {
     "title": "Encryption Password",
@@ -529,8 +548,8 @@
     "close": "Close"
   },
   "snapshots": {
-    "title": "Snapshots",
-    "open": "Snapshots",
+    "title": "Backup Snapshots",
+    "open": "Backup Snapshots",
     "create": "Create Snapshot",
     "createPrompt": "Snapshot name (optional — leave empty for timestamp):",
     "createConfirm": "Create a new snapshot of all current backups?",
@@ -747,7 +766,7 @@
   },
   "deepSearch": {
     "title": "Search in Backups",
-    "open": "Deep Search",
+    "open": "Search in Backups",
     "placeholder": "Search in notes, tags, image names, filenames...",
     "search": "Search",
     "noResults": "No matches found",
@@ -863,8 +882,8 @@
     "notesLabel": "Notes (optional)"
   },
   "containerSnapshots": {
-    "title": "Container Snapshots",
-    "open": "Container Snapshots",
+    "title": "Container Configs",
+    "open": "Container Configs",
     "create": "Create Snapshot",
     "createPrompt": "Snapshot name (optional):",
     "created": "Container snapshot created: {{name}} ({{count}} containers)",
@@ -931,8 +950,8 @@
     "onlyIn2Heading": "➕ Only in {{name}} ({{count}})"
   },
   "layerSearch": {
-    "title": "Search by Layer",
-    "open": "Search by Layer",
+    "title": "Search by Layer ID",
+    "open": "Search by Layer ID",
     "placeholder": "Enter layer ID (or part of it)...",
     "search": "Search",
     "searching": "Searching...",
@@ -1003,5 +1022,278 @@
     "empty": "No entries to verify",
     "ok": "OK",
     "firstBroken": "First broken entry: {{name}}"
+  },
+  "cta": {
+    "saveNow": "Save All Now",
+    "loadNow": "Load All Now"
+  },
+  "backupDir": {
+    "notSet": "Backup directory not set",
+    "configure": "Configure",
+    "clickToOpen": "Backups are saved here — click to open"
+  },
+  "welcome": {
+    "title": "Welcome to Docker Backup Manager",
+    "subtitle": "Let's get you set up in 3 quick steps",
+    "step1Title": "Choose your backup directory",
+    "step1Desc": "This is where your backup files will be saved. You can change it later in Settings.",
+    "step2Title": "Take your first backup",
+    "step2Desc": "Save all your Docker images to backup files. You can always back up more later.",
+    "step3Title": "You're all set!",
+    "step3Desc": "Your backups are safe. Use the sidebar to explore more features — click the ? icon anytime for help.",
+    "next": "Next",
+    "back": "Back",
+    "skip": "Skip",
+    "finish": "Get Started",
+    "changeDir": "Choose Folder",
+    "currentDir": "Current directory"
+  },
+  "error": {
+    "title": "Error Details",
+    "copy": "Copy Error",
+    "copied": "Copied",
+    "close": "Close"
+  },
+  "help": {
+    "title": "Help & Documentation",
+    "searchPlaceholder": "Search help...",
+    "noResults": "No matches found",
+    "sections": {
+      "gettingStarted": {
+        "title": "Getting Started",
+        "content": "# Getting Started\n\n**Docker Backup Manager** helps you save, restore, and manage backups of your Docker images and volumes.\n\n## Quick Setup\n\n### 1. Choose a backup directory\nGo to **Settings → General → Backup Directory** and pick where backups will be saved. The default is `~/DockerBackupManager`.\n\n### 2. Take your first backup\nOpen the **Images** tab and click **Save All Now**. Each image is saved as a `.tar.gz` (or `.tar.zst` if you enabled zstd compression).\n\n### 3. Restore backups\nOpen the **Backups** tab and click **Load All Now** to load all backups back into Docker.\n\n### 4. Explore features\nUse the **sidebar** to access advanced features. Hover any item to see a short description.\n\n## Key Concepts\n\n- **Backup file** — a `.tar` archive containing one Docker image\n- **Manifest** — `.manifest.json` file with metadata (notes, tags, checksums, favorites)\n- **Volume backup** — a `volume_<name>.tar` file with the contents of a Docker volume\n- **Snapshot** — a saved state of all backups for later restore\n\n## Tips\\n\\n- Click the **?** button in any modal for context help\\n- Press **Ctrl+K** for the Command Palette\\n- All shortcuts work regardless of keyboard language"
+      },
+      "features": {
+        "title": "Features Overview",
+        "content": "# Features Overview\n\n## Daily tabs\n- **Docker Images** — list, pull, save, prune images\n- **Backup Files** — list, load, validate, edit metadata, delete backups\n- **Volumes** — backup and restore Docker volumes\n- **Timeline** — see backups grouped by date\n\n## Analysis\n- **Health Report** — overall backup status at a glance\n- **Validate All** — verify checksums of every backup file\n- **Compare Two Backups** — diff two backup files side by side\n- **Size History** — chart of total backup size over time\n- **Search in Backups** — search notes, tags, filenames, image names\n\n## Tools\n- **Backup Snapshots** — save current backup state, restore later\n- **Cleanup** — suggestions for what to clean or back up\n- **Cleanup by Age** — delete backups older than N days\n- **Portable Backup** — export/import backups as a folder\n- **Import Anywhere** — copy backup files from any location\n- **Generate Report** — export status as HTML or Markdown\n\n## Advanced\n- **Schedule Profiles** — cron-based automatic backups\n- **Container Configs** — save container configs and logs\n- **Migration Package** — bundle everything for another machine\n- **Point-in-Time Restore** — restore from a specific date\n- **Compare Layers** — compare Docker layers between two backups\n- **Search by Layer ID** — find backups containing a layer\n- **Import from Docker Hub** — pull all public repos of a user\n- **GFS Rotation** — keep daily/weekly/monthly, delete rest\n- **Integrity Chain** — verify HMAC chain of manifest entries\n- **Disk Forecast** — predict when disk will be full\n\n## From the header\n- **Dashboard** — overview of everything\n- **Disk Usage** — `docker system df` summary\n- **Local Registry** — push/pull images to local registry\n- **Encryption** — manage session password"
+      },
+      "shortcuts": {
+        "title": "Keyboard Shortcuts",
+        "content": "# Keyboard Shortcuts\n\n| Shortcut | Action |\n|----------|--------|\n| **Ctrl + K** | Open Command Palette |\n| **Ctrl + Shift + P** | Open Command Palette (alt) |\n| **Ctrl + S** | Save All (Images tab) / Save Settings |\n| **Ctrl + R** | Refresh current view |\n| **Ctrl + F** | Focus search box |\n| **Ctrl + E** | Export Settings (Settings tab) |\n| **Delete** | Delete selected backups |\n| **Escape** | Close any modal, menu, or panel |\n\n## Notes\n\n- All shortcuts use physical key codes (`KeyS`, `KeyR`, etc.) — they work on **any keyboard language** (English, Persian, Chinese, etc.)\n- On macOS, **Ctrl** means **Cmd**\n- Shortcuts inside input fields are disabled (so typing works normally)"
+      },
+      "troubleshooting": {
+        "title": "Troubleshooting",
+        "content": "# Troubleshooting\n\n## Docker is not running\nClick **Start Docker** on the red banner, or start Docker Desktop manually and wait for the whale icon to stop animating.\n\n## Permission denied (Linux)\nAdd your user to the docker group:\n`sudo usermod -aG docker $USER`\nthen log out and back in.\n\n## Password required\nIf encryption is enabled, set a session password in **Settings → Security → Encryption**. Passwords are not saved to disk.\n\n## Checksum mismatch\nA backup may be corrupted. Open the **Backups** tab and click ✓ to validate. If corrupted, restore from another backup or snapshot.\n\n## Docker CLI not found\nInstall Docker Desktop or Docker Engine. Make sure `docker` is in your `PATH`.\n\n## Backup directory not writable\nCheck permissions on the backup folder. Try a different location.\n\n## App minimized to tray\nThis is normal if `Close to tray` is enabled in Settings. Right-click the tray icon to quit.\n\n## Logs\nOpen the **Activity** drawer at the bottom of the window. Full logs are in:\n- Windows: `%APPDATA%\\com.dockerbackup.manager\\logs\\`\n- macOS / Linux: `~/.config/com.dockerbackup.manager/logs/`"
+      },
+      "schedules": {
+        "title": "Schedule Profiles",
+        "content": "# Schedule Profiles\n\nRun backups automatically on a cron schedule. Each profile defines **when**, **what**, and **how** to back up.\n\n## When to use\n- Nightly backups of all images\n- Weekly backups of specific images\n- Hourly backups of critical images\n\n## Cron format\n\n7 fields, separated by space: `sec min hour day month dow year`\n\n| Field | Range | Notes |\n|-------|-------|-------|\n| second | 0-59 | |\n| minute | 0-59 | |\n| hour | 0-23 | |\n| day | 1-31 | |\n| month | 1-12 | |\n| day of week | 1-7 | 1=Sunday |\n| year | * | leave as `*` |\n\n## Examples\n\n- `0 0 2 * * * *` — every day at 2:00 AM\n- `0 0 * * * * *` — every hour\n- `0 30 3 * * 2 *` — every Monday at 3:30 AM\n- `0 0 4 1 * * *` — 1st of every month at 4:00 AM\n\n## Creating a schedule\n\n1. Click **New Schedule**\n2. Enter a **name** (unique)\n3. Enter **cron expression**\n4. Click **Preview Next** to verify the next 3 run times\n5. Optionally enter specific **images** (comma-separated, leave empty for all)\n6. Optionally add **notes**\n7. Click **Save Schedule**\n\n## Running manually\n\nClick **▶ Run Now** on any schedule to trigger it immediately.\n\n## Requirements\n\n- Enable **cron scheduler** in Settings → Scheduling\n- Smart scheduling: auto-backups pause if battery is below minimum\n\n## Notes\n\n- Schedules with empty images list will back up **all** images\n- Disabled schedules are skipped\n- The scheduler checks every minute"
+      },
+      "gfsRotation": {
+        "title": "GFS Rotation",
+        "content": "# GFS Rotation\n\n**G**randfather-**F**ather-**S**on retention policy. Keeps N daily, N weekly, and N monthly backups per image. Everything else is deleted.\n\n## When to use\n\n- Long-term storage with limited disk space\n- Compliance with retention policies (e.g. keep 7 daily, 4 weekly, 12 monthly)\n- Automated housekeeping after many backups\n\n## How it works\n\nFor each image, backups are sorted newest first:\n\n1. **First N** — keep as daily backups\n2. **Next M** — keep every 7th as weekly backup\n3. **Next K** — keep every 30th as monthly backup\n4. **Everything else** — deleted\n\n## Example\n\nWith **Daily=7, Weekly=4, Monthly=12**:\n\n- Keep the 7 most recent backups\n- From backups 8-11: keep one every 7th\n- From backups 12-23: keep one every 30th\n- Backups 24+ are deleted\n\n## Important\n\n- **Favorites are never deleted**\n- Volume backups are treated as images\n- Split files are deleted with all their parts\n\n## Steps\n\n1. Enter **Keep daily**, **Keep weekly**, **Keep monthly**\n2. Click **Apply GFS Rotation**\n3. Confirm in the dialog\n4. Old backups are deleted immediately\n\n## Combine with\n\n- **Cleanup by Age** — delete everything older than N days\n- **Smart backup** — skip unchanged images"
+      },
+      "healthReport": {
+        "title": "Health Report",
+        "content": "# Health Report\n\nAn overview of the current state of your backups: how many are healthy, how many are corrupted, and what needs attention.\n\n## When to use\n\n- Periodic health check\n- After copying backups from another machine\n- Before a major operation\n\n## What's shown\n\n### Summary cards\n- **Total backups** — count and total size\n- **Healthy** — passed checksum validation\n- **Corrupted** — failed validation (needs attention)\n- **Encrypted** — how many are encrypted\n- **Volume backups** — how many volume backups\n- **Oldest backup** — age of the oldest file\n- **Without manifest** — backups not in manifest (metadata missing)\n\n### Lists\n- **Images without backup** — Docker images with no backup file\n- **Stale backups** — backups older than `stale_hours` from Settings\n\n## Actions\n\n- **↻ Refresh** — reload the report\n- **Re-validate** — open Validate All modal to check every backup\n- **Close** — close the modal\n\n## Interpreting results\n\n- **Healthy + unvalidated + encrypted + volume = total**\n- Corrupted backups should be investigated — the tar file may be missing blobs\n- Stale backups mean no recent backup was taken — check Settings → Stale Hours"
+      },
+      "migration": {
+        "title": "Migration Package",
+        "content": "# Migration Package\n\nCreate a self-contained folder that can be copied to another machine. Contains everything needed to restore your backups.\n\n## When to use\n\n- Moving to a new computer\n- Handing backups to a colleague\n- Archiving a complete state\n\n## What's included\n\n- All `.tar`/`.tar.gz`/`.tar.zst`/`.enc` backup files\n- `.manifest.json` — metadata (notes, tags, checksums)\n- `settings.json` — app settings (if enabled in Settings)\n- `restore.sh` or `restore.bat` — auto-restore script\n- `README.txt` — instructions\n\n## Steps\n\n1. Click **Choose...** to pick a target folder\n2. Optionally select specific images to include\n3. Click **Create Package**\n\n## On the target machine\n\n1. Install Docker Backup Manager\n2. Copy the package folder to the backup directory\n3. Open **Backups** tab → **Load All**\n\nOr run the auto-generated script directly:\n- Windows: `restore.bat`\n- Linux/macOS: `./restore.sh`\n\n## Notes\n\n- Volume backups are not included unless you include the whole set\n- The target folder must have enough free space\n- Settings are included only if **Migration include settings** is enabled in Settings"
+      },
+      "selectiveRestore": {
+        "title": "Selective Restore",
+        "content": "# Selective Restore\n\nExtract only **specific files** from a backup archive. Useful when you need one config file, not the whole image.\n\n## When to use\n\n- Restore one config file: `etc/nginx/nginx.conf`\n- Get all Python files from an image: `app/*.py`\n- Extract just the manifest: `manifest.json`\n- Recover one specific layer without loading the whole image\n\n## Steps\n\n1. Right-click a backup → **Selective Restore**\n2. Enter **patterns** (comma-separated)\n3. Choose **output directory**\n4. Click **Restore**\n\n## Pattern examples\n\n- `manifest.json` — just the manifest\n- `etc/nginx/*.conf` — all nginx configs\n- `app/*.py, app/*.txt` — multiple patterns\n- `repositories` — Docker metadata file\n\n## Limitations\n\n- **Path traversal blocked**: patterns with `..`, leading `/` or `\\` are rejected\n- **Encrypted backups** require the session password\n- **Split backups** must be joined first (restore fails if parts are missing)\n\n## Output\n\nFiles are extracted into a subfolder with the same layout as the original image filesystem.\n\n## Notes\n\n- Works on **non-volume** and **non-registry** backups\n- Log appears in Activity drawer with extraction count"
+      },
+      "pointInTime": {
+        "title": "Point-in-Time Restore",
+        "content": "# Point-in-Time Restore\n\nRestore all backups created before a specific **date and time**. Newer backups are ignored.\n\n## When to use\n\n- Rolling back to a known good state\n- Recovering from a bad update\n- Testing a past configuration\n\n## How it works\n\n1. Backups are filtered by `created_at` from the manifest\n2. Only backups **older than** the target date are loaded\n3. Files are loaded oldest-first, so newer states overwrite older ones\n\n## Steps\n\n1. Click **Archive** icon or open from Advanced → **Point-in-Time Restore**\n2. Pick a **date and time** (local timezone)\n3. Click **Restore**\n4. Confirm in the dialog\n\n## Example\n\nIf you have backups from:\n- Jan 1 (v1.0)\n- Jan 5 (v1.1)\n- Jan 10 (v2.0, broken)\n\nChoosing **Jan 7** will restore the Jan 1 and Jan 5 backups, skipping Jan 10.\n\n## Notes\n\n- Requires manifest (unlisted backups are skipped)\n- Volume backups are skipped\n- The process does not delete anything — it only loads"
+      },
+      "layerDiff": {
+        "title": "Compare Layers",
+        "content": "# Compare Layers\n\nCompare the Docker **layer structure** of two backup files. Shows which layers are shared, which are unique.\n\n## When to use\n\n- Verify two backups share a common base image\n- Debug why two backups have different sizes\n- Check if incremental backups actually share layers\n\n## How it works\n\n1. Reads `manifest.json` from each tar archive\n2. Extracts layer IDs from the `Layers` array\n3. Computes **only in 1**, **only in 2**, **in both**\n\n## Steps\n\n1. Open **Advanced → Compare Layers**\n2. Select **first file**\n3. Select **second file**\n4. Click **Compare**\n\n## Reading the result\n\n- **In both** — shared layers (usually base image layers)\n- **Only in file 1** — layers added/removed in file 2\n- **Only in file 2** — layers added/removed in file 1\n\n## Notes\n\n- Only works on **non-encrypted**, **non-split** tar files\n- Volume backups are not supported\n- Layer IDs are shown as truncated SHA-256 (first 16 chars)"
+      },
+      "layerSearch": {
+        "title": "Search by Layer ID",
+        "content": "# Search by Layer ID\n\nFind backup files that **contain a specific Docker layer ID**. Searches both manifest metadata and tar contents.\n\n## When to use\n\n- Which backups include layer `abc123...`?\n- Which image versions share a layer?\n- Track when a specific layer was introduced\n\n## Steps\n\n1. Open **Advanced → Search by Layer ID**\n2. Enter full or partial layer ID\n3. Press Enter or click **Search**\n\n## How matching works\n\n- Manifest `layer_ids` field (fast, no tar scan)\n- Tar contents `manifest.json` (slower, only if manifest lacks info)\n- **Partial match** — search by any prefix\n\n## Notes\n\n- Layer IDs are SHA-256 hashes (64 hex chars)\n- Search is **case-insensitive**\n- Encrypted backups are skipped (can't read contents)"
+      },
+      "integrity": {
+        "title": "Integrity Chain",
+        "content": "# Integrity Chain\n\nVerify that manifest entries **haven't been tampered with**. Each entry stores a `prev_hash` linking it to the previous entry — like a blockchain.\n\n## When to use\n\n- After copying backups from another machine\n- If you suspect unauthorized changes\n- Periodic verification\n\n## How it works\n\n1. Entries are sorted by `created_at`\n2. For each entry:\n   - `prev_hash` should equal HMAC of previous entry\n   - HMAC = HMAC-SHA256(sha256 + image_name + created_at) with a secret key\n3. First entry has `prev_hash = \"\"` (empty)\n4. Any mismatch breaks the chain\n\n## Key management\n\nThe secret key is stored in `integrity.key` in the app config folder. It's created automatically on first use.\n\n## Steps\n\n1. Click **Verify Integrity Chain** in Advanced\n2. A modal shows the result\n\n## Result\n\n- **✓ Chain valid** — all entries verified\n- **✗ Chain broken** — the first broken entry is shown\n\n## Notes\n\n- Legacy SHA-256 hashes are also verified for backward compatibility\n- Requires `integrity_chain_enabled` in Settings (default: on)"
+      },
+      "cleanup": {
+        "title": "Cleanup Suggestions",
+        "content": "# Cleanup Suggestions\n\nAutomated suggestions to **free disk space** or **back up unbacked images**. Each suggestion can be applied with one click.\n\n## When to use\n\n- Low disk space warning\n- After many backups\n- Regular maintenance\n\n## Suggestion types\n\n### Prune Dangling\nImages with no tag (`<none>:<none>`). Safe to remove.\n- **Apply** → runs `docker image prune -f`\n\n### Backup Unbacked\nDocker images that have **no backup file**.\n- **Back up now** → saves all listed images\n\n### Delete Old\nOld backups — keeps **last 3 per image** and **all favorites**.\n- **Delete old** → removes the listed files\n\n## What's included\n\n- **Images** column shows the list of affected images (up to 5 for readability)\n- Only files that exist are counted\n- Each suggestion shows the reason in plain text\n\n## Notes\n\n- Deleted files can be restored from **Snapshots** if you took one\n- Favorites are **never** suggested for deletion\n- Suggestion counts update dynamically after each apply"
+      },
+      "snapshots": {
+        "title": "Backup Snapshots",
+        "content": "# Backup Snapshots\n\nA **snapshot** is a point-in-time copy of all your backups. Useful as a safe rollback point.\n\n## When to use\n\n- Before a major backup operation\n- Before trying a risky restore\n- Preserve a known good state\n\n## What a snapshot stores\n\n- Copy of all `.tar`/`.tar.gz`/`.tar.zst` files\n- A `.snapshot-manifest.json` with metadata\n- Copies are hardlinks (no extra disk space if unchanged)\n\n## Steps\n\n### Create snapshot\n1. Click **Create Snapshot**\n2. Enter a name (or leave empty for timestamp)\n3. Click OK\n\n### Restore snapshot\n1. Click **📥** on a snapshot row\n2. Confirm the restore\n3. All `.tar` files from the snapshot are loaded\n\n### Delete snapshot\n1. Click **🗑**\n2. Confirm deletion\n\n## Notes\n\n- Snapshots are stored in `snapshots/<name>/` under the backup folder\n- Restoring a snapshot **does not delete** current backups — it only loads\n- Deleting a snapshot does not affect original backup files\n- Snapshots are named with timestamp: `2026-12-27_14-30-00_<name>`"
+      },
+      "containerSnapshots": {
+        "title": "Container Configs",
+        "content": "# Container Configs\n\nCapture the **configuration** of all your containers (not the data). Useful for recreating a full container setup.\n\n## When to use\n\n- Migrating to another machine\n- Keeping a reference of production config\n- Debugging container setup\n\n## What's saved per container\n\n- `inspect` JSON — full configuration (env, ports, volumes, image, command, etc.)\n- `logs.txt` — container logs (may be large)\n- `images.txt` — list of image tags used\n\n## Steps\n\n### Create\n1. Open **Advanced → Container Configs**\n2. Click **Create Snapshot**\n3. Enter a name (or leave empty)\n4. All containers (running + stopped) are captured\n\n### Restore\n1. Click **📥** on a snapshot row\n2. Containers are **started** with the same image\n\n### Show in folder\n1. Click **📂** to open the snapshot folder\n\n## Limitations\n\n- **Data volumes are NOT backed up** — use the **Volumes** tab for that\n- Restored containers start with default ports (may conflict)\n- Environment variables are preserved, but custom networks may need manual setup\n- Restoring does not stop existing containers with the same name"
+      },
+      "diskForecast": {
+        "title": "Disk Forecast",
+        "content": "# Disk Forecast\n\nPredict **when the disk will be full** based on backup growth rate.\n\n## When to use\n\n- Proactive storage planning\n- Deciding whether to clean up now\n- Understanding growth trends\n\n## How it works\n\n1. Reads size history for **last 7 days**\n2. Fits a linear regression: `size = slope × day + intercept`\n3. Reads current **free disk space** on the backup folder\n4. Computes **days until full** = free / slope\n\n## What's shown\n\n- **Current size** — total backup size (MB)\n- **Daily growth** — MB added per day\n- **Threshold** — your configured warning threshold\n- **Days until full** — estimated days (or `null` if growth is stable)\n\n## Interpreting results\n\n- **Positive slope** — backups are growing, disk fills over time\n- **Negative/zero slope** — stable, disk won't fill\n- **Days until full = null** — no growth detected\n\n## Requirements\n\n- At least **2 days** of size history\n- Requires **size history** data (from manifest)\n\n## Notes\n\n- Accuracy improves over time\n- New backups change history — re-check after big changes\n- `enough_data: false` means not enough history yet"
+      },
+      "validateAll": {
+        "title": "Validate All Backups",
+        "content": "# Validate All Backups\n\nRun **checksum validation** on every backup file in the backup folder.\n\n## When to use\n\n- After copying files from another disk\n- Before a major restore\n- Regular integrity check\n\n## Statuses\n\n- **Healthy** — all expected blobs found in tar\n- **Corrupted** — some blobs are missing\n- **Unvalidated** — validation error (e.g. file not readable)\n- **Encrypted** — skipped (needs password to validate)\n- **Volume** — volume backups are skipped (no Docker image manifest)\n\n## Steps\n\n1. Open **Analysis → Validate All**\n2. Validation starts automatically\n3. Wait for completion\n4. Review the results\n\n## What it checks\n\n1. Opens the tar archive\n2. Reads `manifest.json`\n3. Lists all files (`tar -tf`)\n4. Verifies every layer + config blob exists\n5. Reports missing blobs\n\n## Notes\n\n- Each file is validated independently\n- Encrypted files cannot be validated without a session password\n- Validation is read-only — files are not modified\n- Results appear in the same modal"
+      },
+      "compareTwo": {
+        "title": "Compare Two Backups",
+        "content": "# Compare Two Backups\n\nCompare two backup files **side by side**. Shows differences in image ID, tags, size, and metadata.\n\n## When to use\n\n- Verify two backups are identical\n- Find differences between versions\n- Check if a re-save changed anything\n\n## What's compared\n\n- **Image ID** — same or different\n- **Tags** — same or different\n- **Size** — difference in MB\n- **Image count** — how many images in each\n- **Tags only in 1**, **only in 2**, **in both**\n- **Notes** — from each manifest entry\n\n## Steps\n\n1. Open **Analysis → Compare Two Backups**\n2. Pick **first file**\n3. Pick **second file**\n4. Click **Compare**\n\n## Reading the result\n\n- **✓ Same image** — identical images\n- **⚠ Different image** — image IDs differ\n- **Tags** — shows which tags match and which don't\n\n## Limitations\n\n- **Volume backups** cannot be compared\n- Only works on **non-encrypted** tar files\n- Metadata from manifest only (if manifest is missing, notes/IDs are empty)"
+      },
+      "deepSearch": {
+        "title": "Search in Backups",
+        "content": "# Search in Backups\n\nSearch across **notes, tags, filenames, and image names** of all backups.\n\n## When to use\n\n- Find a backup by note text\n- Search for a specific tag\n- Locate a backup by image name\n\n## What's searched\n\n- **Notes** field of each backup\n- **Tags** field of each backup\n- **Filename** (e.g. `nginx_latest.tar.gz`)\n- **Image names** inside the tar (via `RepoTags`)\n\n## Steps\n\n1. Open **Analysis → Search in Backups**\n2. Enter a search term\n3. Press Enter or click **Search**\n\n## Results\n\nEach hit shows:\n- Filename (click to open in folder)\n- Badges: `Notes`, `Tags`, `Filename`, `Image names`\n- Matched image names\n\n## Notes\n\n- **Case-insensitive** matching\n- **Partial matches** work (search `ngin` finds `nginx`)\n- Encrypted files are skipped (cannot read contents)\n- Performance: reads tar contents only if manifest has no match"
+      },
+      "sizeHistory": {
+        "title": "Size History",
+        "content": "# Size History\n\nA **chart of total backup size over time**. Each bar is one day's total.\n\n## When to use\n\n- See growth trends\n- Correlate with disk usage\n- Estimate future growth\n\n## How it works\n\n1. Reads all manifest entries\n2. Groups by `created_at` date\n3. Sums `size_mb` per day\n4. Renders a bar chart\n\n## Reading the chart\n\n- **X axis** — dates (e.g. `12-25` for Dec 25)\n- **Y axis** — total size in MB\n- **Bar height** — total size for that day\n- **Label inside bar** — total in MB (rounded)\n\n## Requirements\n\n- Needs **2+ days** of data for meaningful chart\n- Empty chart means no data yet\n\n## Notes\n\n- Only counts **backups that exist on disk** (manifest entries)\n- Deleted files are removed from history\n- Data is recalculated on each open"
+      },
+      "cleanupAge": {
+        "title": "Cleanup by Age",
+        "content": "# Cleanup by Age\n\nDelete backups older than **N days**. Useful for automated housekeeping.\n\n## When to use\n\n- Free disk space after keeping only recent backups\n- Comply with retention policies\n- Combine with GFS Rotation\n\n## Steps\n\n1. Open **Tools → Cleanup by Age**\n2. Enter **number of days** (default 30)\n3. Click **Cleanup Old Backups**\n4. Confirm\n\n## What gets deleted\n\n- Backup files older than **N days** (by file modified time)\n- Split parts of old backups\n- Manifest entries are removed\n\n## Safety\n\n- **Favorites are ALWAYS kept**\n- Files deleted cannot be recovered (unless you have a snapshot)\n- Deleted files are logged in Activity drawer\n\n## Result\n\nModal shows:\n- **Deleted count**\n- **Freed space (MB)**\n- **Kept count**\n\n## Notes\n\n- Uses **file modified time**, not manifest date\n- Works on non-favorite backups regardless of encryption/split status\n- Recommended: take a snapshot first if unsure"
+      },
+      "dockerHubImport": {
+        "title": "Import from Docker Hub",
+        "content": "# Import from Docker Hub\n\nPull **all public repositories** from a Docker Hub user in one operation.\n\n## When to use\n\n- Bulk-import images from a colleague's account\n- Populate a new machine with a user's public images\n- Backup a user's public images locally\n\n## Steps\n\n1. Open **Advanced → Import from Docker Hub**\n2. Enter **username** (e.g. `nginx`)\n3. Click **Import**\n4. Wait for all repos to pull\n\n## How it works\n\n1. Queries `https://hub.docker.com/v2/repositories/<username>/` (paginated)\n2. Lists all public repos (up to 50 pages = 5000 repos)\n3. Pulls each as `<username>/<repo>:latest`\n\n## Progress\n\n- **Discovered** — logs the repo count\n- **Pulling** — updates progress bar per repo\n\n## Limitations\n\n- **Only public repos** (private repos require authentication)\n- **`:latest` tag only** (other tags must be pulled manually)\n- **Maximum 5000 repos** (50 pages × 100)\n- Requires Docker running\n\n## Notes\n\n- Failed repos are counted but don't stop the process\n- No automatic backup after import unless `auto_backup_on_pull` is enabled"
+      },
+      "exportScript": {
+        "title": "Export as Script",
+        "content": "# Export as Script\n\nGenerate a **standalone restore script** (shell or PowerShell) that restores a backup **without this app**.\n\n## When to use\n\n- Restore on a machine without Docker Backup Manager\n- Automated restore in CI/CD pipelines\n- Share a backup with someone who only has Docker\n\n## Steps\n\n1. Right-click a backup in Backups tab → **Export Script**\n2. Pick a filename\n3. Save\n\n## What the script does\n\n```bash\ndocker load -i \"backup.tar\"\n# If loaded with different tag:\ndocker tag <loaded-image> <original-tag>\n```\n\n## Script format\n\n- **Windows** — `.ps1` (PowerShell)\n- **Linux/macOS** — `.sh` (Bash)\n\n## Requirements\n\n- Backup must be in the manifest (uses its `image_name`)\n- Script works only on systems with Docker installed\n- For encrypted backups, you must decrypt first (script doesn't handle encryption)\n\n## Notes\n\n- Script is **read-only** — it does not modify the backup\n- Paths in the script point to the backup file's current location\n- Move the script and backup together if relocating"
+      },
+      "importAnywhere": {
+        "title": "Import from Anywhere",
+        "content": "# Import from Anywhere\n\nCopy backup files from **any location** (single file or whole folder) into your backup folder.\n\n## When to use\n\n- Received backups on a USB drive\n- Downloaded from a colleague\n- Files are in an unusual location\n\n## Steps\n\n### Import from folder\n1. Open **Tools → Import from Anywhere**\n2. Click **📂 Folder**\n3. Pick a folder\n4. All backup files in it are copied\n\n### Import specific files\n1. Click **📄 Files**\n2. Select one or more files\n3. They are copied\n\n## What's accepted\n\n- `.tar`, `.tar.gz`, `.tar.zst`, `.enc`, `.tar.enc`, `.tar.gz.enc`, `.tar.zst.enc`\n- Both single files and folders\n\n## What happens\n\n1. Files copied to backup directory\n2. Manifest updated with metadata (notes, tags, checksums)\n3. For non-encrypted files, `manifest.json` is read to extract image name\n\n## Result\n\nModal shows:\n- **Imported** — number of files copied\n- **Skipped** — files that already existed\n- **Failed** — files that couldn't be copied\n\n## Notes\n\n- Existing files are **not overwritten** (skipped)\n- Manifest is saved after all files are processed\n- Encryption metadata is not applied (set manually if needed)"
+      },
+      "portable": {
+        "title": "Portable Backup",
+        "content": "# Portable Backup\n\nExport or import your entire backup folder as a **self-contained portable bundle** for USB drives.\n\n## When to use\n\n- Moving backups between machines via USB\n- Offline backup to external drive\n- Sharing a complete state\n\n## Export\n\n### Steps\n1. Open **Tools → Portable Backup**\n2. Click **Export to folder**\n3. Pick target folder (USB or another machine)\n4. All files are copied\n\n### What's included\n- All backup files (`.tar`, `.tar.gz`, `.tar.zst`, `.enc`, plus `.part*`)\n- `.manifest.json`\n- `settings.json`\n- `README.txt` (with restore instructions)\n\n## Import\n\n### Steps\n1. Click **Import from folder**\n2. Pick folder\n3. All backup files are copied\n4. Manifest is **merged** (new entries added, existing kept)\n\n### What's imported\n- Only backup files\n- Manifest entries are added to local manifest\n- Settings are **not** applied (read-only copy)\n\n## Notes\n\n- Export is **read-only** — original files stay\n- Import is **non-destructive** — existing files are kept\n- Split files are copied with all parts\n- Very large backups may take time"
+      },
+      "report": {
+        "title": "Generate Report",
+        "content": "# Generate Report\n\nExport a **status report** as HTML (styled) or Markdown (plain text).\n\n## When to use\n\n- Audit trail of your backups\n- Management reporting\n- Documentation of backup state\n- Pre/post migration verification\n\n## Steps\n\n1. Open **Tools → Generate Report**\n2. Choose **format** (HTML or Markdown)\n3. Click **Generate**\n4. Pick save location\n\n## What's included\n\n- **Generated** — timestamp\n- **Summary** — images count, backups count, total sizes\n- **Images** table — repository, tag, size, ID\n- **Backups** table — file, image, size, encrypted, notes, tags, favorite\n- **Disk Usage** — `docker system df` summary\n\n## Format details\n\n- **HTML** — styled with CSS, opens in any browser\n- **Markdown** — plain text, renders in GitHub/VS Code\n\n## Notes\n\n- Report is **read-only** — no data is modified\n- If images or disk are unavailable (Docker down), those tables are empty\n- Generated report can be committed to git or attached to docs"
+      },
+      "registry": {
+        "title": "Local Registry",
+        "content": "# Local Registry\n\nPush/pull images to a **local Docker registry** instead of tar files. Enables **incremental backups** by Docker's layer deduplication.\n\n## When to use\n\n- Large images with incremental changes\n- Frequent backups of the same images\n- Saving disk space on layer deduplication\n\n## How it works\n\n- Runs a container: `dbm-local-registry` on port `5000`\n- Uses persistent data folder `~/DockerBackupRegistryData`\n- Each backup tags images as `localhost:5000/dbm/<name>:latest`\n\n## Steps\n\n### Start registry\n1. Open **Header menu → Local Registry**\n2. Click **Start**\n3. Container starts in background\n\n### Push selected images\n1. Select images in **Docker Images** tab\n2. In Local Registry modal: click **Push selected**\n3. Images push to local registry\n\n### Pull image\n1. In registry list, click **📥** on a tag\n2. Pulls `localhost:5000/<repo>:<tag>`\n\n### Delete image\n1. Click **🗑** on a tag\n2. Confirm (removes from registry permanently)\n\n## Status indicators\n\n- **✓ Running** — green, with port number\n- **✗ Not running** — red, click Start\n\n## Notes\n\n- Registry persists across app restarts\n- Requires Docker running\n- Images pushed here are backed up as `registry://` entries (no file on disk)\n- Incremental backups must be enabled in Settings for automatic use"
+      },
+      "prune": {
+        "title": "Prune Dangling Images",
+        "content": "# Prune Dangling Images\n\nRemove Docker images with **no tag** (`<none>:<none>`). Safe operation — only removes untagged images.\n\n## When to use\n\n- Free disk space\n- After rebuilding images\n- Cleaning up build artifacts\n\n## What happens\n\nRuns `docker image prune -f` which removes:\n- All untagged images\n- Images not referenced by any container\n\n## Steps\n\n1. Open **Actions → Prune Dangling** or **Tools → Cleanup → Prune**\n2. Confirm in dialog\n3. Wait for completion\n\n## Result\n\n- **Reclaimed** — space freed (e.g. `2.3GB`)\n- Output is logged in Activity drawer\n\n## Safety\n\n- **Tagged images are NEVER removed**\n- Running containers are unaffected\n- Dangling images cannot be restored (they have no reference)\n\n## Notes\n\n- Command: `docker image prune -f`\n- Deletion is **immediate** — no undo\n- Favorites and manifest entries are unaffected"
+      },
+      "compose": {
+        "title": "From Compose",
+        "content": "# From Compose\n\nParse a **`docker-compose.yml`** file and select which images to save.\n\n## When to use\n\n- A project uses docker-compose\n- You want to back up only images used by a stack\n- Verify which images are missing locally\n\n## Steps\n\n1. Open **Actions → From Compose**\n2. Pick a `.yml` or `.yaml` file\n3. All images are listed with local status\n4. Mark which to save\n5. Choose:\n   - **💾 Save These** — save immediately\n   - **➕ Add to Selection** — add to selection in Images tab\n\n## Reading the list\n\n- **✓ local** — image exists in Docker locally\n- **✗ not pulled** — image needs pulling first\n- **Image name** — `repo:tag`\n\n## Missing images\n\nClick **⬇ Pull Missing** to pull images not available locally.\n\n## Notes\n\n- Only images in the `services` section are considered\n- Volume images (with `build:`) are not included\n- No tag defaults to `:latest`"
+      },
+      "profiles": {
+        "title": "Backup Profiles",
+        "content": "# Backup Profiles\n\nSave and apply **groups of selected images**. Useful for repeated operations on specific sets.\n\n## When to use\n\n- \"Production\" profile = prod images\n- \"Development\" profile = dev images\n- Quick selection for frequent backups\n- Sharing a selection with teammates\n\n## Steps\n\n### Save a profile\n1. In **Images** tab, select some images\n2. Open **Actions → Profiles**\n3. Enter **profile name**\n4. Click **Save current selection as profile**\n\n### Apply a profile\n1. Open **Actions → Profiles**\n2. Click **Apply** on a profile row\n3. Selection is restored in Images tab\n\n### Delete a profile\n1. Click **Delete** on a profile row\n\n## Notes\n\n- Profiles are stored in `profiles.json` in the app config folder\n- Images not in current Docker set are **filtered out** on apply\n- Profile names must be unique (overwriting is allowed)\n- Empty selection cannot be saved"
+      },
+      "dashboard": {
+        "title": "Dashboard",
+        "content": "# Dashboard\n\nAn **overview of everything**: images, backups, disk, and last backup. Quick health check at a glance.\n\n## When to use\n\n- First look after opening the app\n- Daily status check\n- Understanding overall state\n\n## What's shown\n\n- **Images count** and total size\n- **Backups count** and total size\n- **Last backup** — relative time (e.g. \"2 hours ago\")\n- **Auto backup** — enabled/disabled with interval\n- **Docker context** — current context name\n- **Reclaimable** — from `docker system df`\n\n## Actions\n\n- **↻ Refresh** — reload all data\n- **📤 Export Manifest** — save manifest as JSON\n- **📥 Import Manifest** — merge from a manifest file\n\n## Notes\n\n- Updates automatically every 60 seconds\n- Data is read fresh on open\n- Battery percentage shown in status bar (not in Dashboard) when available"
+      },
+      "diskUsage": {
+        "title": "Disk Usage",
+        "content": "# Disk Usage\n\nSummary of Docker disk usage from `docker system df`.\n\n## When to use\n\n- Check what's taking disk space\n- See how much is reclaimable\n- Plan cleanup operations\n\n## What's shown\n\n| Column | Meaning |\n|--------|---------|\n| **Type** | Images, Containers, Volumes, Build Cache |\n| **Total** | Total count of items |\n| **Active** | Items in active use |\n| **Size** | Total size (e.g. `2.5GB`) |\n| **Reclaimable** | Space that could be freed |\n\n## Steps\n\n1. Open **Header menu → Disk Usage**\n2. View the table\n3. Click **↻ Refresh** to update\n\n## Notes\n\n- Data comes from `docker system df --format '{{json .}}'`\n- Reclaimable space is a theoretical maximum (actual reclaim depends on what you prune)\n- Some rows may be empty if you have no items of that type\n- Updates on each open — no background polling"
+      },
+      "encryption": {
+        "title": "Encryption Password",
+        "content": "# Encryption Password\n\nSet a **session password** for encrypting and decrypting backups. The password is held in memory only — it's lost when the app closes.\n\n## When to use\n\n- Backups contain sensitive data\n- Backups leave your machine (USB, cloud)\n- Comply with security policies\n\n## How it works\n\n- Password is **never saved to disk**\n- Must be entered **each session**\n- Used for **encrypting new backups** and **decrypting old ones**\n- Minimum length: 4 characters\n\n## Algorithms\n\n- **DBM1** (legacy) — SHA-256 key derivation + AES-256-GCM (single chunk)\n- **DBM2** (current) — Argon2id key derivation + chunked AES-256-GCM\n\n## Steps\n\n### Set password\n1. Open **Header menu → Encryption**\n2. Enter password twice\n3. Click **Set password**\n\n### Clear password\n1. Open Encryption modal\n2. Click **Clear password**\n\n## Critical warning\n\n- **Passwords cannot be recovered**\n- If lost, encrypted backups are **permanently unreadable**\n- Store passwords in a secure password manager\n\n## Notes\n\n- Enabling **Encrypt backups** in Settings requires a session password\n- Changing the password mid-session does not re-encrypt existing backups\n- Backups encrypted with old password can still be decrypted with that password"
+      },
+      "saveMetadata": {
+        "title": "Save with Details",
+        "content": "# Save with Details\n\nSave all images with **custom metadata**: notes, tags, and favorite flag.\n\n## When to use\n\n- Mark a backup as \"before upgrade\"\n- Tag with version numbers (`v1.2.3`)\n- Highlight important backups with favorite\n- Record context for later review\n\n## Steps\n\n1. In **Images** tab, click **Save with Details**\n2. Enter **notes** (free text)\n3. Enter **tags** (comma-separated, e.g. `prod, v2.0`)\n4. Optionally mark as **favorite**\n5. Click **Save**\n\n## How it's applied\n\n- All images in the current set are saved with the same metadata\n- Metadata is stored in `.manifest.json`\n- Existing backups can be updated via **Metadata Editor**\n\n## Notes on favorites\n\n- **Favorites are never deleted** by rotation or cleanup\n- Use sparingly — too many favorites defeat the purpose\n\n## Notes on tags\n\n- Tags are **searchable** (deep search)\n- Filterable in Backups tab\n- Comma-separated, no spaces required\n\n## Related\n\n- **Metadata Editor** — right-click a backup in Backups tab → Edit Metadata"
+      },
+      "filter": {
+        "title": "Filter Backups",
+        "content": "# Filter Backups\n\nNarrow down the **backup list** by multiple criteria. Filters combine with AND logic.\n\n## When to use\n\n- Find all encrypted backups\n- See only favorites\n- Find backups older than 30 days\n- Locate unvalidated backups\n\n## Available filters\n\n### Kind\n- **All** — no filter\n- **Image** — Docker image backups only\n- **Volume** — volume backups only\n\n### Encryption\n- **All** — both encrypted and plain\n- **Encrypted** — encrypted only\n- **Not encrypted** — plain backups only\n\n### Toggles\n- **Favorites** — starred only\n- **Split** — split archives only\n- **With notes** — has notes field\n- **With tags** — has tags\n- **Large** — bigger than 500 MB\n- **Old** — older than 30 days\n- **Recent** — newer than 7 days\n- **Unvalidated** — never validated\n- **Corrupted** — failed validation\n\n## Steps\n\n1. In **Backups** tab, click **Filter**\n2. Toggle filters\n3. Click **Close** — filters apply immediately\n\n## Active filter count\n\nNumber on the Filter button shows how many filters are active.\n\n## Clear\n\nClick **Clear filters** to reset to defaults.\n\n## Notes\n\n- Filters apply **in addition to** search\n- \"Unvalidated\" means the file hasn't been checked this session\n- \"Corrupted\" shows only validated-and-failed files"
+      },
+      "restoreAsNewTag": {
+        "title": "Restore as New Tag",
+        "content": "# Restore as New Tag\n\nLoad a backup with a **different tag name**. Useful for testing old backups without overwriting the current image.\n\n## When to use\n\n- Test an old backup safely\n- Restore as `rollback-2026-12-15` tag\n- Keep the current image alongside restored one\n- Debug: compare current vs old image\n\n## Steps\n\n1. Right-click a backup in Backups tab\n2. Choose **Restore as New Tag**\n3. Enter **new tag** (e.g. `rollback-2026-12-15`)\n4. Optionally enable **Preserve original images**\n5. Click **Restore**\n\n## What happens\n\n1. If **Preserve original** is ON: current images are temporarily renamed\n2. Backup is loaded (overwrites same image ID)\n3. Images are tagged with the **new tag**\n4. Original images are restored from temporary names\n\n## Example\n\nBackup has `nginx:latest`. Restore as `nginx:rollback-2026-12-15`:\n- Original `nginx:latest` stays (if preserve is on)\n- `nginx:rollback-2026-12-15` is created from the backup\n- Both tags reference the same image ID\n\n## Limitations\n\n- **Volume backups** cannot use this\n- **Split backups** need all parts present\n- **Encrypted backups** require session password\n\n## Notes\n\n- Tags must be valid Docker tags (letters, digits, `.`, `-`, `_`)\n- Empty or invalid tags are rejected\n- Both image ID and tag are checked"
+      }
+    }
+  },
+  "featureDesc": {
+    "images": "View and manage Docker images on your system",
+    "backups": "List, load, and manage your backup files",
+    "volumes": "Manage Docker volumes and their backups",
+    "timeline": "Browse backups grouped by date",
+    "settings": "Configure app behavior and preferences",
+    "health": "Overall status of all backups at a glance",
+    "validateAll": "Verify the integrity of every backup file",
+    "compareTwo": "Compare two backup files side by side",
+    "sizeHistory": "Chart of backup sizes over time",
+    "deepSearch": "Search notes, tags, filenames, and images",
+    "cleanupAge": "Delete backups older than N days",
+    "snapshots": "Save and restore snapshots of your backup set",
+    "cleanup": "Suggestions for what to clean up or back up",
+    "portable": "Export or import backups as a portable folder",
+    "importAnywhere": "Import backup files from any folder or file",
+    "report": "Export a report as HTML or Markdown",
+    "schedules": "Run backups automatically on a cron schedule",
+    "containerSnapshots": "Save and restore container configs and logs",
+    "migration": "Package backups and settings for another machine",
+    "pointInTime": "Restore backups from a specific date and time",
+    "layerDiff": "Compare layer structure of two backup images",
+    "layerSearch": "Find backups containing a specific layer ID",
+    "dockerHubImport": "Import public repos from a Docker Hub user",
+    "gfsRotation": "Keep daily, weekly, monthly backups, delete rest",
+    "integrity": "Verify the HMAC chain linking manifest entries",
+    "diskForecast": "Predict when the disk will be full",
+    "registry": "Push and pull images through a local registry",
+    "dashboard": "Overview of images, backups, disk, and last backup",
+    "diskUsage": "Docker disk usage and reclaimable space",
+    "compose": "Parse docker-compose.yml and select its images",
+    "profiles": "Save and apply groups of selected images",
+    "prune": "Remove dangling and unused images",
+    "pull": "Pull an image from a Docker registry",
+    "refresh": "Reload the current view",
+    "theme": "Switch between light and dark theme",
+    "lang": "Change the application language",
+    "saveAll": "Save all Docker images to backup files",
+    "saveWithMeta": "Save all images with notes, tags, or favorite",
+    "loadAll": "Load all backup files back into Docker",
+    "compare": "Compare local images with a manifest from another machine"
+  },
+  "tour": {
+    "welcome": {
+      "title": "Welcome to Docker Backup Manager",
+      "desc": "Let's take a quick tour to get you started. You can skip anytime."
+    },
+    "sidebar": {
+      "title": "Sidebar",
+      "desc": "Access all features here. Groups can be collapsed/expanded by clicking the group name."
+    },
+    "search": {
+      "title": "Search & Commands",
+      "desc": "Click here or press Ctrl+K to open the Command Palette — quick access to every feature."
+    },
+    "toolbar": {
+      "title": "Toolbar",
+      "desc": "Actions for the current tab: save, load, refresh, filter, and more."
+    },
+    "content": {
+      "title": "Content Area",
+      "desc": "The main list: images, backups, or volumes. Right-click any row for more actions."
+    },
+    "activity": {
+      "title": "Activity Log",
+      "desc": "Recent activity appears here. Click to expand and see full logs."
+    },
+    "status": {
+      "title": "Status Bar",
+      "desc": "Quick stats: total images, backups, last backup time, and battery."
+    },
+    "next": "Next",
+    "prev": "Back",
+    "done": "Got it!",
+    "restart": "Show Tour"
+  },
+  "hotkeys": {
+    "title": "Keyboard Shortcuts",
+    "cmdPalette": "Open Command Palette",
+    "saveAll": "Save all (Images) / Save settings",
+    "refresh": "Refresh current view",
+    "focusSearch": "Focus search box",
+    "exportSettings": "Export settings (Settings tab)",
+    "deleteSelected": "Delete selected backups",
+    "closeModal": "Close any modal or menu",
+    "showThisModal": "Show this shortcuts dialog"
   }
 }

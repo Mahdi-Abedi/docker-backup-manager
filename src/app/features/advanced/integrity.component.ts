@@ -1,9 +1,10 @@
-import {Component, OnInit, HostListener, signal, inject} from '@angular/core';
+import {Component, HostListener, inject, OnInit, signal} from '@angular/core';
 import {invoke} from '@tauri-apps/api/core';
-import {LucideShieldAlert, LucideCheckCircle, LucideAlertTriangle} from '@lucide/angular';
+import {LucideAlertTriangle, LucideCheckCircle, LucideShieldAlert} from '@lucide/angular';
 import {AdvancedService} from './advanced.service';
 import {LangService} from '../../core/lang.service';
 import {ToastService} from '../../core/toast.service';
+import {HelpBtnComponent} from '../../shared/help-btn.component';
 
 interface IntegrityCheckResult {
     total_entries: number;
@@ -15,14 +16,15 @@ interface IntegrityCheckResult {
 @Component({
     selector: 'app-integrity',
     standalone: true,
-    imports: [LucideShieldAlert, LucideCheckCircle, LucideAlertTriangle],
+    imports: [LucideShieldAlert, LucideCheckCircle, LucideAlertTriangle, HelpBtnComponent],
     template: `
     <div class="modal-overlay" (click)="close()">
       <div class="modal modal-confirm" (click)="$event.stopPropagation()">
-        <h2>
-          <svg lucideShieldAlert [size]="18" style="display: inline; margin-inline-end: 6px"></svg>
+          <h2 style="display: flex; align-items: center; gap: 8px">
+              <svg lucideShieldAlert [size]="18"></svg>
           {{ lang.t('integrity.title') }}
-        </h2>
+              <app-help-btn section="integrity" />
+          </h2>
 
         @if (result(); as r) {
           <p class="confirm-message">{{ r.message }}</p>

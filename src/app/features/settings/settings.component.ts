@@ -64,6 +64,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
         return JSON.stringify(s) !== JSON.stringify(d);
     });
     searchQuery = signal('');
+    showAdvanced = signal(false);
 
     private sectionKeys: Record<string, string[]> = {
         general: ['settings.sections.general', 'settings.backupDir', 'settings.backupDirDesc', 'settings.changeDir'],
@@ -107,6 +108,11 @@ export class SettingsComponent implements OnInit, OnDestroy {
 
         this.offs.push(this.actions.on('saveSettings', () => this.save()));
         this.offs.push(this.actions.on('exportSettings', () => this.exportSettings()));
+
+        try {
+            this.showAdvanced.set(localStorage.getItem('dbm-settings-advanced') === '1');
+        } catch {
+        }
     }
 
     ngOnDestroy() {
@@ -210,6 +216,14 @@ export class SettingsComponent implements OnInit, OnDestroy {
             } catch (e) {
                 this.toast.error(String(e).split('\n')[0]);
             }
+        }
+    }
+
+    toggleAdvanced() {
+        this.showAdvanced.set(!this.showAdvanced());
+        try {
+            localStorage.setItem('dbm-settings-advanced', this.showAdvanced() ? '1' : '0');
+        } catch {
         }
     }
 }

@@ -1,4 +1,4 @@
-import {Component, HostListener, signal, inject} from '@angular/core';
+import {Component, HostListener, inject, signal} from '@angular/core';
 import {invoke} from '@tauri-apps/api/core';
 import {LucideSave} from '@lucide/angular';
 import {LangService} from '../../core/lang.service';
@@ -6,16 +6,21 @@ import {ToastService} from '../../core/toast.service';
 import {ActionsService} from '../../core/actions.service';
 import {ProgressService} from '../../core/progress.service';
 import {ModalService} from '../../core/modal.service';
+import {HelpBtnComponent} from '../../shared/help-btn.component';
 
 @Component({
     selector: 'app-save-metadata-modal',
     standalone: true,
-    imports: [LucideSave],
+    imports: [LucideSave, HelpBtnComponent],
     template: `
     <div class="modal-overlay" (click)="close()">
       <div class="modal modal-metadata" (click)="$event.stopPropagation()">
-        <h2>💾 {{ lang.t('toolbar.saveWithMeta') }}</h2>
-        <div class="form-group">
+          <h2 style="display: flex; align-items: center; gap: 8px">
+              💾 {{ lang.t('toolbar.saveWithMeta') }}
+              <app-help-btn section="saveMetadata" />
+          </h2>
+
+          <div class="form-group">
           <label>{{ lang.t('metadata.notes') }}</label>
           <textarea class="text-input" rows="3"
                     [value]="notes()"

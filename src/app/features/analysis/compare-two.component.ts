@@ -1,10 +1,11 @@
-import {Component, HostListener, signal, inject} from '@angular/core';
+import {Component, HostListener, inject, signal} from '@angular/core';
 import {invoke} from '@tauri-apps/api/core';
 import {open} from '@tauri-apps/plugin-dialog';
 import {LucideGitCompare} from '@lucide/angular';
 import {AnalysisService} from './analysis.service';
 import {LangService} from '../../core/lang.service';
 import {ToastService} from '../../core/toast.service';
+import {HelpBtnComponent} from '../../shared/help-btn.component';
 
 interface BackupComparison {
     file1_name: string;
@@ -26,14 +27,15 @@ interface BackupComparison {
 @Component({
     selector: 'app-compare-two',
     standalone: true,
-    imports: [LucideGitCompare],
+    imports: [LucideGitCompare, HelpBtnComponent],
     template: `
     <div class="modal-overlay" (click)="close()">
       <div class="modal modal-compare-two" (click)="$event.stopPropagation()">
-        <h2>
-          <svg lucideGitCompare [size]="18" style="display: inline; margin-inline-end: 6px"></svg>
-          {{ lang.t('compareTwo.title') }}
-        </h2>
+          <h2 style="display: flex; align-items: center; gap: 8px">
+              <svg lucideGitCompare [size]="18"></svg>
+              {{ lang.t('compareTwo.title') }}
+              <app-help-btn section="compareTwo" />
+          </h2>
 
         @if (!result()) {
           <div class="form-group">

@@ -1,22 +1,24 @@
-import {Component, HostListener, signal, inject} from '@angular/core';
+import {Component, HostListener, inject} from '@angular/core';
 import {invoke} from '@tauri-apps/api/core';
 import {open} from '@tauri-apps/plugin-dialog';
-import {LucideUsb, LucideDownload} from '@lucide/angular';
+import {LucideDownload, LucideUsb} from '@lucide/angular';
 import {ToolsService} from './tools.service';
 import {LangService} from '../../core/lang.service';
 import {ToastService} from '../../core/toast.service';
+import {HelpBtnComponent} from '../../shared/help-btn.component';
 
 @Component({
     selector: 'app-portable',
     standalone: true,
-    imports: [LucideUsb, LucideDownload],
+    imports: [LucideUsb, LucideDownload, HelpBtnComponent],
     template: `
     <div class="modal-overlay" (click)="close()">
       <div class="modal modal-portable" (click)="$event.stopPropagation()">
-        <h2>
-          <svg lucideUsb [size]="18" style="display: inline; margin-inline-end: 6px"></svg>
+          <h2 style="display: flex; align-items: center; gap: 8px">
+              <svg lucideUsb [size]="18"></svg>
           {{ lang.t('portable.title') }}
-        </h2>
+              <app-help-btn section="portable" />
+          </h2>
         <p class="confirm-message" style="margin-bottom: 16px">{{ lang.t('portable.hint') }}</p>
         <div class="modal-actions">
           <button class="btn-primary" (click)="exportPortable()">

@@ -225,7 +225,7 @@ export class BackupsComponent implements OnInit, OnDestroy {
                 } catch (e) {
                     this.toast.error(String(e).split('\n')[0]);
                 }
-            }
+            }, 'delete-backup'
         );
     }
 
@@ -245,7 +245,7 @@ export class BackupsComponent implements OnInit, OnDestroy {
                 } catch (e) {
                     this.toast.error(String(e).split('\n')[0]);
                 }
-            }
+            }, 'delete-backup'
         );
     }
 

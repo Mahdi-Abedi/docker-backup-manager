@@ -1,22 +1,25 @@
-import {Component, HostListener, signal, inject} from '@angular/core';
+import {Component, HostListener, inject, signal} from '@angular/core';
 import {invoke} from '@tauri-apps/api/core';
 import {LucideListChecks} from '@lucide/angular';
 import {AdvancedService} from './advanced.service';
 import {LangService} from '../../core/lang.service';
 import {ToastService} from '../../core/toast.service';
 import {ConfirmService} from '../../core/confirm.service';
+import {UiService} from '../../core/ui.service';
+import {HelpBtnComponent} from "../../shared/help-btn.component";
 
 @Component({
     selector: 'app-gfs-rotation',
     standalone: true,
-    imports: [LucideListChecks],
+    imports: [LucideListChecks, HelpBtnComponent],
     template: `
     <div class="modal-overlay" (click)="close()">
       <div class="modal modal-confirm" (click)="$event.stopPropagation()">
-        <h2>
-          <svg lucideListChecks [size]="18" style="display: inline; margin-inline-end: 6px"></svg>
-          {{ lang.t('gfsRotation.title') }}
-        </h2>
+          <h2 style="display: flex; align-items: center; gap: 8px">
+              <svg lucideListChecks [size]="18"></svg>
+              {{ lang.t('gfsRotation.title') }}
+              <app-help-btn section="gfs-rotation" />
+          </h2>
         <p class="confirm-message" style="margin-bottom: 12px">{{ lang.t('gfsRotation.hint') }}</p>
 
         <div class="form-group">
@@ -49,6 +52,8 @@ import {ConfirmService} from '../../core/confirm.service';
 export class GfsRotationComponent {
     advanced = inject(AdvancedService);
     lang = inject(LangService);
+    ui = inject(UiService);
+
     daily = signal(7);
     weekly = signal(4);
     monthly = signal(12);
@@ -95,4 +100,9 @@ export class GfsRotationComponent {
             }
         );
     }
+
+    openHelp() {
+        this.ui.openHelp('gfs-rotation');
+    }
+
 }

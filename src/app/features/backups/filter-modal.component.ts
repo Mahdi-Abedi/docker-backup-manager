@@ -2,18 +2,20 @@ import {Component, HostListener, inject} from '@angular/core';
 import {LucideFilter} from '@lucide/angular';
 import {BackupFilters, FilterService} from '../../core/filter.service';
 import {LangService} from '../../core/lang.service';
+import {HelpBtnComponent} from '../../shared/help-btn.component';
 
 @Component({
     selector: 'app-filter-modal',
     standalone: true,
-    imports: [LucideFilter],
+    imports: [LucideFilter, HelpBtnComponent],
     template: `
     <div class="modal-overlay" (click)="close()">
       <div class="modal modal-filter" (click)="$event.stopPropagation()">
-        <h2>
-          <svg lucideFilter [size]="18" style="display: inline; margin-inline-end: 6px"></svg>
+          <h2 style="display: flex; align-items: center; gap: 8px">
+              <svg lucideFilter [size]="18"></svg>
           {{ lang.t('filter.title') }}
-        </h2>
+              <app-help-btn section="filter" />
+          </h2>
 
         <div class="filter-grid">
           <div class="filter-row">

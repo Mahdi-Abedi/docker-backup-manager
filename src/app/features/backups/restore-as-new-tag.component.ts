@@ -4,14 +4,20 @@ import {ModalService} from '../../core/modal.service';
 import {LangService} from '../../core/lang.service';
 import {ToastService} from '../../core/toast.service';
 import {ActionsService} from '../../core/actions.service';
+import {HelpBtnComponent} from '../../shared/help-btn.component';
 
 @Component({
     selector: 'app-restore-as-new-tag',
     standalone: true,
+    imports: [HelpBtnComponent],
     template: `
         <div class="modal-overlay" (click)="close()">
             <div class="modal modal-confirm" (click)="$event.stopPropagation()">
-                <h2>🏷 {{ lang.t('restoreAsNewTag.title') }}</h2>
+                <h2 style="display: flex; align-items: center; gap: 8px">
+                    🏷 {{ lang.t('restoreAsNewTag.title') }}
+                    <app-help-btn section="restoreAsNewTag" />
+                </h2>
+
 
                 @if (modal.targetBackup(); as b) {
                     <p class="confirm-message" style="margin-bottom: 8px">

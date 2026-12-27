@@ -1,4 +1,4 @@
-import {Component, inject, OnDestroy, OnInit, signal} from '@angular/core';
+import {Component, computed, inject, OnDestroy, OnInit, signal} from '@angular/core';
 import {invoke} from '@tauri-apps/api/core';
 import {ToastService} from '../../core/toast.service';
 import {LangService} from '../../core/lang.service';
@@ -6,6 +6,7 @@ import {ActionsService} from '../../core/actions.service';
 import {ContextMenuService} from '../../core/context-menu.service';
 import {ConfirmService} from '../../core/confirm.service';
 import {EmptyStateComponent} from '../../shared/empty-state.component';
+import {SearchService} from '../../core/search.service';
 
 export interface VolumeInfo {
     name: string;
@@ -38,7 +39,17 @@ export class VolumesComponent implements OnInit, OnDestroy {
     lang = inject(LangService);
     private ctxMenu = inject(ContextMenuService);
     private confirm = inject(ConfirmService);
+    search = inject(SearchService);
     volumes = signal<VolumeInfo[]>([]);
+    filtered = computed(() => {
+        const q = this.search.query().trim().toLowerCase();
+        if (!q) return this.volumes();
+        return this.volumes().filter(v =>
+            v.name.toLowerCase().includes(q) ||
+            (v.driver || '').toLowerCase().includes(q) ||
+            (v.mountpoint || '').toLowerCase().includes(q)
+        );
+    });
     backups = signal<BackupFile[]>([]);
     loading = signal(false);
     busy = signal(false);

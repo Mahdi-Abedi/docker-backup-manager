@@ -5,14 +5,20 @@ import {ModalService} from '../../core/modal.service';
 import {LangService} from '../../core/lang.service';
 import {ToastService} from '../../core/toast.service';
 import {ActionsService} from '../../core/actions.service';
+import {UiService} from '../../core/ui.service';
+import {HelpBtnComponent} from '../../shared/help-btn.component';
 
 @Component({
     selector: 'app-selective-restore',
     standalone: true,
+    imports: [HelpBtnComponent],
     template: `
         <div class="modal-overlay" (click)="close()">
             <div class="modal modal-confirm" (click)="$event.stopPropagation()">
-                <h2>📦 {{ lang.t('selectiveRestore.title') }}</h2>
+                <h2 style="display: flex; align-items: center; gap: 8px">
+                    {{ lang.t('selectiveRestore.title') }}
+                    <app-help-btn section="selective-restore" />
+                </h2>
                 <p class="confirm-message" style="margin-bottom: 12px">{{ lang.t('selectiveRestore.hint') }}</p>
 
                 @if (modal.targetBackup(); as b) {
@@ -55,6 +61,8 @@ import {ActionsService} from '../../core/actions.service';
 export class SelectiveRestoreComponent {
     modal = inject(ModalService);
     lang = inject(LangService);
+    ui = inject(UiService);
+
     patterns = signal('manifest.json');
     outputDir = signal('');
     busy = signal(false);
@@ -107,4 +115,9 @@ export class SelectiveRestoreComponent {
             this.busy.set(false);
         }
     }
+
+    openHelp() {
+        this.ui.openHelp('selective-restore');
+    }
+
 }

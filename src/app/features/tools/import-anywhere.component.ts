@@ -1,10 +1,11 @@
-import {Component, HostListener, signal, inject} from '@angular/core';
+import {Component, HostListener, inject, signal} from '@angular/core';
 import {invoke} from '@tauri-apps/api/core';
 import {open} from '@tauri-apps/plugin-dialog';
-import {LucideFilePlus, LucideFolderOpen, LucideFileText} from '@lucide/angular';
+import {LucideFilePlus, LucideFileText, LucideFolderOpen} from '@lucide/angular';
 import {ToolsService} from './tools.service';
 import {LangService} from '../../core/lang.service';
 import {ToastService} from '../../core/toast.service';
+import {HelpBtnComponent} from '../../shared/help-btn.component';
 
 interface ImportResult {
     imported: number;
@@ -15,14 +16,15 @@ interface ImportResult {
 @Component({
     selector: 'app-import-anywhere',
     standalone: true,
-    imports: [LucideFilePlus, LucideFolderOpen, LucideFileText],
+    imports: [LucideFilePlus, LucideFolderOpen, LucideFileText, HelpBtnComponent],
     template: `
     <div class="modal-overlay" (click)="close()">
       <div class="modal modal-import" (click)="$event.stopPropagation()">
-        <h2>
-          <svg lucideFilePlus [size]="18" style="display: inline; margin-inline-end: 6px"></svg>
+          <h2 style="display: flex; align-items: center; gap: 8px">
+              <svg lucideFilePlus [size]="18"></svg>
           {{ lang.t('importAnywhere.title') }}
-        </h2>
+              <app-help-btn section="importAnywhere" />
+          </h2>
         <p class="confirm-message" style="margin-bottom: 16px">{{ lang.t('importAnywhere.hint') }}</p>
 
         @if (result(); as r) {

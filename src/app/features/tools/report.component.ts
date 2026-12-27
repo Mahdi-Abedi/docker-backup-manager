@@ -1,19 +1,25 @@
-import {Component, HostListener, signal, inject} from '@angular/core';
+import {Component, HostListener, inject, signal} from '@angular/core';
 import {invoke} from '@tauri-apps/api/core';
 import {save} from '@tauri-apps/plugin-dialog';
 import {ToolsService} from './tools.service';
 import {LangService} from '../../core/lang.service';
 import {ToastService} from '../../core/toast.service';
+import {HelpBtnComponent} from '../../shared/help-btn.component';
 
 @Component({
     selector: 'app-report',
     standalone: true,
+    imports: [HelpBtnComponent],
     template: `
     <div class="modal-overlay" (click)="close()">
       <div class="modal modal-report" (click)="$event.stopPropagation()">
-        <h2>📊 {{ lang.t('report.title') }}</h2>
+          <h2 style="display: flex; align-items: center; gap: 8px">
+              📊 {{ lang.t('report.title') }}
+              <app-help-btn section="report" />
+          </h2>
 
-        <div class="form-group">
+
+          <div class="form-group">
           <label>{{ lang.t('report.format') }}</label>
           <div style="display: flex; gap: 8px">
             <button [class]="format() === 'html' ? 'btn btn-primary' : 'btn btn-secondary'"

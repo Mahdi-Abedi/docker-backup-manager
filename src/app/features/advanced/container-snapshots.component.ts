@@ -5,6 +5,7 @@ import {AdvancedService} from './advanced.service';
 import {LangService} from '../../core/lang.service';
 import {ToastService} from '../../core/toast.service';
 import {ConfirmService} from '../../core/confirm.service';
+import {HelpBtnComponent} from '../../shared/help-btn.component';
 
 interface ContainerSnapshot {
     name: string;
@@ -16,14 +17,15 @@ interface ContainerSnapshot {
 @Component({
     selector: 'app-container-snapshots',
     standalone: true,
-    imports: [LucideContainer, LucideRefreshCw],
+    imports: [LucideContainer, LucideRefreshCw, HelpBtnComponent],
     template: `
     <div class="modal-overlay" (click)="close()">
       <div class="modal modal-snapshots" (click)="$event.stopPropagation()">
-        <h2>
-          <svg lucideContainer [size]="18" style="display: inline; margin-inline-end: 6px"></svg>
+          <h2 style="display: flex; align-items: center; gap: 8px">
+              <svg lucideContainer [size]="18"></svg>
           {{ lang.t('containerSnapshots.title') }}
-        </h2>
+              <app-help-btn section="containerSnapshots" />
+          </h2>
         <p class="confirm-message" style="margin-bottom: 12px">{{ lang.t('containerSnapshots.hint') }}</p>
 
         @if (snapshots().length === 0) {

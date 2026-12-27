@@ -4,18 +4,20 @@ import {LucideCloudDownload} from '@lucide/angular';
 import {AdvancedService} from './advanced.service';
 import {LangService} from '../../core/lang.service';
 import {ToastService} from '../../core/toast.service';
+import {HelpBtnComponent} from '../../shared/help-btn.component';
 
 @Component({
     selector: 'app-dockerhub-import',
     standalone: true,
-    imports: [LucideCloudDownload],
+    imports: [LucideCloudDownload, HelpBtnComponent],
     template: `
     <div class="modal-overlay" (click)="close()">
       <div class="modal modal-confirm" (click)="$event.stopPropagation()">
-        <h2>
-          <svg lucideCloudDownload [size]="18" style="display: inline; margin-inline-end: 6px"></svg>
+          <h2 style="display: flex; align-items: center; gap: 8px">
+              <svg lucideCloudDownload [size]="18"></svg>
           {{ lang.t('dockerHubImport.title') }}
-        </h2>
+              <app-help-btn section="dockerHubImport" />
+          </h2>
         <p class="confirm-message" style="margin-bottom: 12px">{{ lang.t('dockerHubImport.hint') }}</p>
 
         <div class="form-group">

@@ -1,9 +1,10 @@
-import {Component, OnInit, HostListener, signal, inject} from '@angular/core';
+import {Component, HostListener, inject, OnInit, signal} from '@angular/core';
 import {invoke} from '@tauri-apps/api/core';
 import {LucideBarChart3, LucideRefreshCw} from '@lucide/angular';
 import {AnalysisService} from './analysis.service';
 import {LangService} from '../../core/lang.service';
 import {ToastService} from '../../core/toast.service';
+import {HelpBtnComponent} from '../../shared/help-btn.component';
 
 interface SizeHistoryPoint {
     date: string;
@@ -14,14 +15,15 @@ interface SizeHistoryPoint {
 @Component({
     selector: 'app-size-history',
     standalone: true,
-    imports: [LucideBarChart3, LucideRefreshCw],
+    imports: [LucideBarChart3, LucideRefreshCw, HelpBtnComponent],
     template: `
     <div class="modal-overlay" (click)="close()">
       <div class="modal modal-size-history" (click)="$event.stopPropagation()">
-        <h2>
-          <svg lucideBarChart3 [size]="18" style="display: inline; margin-inline-end: 6px"></svg>
+          <h2 style="display: flex; align-items: center; gap: 8px">
+              <svg lucideBarChart3 [size]="18"></svg>
           {{ lang.t('sizeHistory.title') }}
-        </h2>
+              <app-help-btn section="sizeHistory"/>
+          </h2>
 
         @if (history().length === 0) {
           <div class="empty-state">
