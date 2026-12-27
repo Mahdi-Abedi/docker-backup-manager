@@ -10,6 +10,108 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## English
 
+---
+
+## 1.6.0 - 2026-12-27
+
+### Added
+
+**Help & Documentation**
+
+- Built-in help modal with 37 sections covering every feature
+- Search inside help (searches both titles and content)
+- Per-modal help button (`?`) in every modal header — opens the relevant section
+- Multi-language help content (English + Persian)
+- Markdown rendering with line breaks for multi-line steps
+
+**Onboarding**
+
+- First-run tour with driver.js (7 steps: Welcome, Sidebar, Search, Toolbar, Content, Activity, Status)
+- "Show Tour" button in header menu for re-running
+- Welcome wizard for first backup (3 steps: backup directory → first backup → done)
+
+**Keyboard Shortcuts**
+
+- Hotkeys modal (`?` key) listing all shortcuts with visual kbd hints
+- New shortcuts: `Ctrl+F` (focus search), `Ctrl+E` (export settings), `?` (hotkeys modal)
+- Physical key codes (KeyS, KeyR, etc.) — works on any keyboard language
+
+**Sidebar**
+
+- Collapsible groups (Daily / Analysis / Tools / Advanced) with state persisted in localStorage
+- All groups except Daily collapsed by default for cleaner look
+- Search hint at top of sidebar (opens Command Palette on click)
+- Feature descriptions under each item
+- Click brand/logo to navigate to Images
+- Version number display under app title
+
+**Header**
+
+- Docker status indicator with colored dot (green=running, red=stopped)
+- Docker context name displayed when non-default
+- Clickable backup directory path (opens folder or Settings if not set)
+
+**Settings**
+
+- Real-time search that filters settings sections (sticky header)
+- Basic/Advanced view toggle (Advanced hidden by default)
+- Preserved state in localStorage
+
+**UX Improvements**
+
+- Prominent "Save All Now" / "Load All Now" CTA buttons (larger, bolder)
+- Selection-aware toolbar — when items selected, shows count and targeted actions
+- Rich toast notifications with action buttons (e.g. "Open Folder" after save)
+- Error detail modal with Copy button (accessible by clicking error banner)
+- Confirm modal with "Don't ask again this session" checkbox
+- Search in Volumes tab
+
+**New Help Sections (37 total)**
+
+- Core: Getting Started, Features, Shortcuts, Troubleshooting
+- Feature docs: Schedules, GFS Rotation, Health Report, Migration, Selective Restore, Point-in-Time, Layer Diff, Layer
+  Search, Integrity Chain, Cleanup, Backup Snapshots, Container Configs, Disk Forecast, Validate All, Compare Two,
+  Search in Backups, Size History, Cleanup by Age, Docker Hub Import, Export Script, Import Anywhere, Portable, Report,
+  Registry, Prune, Compose, Profiles, Dashboard, Disk Usage, Encryption, Save Metadata, Filter, Restore as New Tag
+
+### Changed
+
+**Feature Names** (to reduce confusion)
+
+- `Snapshots` → `Backup Snapshots` in UI
+- `Container Snapshots` → `Container Configs`
+- `Compare Two` → `Compare Two Backups`
+- `Compare` → `Compare with Another Machine`
+- `Deep Search` → `Search in Backups`
+- `Layer Search` → `Search by Layer ID`
+- `Force Load All` → `Load All (ignore checks)`
+
+**Sidebar**
+
+- Groups are now collapsible (previously all always-visible)
+- Advanced collapsed by default (previously expanded)
+
+**Help content**
+
+- Moved from hardcoded to i18n JSON files (easier to update/translate)
+
+### Removed
+
+- Chinese (中文) language support — only English and Persian remain
+
+### Fixed
+
+- Modal animations (fade + scale for smoother open/close)
+- RTL border colors in sidebar (border-inline-end instead of border-right)
+- driver.js CSS loading via angular.json (TypeScript 6 compatibility)
+- aria-label on close buttons in Help and Hotkeys modals
+- Backup directory display updated after settings change
+- Context menu closing when clicking inside modals
+- Help content duplicate titles (title now shown only in markdown, not twice)
+- Multi-line help steps now render with proper line breaks
+
+---
+
 ## 1.5.0 - 2026-12-26
 
 - Frontend migrated from React to Angular
@@ -222,8 +324,107 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## فارسی
 
-### 1.5.0 - 2026-12-26
+### 1.6.0 - 2026-12-27
 
+### افزوده شده
+
+**راهنما و مستندات**
+
+- مودال راهنمای درون‌برنامه‌ای با ۳۷ بخش برای همه‌ی امکانات
+- جستجو در راهنما (هم عنوان و هم محتوا)
+- دکمه‌ی راهنما (`?`) در هدر هر مودال — بخش مربوطه را باز می‌کند
+- محتوای راهنما به دو زبان (انگلیسی + فارسی)
+- رندر Markdown با خط‌های جدا برای مراحل چندخطی
+
+**آشنایی اولیه**
+
+- تور بار اول با driver.js (۷ استپ: خوش‌آمد، سایدبار، جستجو، toolbar، محتوا، Activity، Status)
+- دکمه‌ی «نمایش تور» در منوی هدر برای اجرای مجدد
+- ویزارد خوش‌آمد برای اولین بک‌آپ (۳ مرحله: پوشه‌ی بک‌آپ ← اولین بک‌آپ ← پایان)
+
+**کلیدهای میانبر**
+
+- مودال میانبرها (کلید `?`) با لیست همه‌ی کلیدها به‌صورت بصری
+- میانبرهای جدید: `Ctrl+F` (فوکوس جستجو)، `Ctrl+E` (خروجی تنظیمات)، `?` (مودال میانبرها)
+- کد فیزیکی کلید (KeyS، KeyR و...) — روی هر زبان کیبورد کار می‌کند
+
+**سایدبار**
+
+- گروه‌های collapsible (روزانه / تحلیل / ابزارها / پیشرفته) با ذخیره‌ی وضعیت در localStorage
+- همه‌ی گروه‌ها به‌جز Daily به‌طور پیش‌فرض بسته برای ظاهر تمیزتر
+- hint جستجو در بالای سایدبار (کلیک → Command Palette)
+- توضیح کوتاه زیر هر آیتم
+- کلیک روی brand/logo → رفتن به تب Images
+- نمایش شماره‌ی نسخه زیر عنوان برنامه
+
+**هدر**
+
+- نشانگر وضعیت Docker با نقطه‌ی رنگی (سبز=در حال اجرا، قرمز=متوقف)
+- نام Docker context وقتی غیرپیش‌فرض باشد
+- مسیر بک‌آپ کلیک‌پذیر (باز کردن پوشه یا تنظیمات اگر تنظیم نشده)
+
+**تنظیمات**
+
+- جستجوی زنده که بخش‌های تنظیمات را فیلتر می‌کند (هدر sticky)
+- تاگل Basic/Advanced (بخش‌های پیشرفته به‌طور پیش‌فرض پنهان)
+- وضعیت در localStorage ذخیره می‌شود
+
+**بهبود UX**
+
+- دکمه‌های CTA برجسته: «همین حالا همه را ذخیره کن» / «همین حالا همه را بارگذاری کن»
+- Toolbar آگاه به انتخاب — هنگام انتخاب، تعداد و اقدامات هدفمند
+- Toastهای غنی با دکمه‌های action (مثلاً «Open Folder» بعد از ذخیره)
+- مودال جزئیات خطا با دکمه‌ی Copy (کلیک روی بنر خطا)
+- Confirm modal با checkbox «این جلسه دیگر نپرس»
+- جستجو در تب Volumes
+
+**بخش‌های جدید راهنما (۳۷ بخش)**
+
+- اصلی: شروع سریع، امکانات، میانبرها، عیب‌یابی
+- راهنمای ویژگی‌ها: زمان‌بندی، چرخش GFS، گزارش سلامت، انتقال، بازیابی انتخابی، نقطه‌ای، تفاوت لایه‌ها، جستجوی لایه،
+  زنجیره‌ی یکپارچگی، پاک‌سازی، اسنپ‌شات‌های بکاپ، کانفیگ کانتینرها، پیش‌بینی دیسک، اعتبارسنجی همه، مقایسه‌ی دو، جستجو در
+  بک‌آپ‌ها، تاریخچه‌ی حجم، پاک‌سازی بر اساس سن، ورود از Docker Hub، خروجی اسکریپت، ورود از هر مکان، پرتابل، گزارش،
+  رجیستری، پاک‌سازی، Compose، پروفایل‌ها، داشبورد، مصرف دیسک، رمزنگاری، ذخیره با جزئیات، فیلتر، بازیابی با تگ جدید
+
+### تغییر یافته
+
+**نام ویژگی‌ها** (برای کاهش ابهام)
+
+- `Snapshots` → `Backup Snapshots` در UI
+- `Container Snapshots` → `Container Configs`
+- `Compare Two` → `Compare Two Backups`
+- `Compare` → `Compare with Another Machine`
+- `Deep Search` → `Search in Backups`
+- `Layer Search` → `Search by Layer ID`
+- `Force Load All` → `Load All (ignore checks)`
+
+**سایدبار**
+
+- گروه‌ها حالا collapsible هستند (قبلاً همیشه قابل مشاهده)
+- Advanced به‌طور پیش‌فرض بسته (قبلاً باز)
+
+**محتوای راهنما**
+
+- از hardcoded به فایل‌های JSON i18n منتقل شد (به‌روزرسانی/ترجمه آسان‌تر)
+
+### حذف‌شده
+
+- پشتیبانی زبان چینی (中文) — فقط انگلیسی و فارسی مانده
+
+### رفع‌شده
+
+- انیمیشن مودال‌ها (fade + scale برای باز/بسته‌ی نرم‌تر)
+- رنگ border در RTL (border-inline-end به‌جای border-right)
+- بارگذاری CSS driver.js از طریق angular.json (سازگاری با TypeScript 6)
+- aria-label روی دکمه‌های close در مودال‌های Help و Hotkeys
+- نمایش مسیر بک‌آپ بعد از تغییر تنظیمات
+- بسته شدن context menu هنگام کلیک داخل مودال
+- عنوان تکراری محتوای راهنما (عنوان حالا فقط در markdown، نه دوبار)
+- مراحل چندخطی راهنما حالا با خط‌های جدا رندر می‌شوند
+
+---
+
+### 1.5.0 - 2026-12-26
 - مهاجرت از React به Angular
 - تمام قابلیت‌ها و رابط کاربری حفظ شد
 

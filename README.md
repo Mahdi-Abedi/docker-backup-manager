@@ -1,5 +1,5 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/version-1.5.0-blue.svg)](https://github.com/Mahdi-Abedi/docker-backup-manager/releases)
+[![Version](https://img.shields.io/badge/version-1.6.0-blue.svg)](https://github.com/Mahdi-Abedi/docker-backup-manager/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](https://github.com/Mahdi-Abedi/docker-backup-manager/releases)
 
 # 🐳 Docker Backup Manager
@@ -98,9 +98,21 @@ Full documentation is available at *
 - **Container snapshots** — save inspect + logs + image list for all containers
 - **Restore container snapshot** — recreate containers from a snapshot
 
+**Help & Onboarding**
+
+- **Built-in help** — 37 sections covering every feature (English + Persian)
+- **Help search** — filter by title or content
+- **Per-modal help** — `?` button in every modal opens the relevant section
+- **First-run tour** — guided 7-step walkthrough with driver.js
+- **Re-runnable tour** — from the header menu
+- **Welcome wizard** — 3-step setup for the first backup
+- **Hotkeys modal** (`?`) — visual reference for all shortcuts
+- **Feature descriptions** — short hint under every sidebar item
+
 **Productivity**
 - Backup profiles (save/apply image selections)
-- Command palette (`Ctrl+K`)
+- Command palette (`Ctrl+K`) with search hint in sidebar
+- **Collapsible sidebar groups** — Daily / Analysis / Tools / Advanced
 - Desktop notifications
 - System tray with quick actions
 - Timeline view — backup history by date
@@ -110,20 +122,34 @@ Full documentation is available at *
 - Backup notes, tags, and favorites (for organization)
 - Advanced filter (10+ filter types including backup kind)
 - File watcher (notify when new `.tar` files appear)
+- **Selection-aware toolbar** — when items selected, shows targeted actions
+- **Rich toast notifications** — with action buttons (Open Folder, View Backups)
+- **Error detail modal** — full error text with Copy button
+- **Confirm "don't ask again"** — checkbox in confirmation dialogs
 
 **Settings & Portability**
 - Settings as dedicated tab with unsaved change tracking
+- **Settings search** — real-time filter of settings sections
+- **Basic/Advanced view** — advanced sections hidden by default
 - Compression algorithm selection (gzip / zstd) with levels
 - Export/import settings
 - Export/import manifest
-- Multi-language UI: **English**, **فارسی** (RTL), **中文**
+- Multi-language UI: **English**, **فارسی** (RTL)
 - Config-driven language system (easy to add new languages)
 
 **Docker Awareness**
 - Auto-checks Docker every 15 seconds
+- **Docker status indicator** in header (colored dot + context name)
 - Offline banner when Docker stops (auto-refreshes when back)
 - **Auto-start Docker** from the offline banner (launches Docker Desktop, waits up to 90s)
 - Docker context warning banner
+
+**Header & Navigation**
+
+- **Clickable backup directory** — opens folder or Settings
+- **Version display** under app title
+- **Clickable brand** — jumps to Images tab
+- Help button (`?`) — opens built-in help
 
 ## 📋 Requirements
 
@@ -136,7 +162,7 @@ Download the latest release from the [Releases page](https://github.com/Mahdi-Ab
 
 ### Windows
 ```powershell
-Download and run "Docker Backup Manager_1.4.0_x64-setup.exe" (NSIS installer)
+Download and run "Docker Backup Manager_1.6.0_x64-setup.exe" (NSIS installer)
 ```
 
 ### macOS
@@ -147,21 +173,22 @@ Download the .dmg file and drag to Applications
 ### Linux
 ```bash
 # AppImage
-chmod +x "Docker Backup Manager_1.4.0_amd64.AppImage"
-./"Docker Backup Manager_1.4.0_amd64.AppImage"
+chmod +x "Docker Backup Manager_1.6.0_amd64.AppImage"
+./"Docker Backup Manager_1.6.0_amd64.AppImage"
 
 # or install the .deb / .rpm
-sudo dpkg -i docker-backup-manager_1.4.0_amd64.deb
+sudo dpkg -i docker-backup-manager_1.6.0_amd64.deb
 ```
 
 ## 📖 Usage
 
 1. Launch the app (Docker Desktop must be running — the app checks automatically)
-2. **Images tab** — See all local images, save/load backups
-3. **Backups tab** — Manage saved `.tar`/`.tar.gz`/`.tar.zst` files
-4. **Volumes tab** — Manage Docker volumes with backup/restore
-5. **Timeline tab** — Browse backup history by date
-6. **Settings tab** — Configure paths, auto-backup, encryption, preferences
+2. On first launch, a tour walks you through the main areas
+3. **Images tab** — See all local images, save/load backups
+4. **Backups tab** — Manage saved `.tar`/`.tar.gz`/`.tar.zst` files
+5. **Volumes tab** — Manage Docker volumes with backup/restore
+6. **Timeline tab** — Browse backup history by date
+7. **Settings tab** — Configure paths, auto-backup, encryption, preferences
 
 ### Keyboard Shortcuts
 
@@ -172,6 +199,7 @@ sudo dpkg -i docker-backup-manager_1.4.0_amd64.deb
 | `Ctrl+R` | Refresh            |
 | `Ctrl+F` | Focus search       |
 | `Ctrl+E` | Export settings    |
+| `?`      | Show shortcuts     |
 | `Delete` | Delete selected    |
 | `Esc`    | Close modals/menus |
 
@@ -203,7 +231,8 @@ npm run docs:dev
 - **Angular** — Frontend
 - **Rust** — Backend (with `aes-gcm`, `sha2`, `notify`, `chrono`, `zstd`, `cron`, `reqwest`)
 - **Lucide** — Icons
-- **Custom LangService** — Internationalization (JSON-based, English/فارسی/中文)
+- **driver.js** — First-run tour (MIT)
+- **Custom LangService** — Internationalization (JSON-based, English/فارسی)
 - **VitePress** — Documentation
 
 ## 📝 License
@@ -223,6 +252,7 @@ The only requirement is to include the original copyright notice and license tex
 - [Tauri](https://tauri.app/) — Desktop framework (MIT/Apache 2.0)
 - [@lucide/angular](https://lucide.dev/) — Angular icon components (ISC)
 - [Angular](https://angular.dev/) — UI framework (MIT)
+- [driver.js](https://driverjs.com/) — Tour library (MIT)
 - [VitePress](https://vitepress.dev/) — Documentation (MIT)
 - [aes-gcm](https://crates.io/crates/aes-gcm) — Encryption (MIT/Apache 2.0)
 - [notify](https://crates.io/crates/notify) — File watcher (CC0-1.0)
@@ -328,10 +358,21 @@ The only requirement is to include the original copyright notice and license tex
 - **اسنپ‌شات کانتینر** — ذخیره‌ی inspect + logs + لیست ایمیج‌ها
 - **بازیابی اسنپ‌شات کانتینر** — بازسازی کانتینرها از اسنپ‌شات
 
+**راهنما و آشنایی**
+
+- **راهنمای درون‌برنامه‌ای** — ۳۷ بخش برای همه‌ی امکانات (انگلیسی + فارسی)
+- **جستجو در راهنما** — فیلتر بر اساس عنوان یا محتوا
+- **راهنمای هر مودال** — دکمه‌ی ? در هر مودال بخش مربوطه را باز می‌کند
+- **تور بار اول** — تور ۷ مرحله‌ای با driver.js
+- **اجرای مجدد تور** — از منوی هدر
+- **ویزارد خوش‌آمد** — راه‌اندازی ۳ مرحله‌ای برای اولین بک‌آپ
+- **مودال میانبرها** (?) — مرجع بصری همه‌ی کلیدهای میانبر
+- **توضیح کوتاه ویژگی‌ها** — زیر هر آیتم سایدبار
+
 **بهره‌وری**
 - پروفایل‌های بک‌آپ (ذخیره/اعمال انتخاب ایمیج‌ها)
-- Command palette (`Ctrl+K`)
-- اعلان‌های دسکتاپ
+- Command palette (`Ctrl+K`) با hint جستجو در سایدبار
+- **گروه‌های collapsible سایدبار** — روزانه / تحلیل / ابزارها / پیشرفته
 - System tray با اقدامات سریع
 - نمایش تایم‌لاین — تاریخچه‌ی بک‌آپ بر اساس تاریخ
 - بک‌آپ پرتابل — یک پوشه، همه‌چیز داخل، مناسب فلش
@@ -340,20 +381,34 @@ The only requirement is to include the original copyright notice and license tex
 - یادداشت، تگ، و علاقه‌مندی برای هر بک‌آپ
 - فیلتر پیشرفته (۱۰+ نوع فیلتر شامل نوع بک‌آپ)
 - پایش پوشه (اعلان هنگام ظاهر شدن فایل‌های `.tar` جدید)
+- **Toolbar آگاه به انتخاب** — هنگام انتخاب، اقدامات هدفمند نمایش داده می‌شود
+- **Toastهای غنی** — با دکمه‌های action (Open Folder، View Backups)
+- **مودال جزئیات خطا** — متن کامل خطا با دکمه‌ی Copy
+- **Confirm با «دیگر نپرس» — **checkbox در دیالوگ‌های تأیید
 
 **تنظیمات و قابل‌حمل بودن**
 - تنظیمات به‌عنوان تب جدا با ردیابی تغییرات ذخیره‌نشده
+- **جستجو در تنظیمات** — فیلتر زنده‌ی بخش‌های تنظیمات
+- **نمای Basic/Advanced** — بخش‌های پیشرفته به‌طور پیش‌فرض پنهان
 - انتخاب الگوریتم فشرده‌سازی (gzip / zstd) با سطح
 - خروجی/ورودی تنظیمات
 - خروجی/ورودی manifest
-- رابط چندزبانه: **English**، **فارسی** (RTL)، **中文**
+- رابط چندزبانه: **English**، **فارسی** (RTL)
 - سیستم زبان مبتنی بر config (افزودن زبان جدید آسان)
 
 **آگاهی از وضعیت Docker**
 - بررسی خودکار Docker هر ۱۵ ثانیه
+- **نشانگر وضعیت Docker** در هدر (نقطه‌ی رنگی + نام context)
 - بنر آفلاین هنگام توقف Docker (بازگشت خودکار هنگام راه‌اندازی)
 - **اجرای خودکار Docker** از بنر آفلاین (Docker Desktop را اجرا و تا ۹۰ ثانیه منتظر می‌ماند)
 - بنر هشدار Docker context
+
+**هدر و ناوبری**
+
+- **مسیر بک‌آپ کلیک‌پذیر** — باز کردن پوشه یا تنظیمات
+- **نمایش نسخه** زیر عنوان برنامه
+- **برند کلیک‌پذیر** — رفتن به تب Images
+- دکمه‌ی راهنما (?) — باز کردن راهنمای درون‌برنامه‌ای
 
 ## 📋 پیش‌نیازها
 
@@ -366,7 +421,7 @@ The only requirement is to include the original copyright notice and license tex
 
 ### ویندوز
 ```powershell
-فایل "Docker Backup Manager_1.4.0_x64-setup.exe" را دانلود و اجرا کنید (نصب‌کننده‌ی NSIS)
+فایل "Docker Backup Manager_1.6.0_x64-setup.exe" را دانلود و اجرا کنید (نصب‌کننده‌ی NSIS)
 ```
 
 ### مک
@@ -377,21 +432,22 @@ The only requirement is to include the original copyright notice and license tex
 ### لینوکس
 ```bash
 # AppImage
-chmod +x "Docker Backup Manager_1.4.0_amd64.AppImage"
-./"Docker Backup Manager_1.4.0_amd64.AppImage"
+chmod +x "Docker Backup Manager_1.6.0_amd64.AppImage"
+./"Docker Backup Manager_1.6.0_amd64.AppImage"
 
 # یا نصب .deb / .rpm
-sudo dpkg -i docker-backup-manager_1.4.0_amd64.deb
+sudo dpkg -i docker-backup-manager_1.6.0_amd64.deb
 ```
 
 ## 📖 استفاده
 
 1. برنامه را اجرا کنید (Docker Desktop باید در حال اجرا باشد — برنامه به‌طور خودکار چک می‌کند)
-2. **تب Images** — مشاهده‌ی همه‌ی ایمیج‌های لوکال، ذخیره/بارگذاری بک‌آپ
-3. **تب Backups** — مدیریت فایل‌های `.tar`/`.tar.gz`/`.tar.zst` ذخیره‌شده
-4. **تب Volumes** — مدیریت والیوم‌های داکر با بک‌آپ/بازیابی
-5. **تب Timeline** — مرور تاریخچه‌ی بک‌آپ بر اساس تاریخ
-6. **تب Settings** — تنظیم مسیرها، بک‌آپ خودکار، رمزنگاری، ترجیحات
+2. در اولین اجرا، یک تور شما را با بخش‌های اصلی آشنا می‌کند
+3. **تب Images** — مشاهده‌ی همه‌ی ایمیج‌های لوکال، ذخیره/بارگذاری بک‌آپ
+4. **تب Backups** — مدیریت فایل‌های `.tar`/`.tar.gz`/`.tar.zst` ذخیره‌شده
+5. **تب Volumes** — مدیریت والیوم‌های داکر با بک‌آپ/بازیابی
+6. **تب Timeline** — مرور تاریخچه‌ی بک‌آپ بر اساس تاریخ
+7. **تب Settings** — تنظیم مسیرها، بک‌آپ خودکار، رمزنگاری، ترجیحات
 
 ### میانبرهای کیبورد
 
@@ -402,6 +458,7 @@ sudo dpkg -i docker-backup-manager_1.4.0_amd64.deb
 | `Ctrl+R` | بروزرسانی              |
 | `Ctrl+F` | تمرکز روی جستجو        |
 | `Ctrl+E` | خروجی تنظیمات          |
+| `?`      | نمایش شرتکات ها        |
 | `Delete` | حذف انتخاب‌شده‌ها      |
 | `Esc`    | بستن modalها/منوها     |
 
@@ -433,7 +490,8 @@ npm run docs:dev
 - **Angular** — فرانت‌اند
 - **Rust** — بک‌اند (با `aes-gcm`، `sha2`، `notify`، `chrono`، `zstd`، `cron`، `reqwest`)
 - **Lucide** — آیکون‌ها
-- **LangService سفارشی** — چندزبانه‌سازی (مبتنی بر JSON، English/فارسی/中文)
+- **driver.js** — تور بار اول (MIT)
+- **LangService سفارشی** — چندزبانه‌سازی (مبتنی بر JSON، English/فارسی)
   ]()- **VitePress** — مستندات
 
 ## 📝 لایسنس
@@ -453,6 +511,7 @@ npm run docs:dev
 - [Tauri](https://tauri.app/) — فریم‌ورک دسکتاپ (MIT/Apache 2.0)
 - [@lucide/angular](https://lucide.dev/) — Angular icon components (ISC)
 - [Angular](https://angular.dev/) — فریم‌ورک UI (MIT)
+- [driver.js](https://driverjs.com/) — کتابخانه تور (MIT)
 - [VitePress](https://vitepress.dev/) — مستندات (MIT)
 - [aes-gcm](https://crates.io/crates/aes-gcm) — رمزنگاری (MIT/Apache 2.0)
 - [notify](https://crates.io/crates/notify) — پایش فایل (CC0-1.0)
