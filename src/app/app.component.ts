@@ -208,7 +208,7 @@ export class AppComponent implements OnInit, OnDestroy {
     tour = inject(TourService);
 
     LANGS = LANGS;
-    readonly APP_VERSION = '1.5.0';
+    readonly APP_VERSION = '1.6.0';
 
     activeTab = signal<string>('images');
     darkMode = signal<boolean>(false);

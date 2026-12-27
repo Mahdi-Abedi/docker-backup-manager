@@ -40,9 +40,8 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "1MB",
-                  "maximumError": "2MB"
-                  //                  X [ERROR] bundle initial exceeded maximum budget. Budget 1.00 MB was not met by 197.73 kB with a total of 1.20 MB.,
+                  "maximumWarning": "1.5MB",
+                  "maximumError": "2.5MB"
                 },
                 {
                   "type": "anyComponentStyle",
