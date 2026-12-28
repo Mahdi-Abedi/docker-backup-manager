@@ -3,9 +3,20 @@
     <!-- Fixed header with title + search -->
     <div style="padding: var(--sp-4) var(--sp-4) var(--sp-3); background: var(--bg-secondary); border-bottom: 1px solid var(--border); flex-shrink: 0; z-index: 1;">
         <div class="settings-inner">
-            <h2 class="settings-header" style="margin-bottom: var(--sp-3)">
-                <span>⚙ {{ lang.t('settings.title') }}</span>
-            </h2>
+
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: var(--sp-3)">
+                <h2 class="settings-header" style="margin: 0">
+                    <span>⚙ {{ lang.t('settings.title') }}</span>
+                </h2>
+                <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--fg-muted); white-space: nowrap; flex-shrink: 0">
+        <span (click)="toggleAdvanced()" style="cursor: pointer; user-select: none">
+          {{ lang.t('settings.showAdvanced') }}
+        </span>
+                    <button (click)="toggleAdvanced()" [class.on]="showAdvanced()" class="toggle"
+                            type="button"></button>
+                </div>
+            </div>
+
             <div style="display: flex; gap: 8px">
                 <input (input)="searchQuery.set($any($event.target).value)" [placeholder]="lang.t('search.settings')" [value]="searchQuery()"
                        class="text-input"
@@ -15,16 +26,10 @@
                     <button class="btn btn-secondary" (click)="searchQuery.set('')">✕</button>
                 }
             </div>
+
         </div>
     </div>
 
-    <div style="display: flex; align-items: center; justify-content: flex-end; margin-bottom: 12px">
-        <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--fg-muted); cursor: pointer">
-            <button (click)="toggleAdvanced()" [class.on]="showAdvanced()" class="toggle"
-                    type="button"></button>
-            <span>{{ lang.t('settings.showAdvanced') }}</span>
-        </label>
-    </div>
 
     <!-- Scrollable content -->
     <div style="flex: 1; overflow-y: auto; min-height: 0; padding: var(--sp-3) var(--sp-4) var(--sp-5);">

@@ -525,8 +525,11 @@ fn friendly_docker_error(stderr: &str) -> String {
 }
 
 fn find_docker_binary() -> Option<PathBuf> {
-    if Command::new("docker")
-        .arg("--version")
+    let mut cmd = Command::new("docker");
+    cmd.arg("--version");
+    #[cfg(windows)]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    if cmd
         .output()
         .map(|o| o.status.success())
         .unwrap_or(false)
@@ -1179,10 +1182,14 @@ fn run_hook(script: &str, context: &str) -> Result<(), String> {
         return Ok(());
     }
     #[cfg(windows)]
-    let output = Command::new("powershell")
-        .args(["-NoProfile", "-NonInteractive", "-Command", script])
-        .env("DBM_CONTEXT", context)
-        .output();
+    let output = {
+        let mut cmd = Command::new("powershell");
+        cmd.args(["-NoProfile", "-NonInteractive", "-Command", script])
+            .env("DBM_CONTEXT", context);
+        cmd.creation_flags(CREATE_NO_WINDOW);
+        cmd.output()
+    };
+
 
     #[cfg(not(windows))]
     let output = Command::new("sh")
@@ -1204,12 +1211,13 @@ fn run_hook(script: &str, context: &str) -> Result<(), String> {
 fn check_battery() -> BatteryInfo {
     #[cfg(windows)]
     {
-        let out = Command::new("powershell")
-            .args([
+            let mut cmd = Command::new("powershell");
+            cmd.args([
                 "-NoProfile", "-NonInteractive", "-Command",
                 "$b = Get-CimInstance Win32_Battery | Select-Object -First 1; if ($b) { \"$($b.EstimatedChargeRemaining),$($b.BatteryStatus)\" }",
-            ])
-            .output();
+            ]);
+            cmd.creation_flags(CREATE_NO_WINDOW);
+            let out = cmd.output();
         if let Ok(o) = out {
             let text = String::from_utf8_lossy(&o.stdout).trim().to_string();
             if let Some((p, s)) = text.split_once(',') {
@@ -2507,9 +2515,10 @@ fn get_free_disk_space_mb(path: &Path) -> Option<f64> {
             "$d = Get-Item '{}'; $r = $d.PSDrive; if (-not $r) {{ $r = Get-PSDrive -Name $d.PSDrive.Name }}; $r.Free",
             path_str
         );
-        let out = Command::new("powershell")
-            .args(["-NoProfile", "-NonInteractive", "-Command", &script])
-            .output().ok()?;
+        let mut cmd = Command::new("powershell");
+        cmd.args(["-NoProfile", "-NonInteractive", "-Command", &script]);
+        cmd.creation_flags(CREATE_NO_WINDOW);
+        let out = cmd.output().ok()?;
         let s = String::from_utf8_lossy(&out.stdout).trim().to_string();
         s.parse::<u64>().ok().map(|b| b as f64 / 1024.0 / 1024.0)
     }
@@ -5439,12 +5448,15 @@ fn start_docker_desktop() -> Result<(), String> {
         .args(["desktop", "start"])
         .stdout(Stdio::null())
         .stderr(Stdio::null())
+        .creation_flags(CREATE_NO_WINDOW)
         .spawn();
 
     // 2) Also try full path — harmless if both run (single-instance app)
     let full_path = r"C:\Program Files\Docker\Docker\Docker Desktop.exe";
     if std::path::Path::new(full_path).exists() {
-        let _ = Command::new(full_path).spawn();
+        let _ = Command::new(full_path)
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn();
     }
 
     Ok(())
